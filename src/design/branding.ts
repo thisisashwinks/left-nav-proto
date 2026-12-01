@@ -609,6 +609,39 @@ export const SUB_HEADER_LOGO_LABELS: Record<SubHeaderLogo, string> = {
   sub: "Sub-account logo",
 };
 
+/**
+ * Branding version (Dec 1, 2026, Ashwin). Simple is phase 1: upload saves
+ * at once, no crop, no dark versions, no guidelines, no checks. Agencies
+ * on the legacy nav already have logos of every shape (wordmarks, favicons,
+ * stacked), so phase 1 must keep those working while new uploads work too.
+ * Full is phase 2: crop, light/dark, guidelines, and checks.
+ */
+export type BrandingPhase = "simple" | "full";
+export const BRANDING_PHASE_LABELS: Record<BrandingPhase, string> = {
+  simple: "Simple (phase 1)",
+  full: "Full (phase 2)",
+};
+/** Agency full logo in the sidebar header: left or centred (Dec 1, 2026). */
+export type AgencyLogoAlign = "left" | "center";
+/** Agency full logo height in the sidebar, px. Width follows the aspect. */
+export const AGENCY_LOGO_HEIGHTS = [24, 28, 32, 36, 40, 48] as const;
+export type AgencyLogoHeight = (typeof AGENCY_LOGO_HEIGHTS)[number];
+
+/** Phase 1 switches the phase-2 logo features off without losing their settings. */
+export function effectiveBrandingProto(p: BrandingProto): BrandingProto {
+  if (p.brandingPhase !== "simple") return p;
+  return {
+    ...p,
+    logoCrop: false,
+    darkLogosAgency: false,
+    darkLogosSub: false,
+    logoGuides: false,
+    logoChecks: false,
+    logoCheckBg: false,
+    logoAutoFix: false,
+  };
+}
+
 export type SubLogoUploads = "update" | "keep";
 export const SUB_LOGO_UPLOADS_LABELS: Record<SubLogoUploads, string> = {
   update: "Update sidebar",
@@ -806,6 +839,29 @@ export interface BrandingProto {
   darkLogosSub: boolean;
   /** Crop step on upload: Upload opens a crop modal; no drag and drop on the row. */
   logoCrop: boolean;
+  /** Simple (phase 1, default) or Full (phase 2). See BrandingPhase. */
+  brandingPhase: BrandingPhase;
+  agencyLogoAlign: AgencyLogoAlign;
+  /** Sidebar avatar editor (initials + background) in White label and onboarding. On by default. */
+  sidebarAvatar: boolean;
+  /**
+   * What "centred" centres on (Dec 1, 2026): the whole sidebar, or the
+   * header row's free space beside the collapse toggle (default), which
+   * reads as centred because the toggle's weight is on the right.
+   */
+  centerOn: "sidebar" | "row";
+  /**
+   * Square agency logo (Dec 1, 2026): when the full logo is square or tall,
+   * the header already shows it, so the rail's agency tile shows initials
+   * instead of the same image again. On by default.
+   */
+  railInitialsForSquare: boolean;
+  /**
+   * Agency or sub-account NAME in the sidebar header (Dec 1, 2026). Auto
+   * (default): centred when an agency logo is applied, left when not.
+   */
+  headerNameAlign: AgencyLogoAlign | "auto";
+  agencyLogoHeight: AgencyLogoHeight;
   /**
    * Fix logo edge cases ourselves (Nov 25, 2026): light or dark logos get a
    * contrasting plate, logos on their own box get rounded with a hairline,
@@ -876,7 +932,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customizeTarget: "white-label-section",
   moreOptions: "more-options",
   applyConfirm: true,
-  onboarding: true,
+  // Off for now (Dec 1, 2026); the Switchyard onboarding switch turns it back on.
+  onboarding: false,
   layoutTheme: "separate",
   combinedTheme: "edit-card",
   paletteOpens: "inline",
@@ -906,6 +963,13 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   darkLogosAgency: true,
   darkLogosSub: false,
   logoCrop: true,
+  brandingPhase: "simple",
+  agencyLogoAlign: "center",
+  sidebarAvatar: true,
+  centerOn: "row",
+  railInitialsForSquare: true,
+  headerNameAlign: "auto",
+  agencyLogoHeight: 28,
   logoAutoFix: false,
   fixNotePlacement: "row",
   fixNoteStyle: "callout",

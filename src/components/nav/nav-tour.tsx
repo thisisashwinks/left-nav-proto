@@ -2650,7 +2650,7 @@ export function NavTours({
     if (toursClosed) markClosed();
   }, [toursClosed]);
   const [replays, setReplays] = React.useState(0);
-  const on = enabled && navTourStyle !== "card";
+  const on = enabled && navTourStyle !== "card" && navTourStyle !== "off";
   const flows = navTourStyle === "flows";
 
   // What the restart entry points read. See useNavTourRestart.

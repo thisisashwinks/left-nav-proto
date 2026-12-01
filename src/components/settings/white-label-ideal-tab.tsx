@@ -1,5 +1,9 @@
 "use client";
 
+import { useNavTemplates } from "@/components/nav/nav-templates";
+import { scrollToSection } from "@/lib/scroll-to-section";
+import { addLeaveGuard } from "@/components/branding/customize-panel";
+import { Modal } from "@/components/page/modal";
 import { brandInitials, logoName, trimLogo } from "@/lib/logo-trim";
 import { AvatarEditor } from "@/components/branding/switchyard-onboarding";
 import { useAgencyLogoColors } from "@/components/branding/branding-controls";
@@ -94,6 +98,13 @@ export function WhiteLabelIdealTab({
   const tabs = navMode === "tabs";
   const [activeSec, setActiveSec] = React.useState("wl-brand");
   const off = (id: string) => tabs && activeSec !== id;
+  // A request to open a section (Customize theme, the side menu) also picks its tab.
+  React.useEffect(() => {
+    if (!tabs) return;
+    const on = (e: Event) => setActiveSec((e as CustomEvent<string>).detail);
+    window.addEventListener("wl-open-section", on);
+    return () => window.removeEventListener("wl-open-section", on);
+  }, [tabs]);
   // Save and Cancel in each accordion's header instead of its foot.
   const saveTop = acc && wlProto?.wlSavePlace === "top";
   const advancedOn = wlProto?.themeSet === "advanced";
@@ -147,6 +158,9 @@ export function WhiteLabelIdealTab({
    * carries fills Brand name — which, saved, renames the agency and its
    * initials avatar.
    */
+  const autoSave = wlProto?.brandingPhase === "simple";
+  // Toasts go through the nav's notifier, which every page shows.
+  const notify = useNavTemplates().notify;
   const [logoDraft, setLogoDraft] = React.useState<{ wordmark?: string | null; icon?: string | null }>({});
   const [iconError, setIconError] = React.useState<string | null>(null);
   /*
@@ -173,10 +187,22 @@ export function WhiteLabelIdealTab({
 
   const pickWordmark = async (src: string, fileName?: string) => {
     const [trimmed, name] = await Promise.all([trimLogo(src), logoName(src, fileName)]);
-    setLogoDraft((d) => ({ ...d, wordmark: trimmed }));
+    // Simple branding (phase 1, Dec 1, 2026): an upload saves at once.
+    if (autoSave) {
+      brand.set(agency.id, "wordmarkSrc", trimmed);
+      notify("Logo saved.");
+    }
+    else setLogoDraft((d) => ({ ...d, wordmark: trimmed }));
     if (name) set("brandName", name);
   };
   const pickIcon = (src: string) => {
+    // Simple: no shape or size checks, and the upload saves at once.
+    if (autoSave) {
+      setIconError(null);
+      brand.set(agency.id, "logoSrc", src);
+      notify("Sidebar icon saved.");
+      return;
+    }
     const img = new Image();
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
@@ -209,6 +235,22 @@ export function WhiteLabelIdealTab({
     setLogoDraft({});
     setIconError(null);
   };
+  /*
+   * Leaving with unsaved logos (Dec 1, 2026): the same ask as an unapplied
+   * theme. Save keeps them, Discard drops them, then the tab changes.
+   */
+  const [leavingLogos, setLeavingLogos] = React.useState<(() => void) | null>(null);
+  // Logos, and the Brand name an upload fills in: the whole Brand section.
+  const brandDirtyRef = React.useRef(false);
+  React.useEffect(
+    () =>
+      addLeaveGuard((go) => {
+        if (!brandDirtyRef.current) return false;
+        setLeavingLogos(() => go);
+        return true;
+      }),
+    [],
+  );
   const cancelBrand = () => {
     setInitialsDraft(null);
     setLogoDraft({});
@@ -276,10 +318,16 @@ export function WhiteLabelIdealTab({
       cancelBrand();
     },
     onSave: () => {
+      const logos = logosDirty;
       commitBrand();
       brandKeys.onSave();
+      // Say it landed (Dec 1, 2026): the sidebar previews before Save, so the save itself is silent otherwise.
+      notify(logos ? "Logo saved." : "Brand details saved.");
     },
   };
+  React.useEffect(() => {
+    brandDirtyRef.current = brandSave.dirty;
+  });
   const policySave = sectionSave(["privacy", "terms"]);
 
   // Theme and Advanced come from the branding section; frame them to match.
@@ -446,7 +494,9 @@ export function WhiteLabelIdealTab({
               guide
             {...(shownWordmark ? { src: shownWordmark } : {})}
             onPick={(src, fileName) => void pickWordmark(src, fileName)}
-            onRemove={() => setLogoDraft((d) => ({ ...d, wordmark: null }))}
+            onRemove={() =>
+              autoSave ? brand.clear(agency.id, "wordmarkSrc") : setLogoDraft((d) => ({ ...d, wordmark: null }))
+            }
           />
 
           <BrandAssetRow
@@ -461,10 +511,11 @@ export function WhiteLabelIdealTab({
             onPick={(src) => pickIcon(src)}
             onRemove={() => {
               setIconError(null);
-              setLogoDraft((d) => ({ ...d, icon: null }));
+              if (autoSave) brand.clear(agency.id, "logoSrc");
+              else setLogoDraft((d) => ({ ...d, icon: null }));
             }}
             footer={
-              /*
+              wlProto?.sidebarAvatar === false ? null : /*
                 Sidebar avatar, inside the icon's card (Nov 26, 2026): title,
                 then the avatar, then initials and colour. Stays visible once
                 an icon is uploaded, dimmed and inert, so it is clear what
@@ -737,6 +788,46 @@ export function WhiteLabelIdealTab({
       </div>
 
       {cards ? null : <SaveBar pending={pending} onCancel={revert} onSave={commit} />}
+      {leavingLogos ? (
+        <Modal
+          title="Save your brand changes?"
+          width={440}
+          onClose={() => setLeavingLogos(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const go = leavingLogos;
+                  setLeavingLogos(null);
+                  brandSave.onCancel();
+                  go();
+                }}
+                className="motion-tap h-[36px] rounded-[8px] px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg active:scale-[0.98]"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  const go = leavingLogos;
+                  setLeavingLogos(null);
+                  brandSave.onSave();
+                  setTimeout(go, 0);
+                }}
+                className="motion-tap h-[36px] rounded-[8px] bg-brand px-[14px] text-[14px] font-medium text-white hover:brightness-95 active:scale-[0.98]"
+              >
+                Save changes
+              </button>
+            </>
+          }
+        >
+          <p className="text-[14px] leading-[20px] text-pg-text">
+            Your logo or brand details have unsaved changes. Save them, or discard to keep what you had.
+          </p>
+        </Modal>
+      ) : null}
     </div>
   );
 }
@@ -1192,8 +1283,7 @@ function SectionNav({
       return;
     }
     setActive(id);
-    window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: id }));
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    scrollToSection(() => document.getElementById(id), OPEN_EVENT);
   };
   return (
     <nav aria-label="White label sections" className="sticky top-[16px] hidden w-[176px] shrink-0 flex-col gap-[2px] lg:flex">

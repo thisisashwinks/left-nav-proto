@@ -75,6 +75,7 @@ import { restaurantNavEntries } from "@/components/restaurant/restaurant-nav";
 import { CollapseToggle } from "./collapse-toggle";
 import {
   EditNavAnchor,
+  AgencyThemeAnchor,
   EntryCluster,
   EntryPill,
   type EditNavProps,
@@ -219,6 +220,8 @@ import {
 import { childById, productById } from "./catalogue";
 import { iconByName, nameForIcon } from "./icon-catalogue";
 import type { NavConfig, NavEntry, NavItem } from "./types";
+import { useBrandingAccess } from "@/components/branding/branding-entry";
+import { useNavProfiles } from "./nav-profiles";
 
 /**
  * The standing product-directory row.
@@ -1266,6 +1269,8 @@ export function LeftNav({
    * grips and kebabs on thirteen rows and no control to leave by.
    */
   const editable = agencyScope ? agencyEditNav : true;
+  // Who may pick a theme — the agency's direct Customize theme follows it.
+  const brandingAccess = useBrandingAccess();
   const editing = state.editing && can.customise && editable;
   const learnRow = useLearnSwitchyardRow();
   /*
@@ -3909,8 +3914,10 @@ export function LeftNav({
    */
   const access = layout.editAccess;
   const planLock = access.kind === "locked" ? access.block : null;
+  // $97 (Dec 1, 2026, Ashwin): no Customize at all, not a locked one.
+  const { agencyPlan } = useNavProfiles();
   const editNav: EditNavProps | undefined =
-    roleMayEdit && access.kind !== "hidden" && editable
+    roleMayEdit && access.kind !== "hidden" && editable && agencyPlan !== "starter"
       ? {
           ...(planLock ? { planLock } : {}),
           editing,
@@ -7317,6 +7324,11 @@ export function LeftNav({
         editNavHere ? (
           <div className="flex w-full shrink-0 px-[12px] pb-[12px]">
             <EditNavAnchor edit={editNavHere} />
+          </div>
+        ) : agencyScope && brandingAccess.visible ? (
+          // No layout editing at the agency: a direct Customize theme instead.
+          <div className="flex w-full shrink-0 px-[12px] pb-[12px]">
+            <AgencyThemeAnchor />
           </div>
         ) : null
       ) : (

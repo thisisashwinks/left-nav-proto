@@ -8,6 +8,7 @@ import { fadeProps, onlyProps, useNavCollapse } from "./nav-collapse";
 import { COLLAPSE_LOCKED_HINT } from "./collapse-toggle";
 import { AGENCY_WORDMARK_SRC } from "@/design/theme";
 import { useTheme } from "@/components/theme/theme-provider";
+import { useBrandingOptional } from "@/components/branding/branding-provider";
 import { cn } from "@/lib/utils";
 import { BrandMark, Wordmark, WordmarkWithName, useAgencyLogoFallback, useSubHeaderShows } from "./brand-mark";
 import { WorkspaceTrigger } from "./workspace-trigger";
@@ -128,7 +129,7 @@ export function NavHeader({
     agencyPlateAlign,
     agencyPlateSize,
     agencyPlateName,
-    navIdentityAlign,
+    navIdentityAlign: themeIdentityAlign,
     railAvatars,
   } = useTheme().effective;
   const agencyWordmarkSrc = AGENCY_WORDMARK_SRC[agencyWordmark];
@@ -140,6 +141,31 @@ export function NavHeader({
   // subAgencyLogo) — always with its own name under it.
   const agencyFallback = useAgencyLogoFallback(account, logoSrc);
   const wordmark = agencyFallback ?? (logoSrc || subShows === "name" ? undefined : account.wordmarkSrc);
+  /*
+   * Agency logo alignment (proto agencyLogoAlign, Dec 1, 2026): with a full
+   * logo in the row, centre it (default) or keep it left, in the agency and
+   * every sub-account.
+   */
+  const bProto = useBrandingOptional()?.proto;
+  const logoAlign = bProto?.agencyLogoAlign ?? "center";
+  // Auto: a name is centred under an agency logo, left on its own.
+  const nameSetting = bProto?.headerNameAlign ?? "auto";
+  const nameAlign = nameSetting === "auto" ? (wordmark ? "center" : "left") : nameSetting;
+  // Logo over name (a sub-account): the stack aligns each line itself.
+  const stacked =
+    (Boolean(agencyFallback) || (Boolean(wordmark) && account.id !== "agency" && subShows === "both")) &&
+    bProto?.subHeaderLayout !== "side";
+  // Stacked rows take the centred layout (toggle out of the flow, true
+  // midline) and drop the row's reserve: each line keeps its own.
+  const navIdentityAlign = stacked
+    ? "center"
+    : wordmark
+      ? logoAlign === "center"
+        ? "center"
+        : themeIdentityAlign
+      : nameAlign === "center"
+        ? "center"
+        : themeIdentityAlign;
   /*
    * Whether this row already draws the disc the bar can keep.
    *
@@ -406,7 +432,10 @@ export function NavHeader({
             inlineSearch
               ? null
               : navIdentityAlign === "center"
-                ? cn("justify-center", trailing ? "px-[34px]" : null)
+                ? cn(
+                    "justify-center",
+                    trailing && !stacked ? ((bProto?.centerOn ?? "row") === "row" ? "pr-[34px]" : "px-[34px]") : null,
+                  )
                 : // Spread needs the full width to divide; the trigger does
                   // its own distributing inside it. See NAV_IDENTITY_ALIGNS.
                   null,
@@ -430,7 +459,7 @@ export function NavHeader({
               {...(onToggleCollapsed ? { onToggleCollapsed } : {})}
             />
           ) : (
-            <span className="flex min-h-[30px] min-w-0 items-center gap-[7px]">
+            <span className="flex min-h-[30px] min-w-0 items-center gap-[7px] has-[.wm-stack]:flex-1">
               {onToggleCollapsed && mark ? (
                 wordmark ? (
                   /*
@@ -450,7 +479,7 @@ export function NavHeader({
                     aria-disabled={collapseDisabled || undefined}
                     title={collapseDisabled ? COLLAPSE_LOCKED_HINT : logoAlt}
                     onClick={collapseDisabled ? undefined : onToggleCollapsed}
-                    className="motion-tap -mx-[4px] flex min-w-0 items-center rounded-[7px] px-[4px] py-[2px] hover:bg-nav-hover active:scale-[0.98]"
+                    className="motion-tap -mx-[4px] flex min-w-0 items-center rounded-[7px] px-[4px] py-[2px] hover:bg-nav-hover active:scale-[0.98] has-[.wm-stack]:flex-1"
                   >
                     {/*
                       Height-bound, width free, capped at 168px.
@@ -498,7 +527,7 @@ export function NavHeader({
                       radius={999}
                     />
                   </button>
-                  <span {...fadeProps(collapsed)} className="flex min-w-0">
+                  <span {...fadeProps(collapsed)} className="flex min-w-0 has-[.wm-stack]:flex-1">
                     <BrandMark
                       account={account}
                       logoSrc={logoSrc}
@@ -509,7 +538,7 @@ export function NavHeader({
                 </>
                 )
               ) : (
-                <span {...fadeProps(collapsed)} className="flex min-w-0">
+                <span {...fadeProps(collapsed)} className="flex min-w-0 has-[.wm-stack]:flex-1">
                   <BrandMark
                     account={account}
                     logoSrc={logoSrc}
@@ -527,7 +556,10 @@ export function NavHeader({
             data-hdr-trailing=""
             className={
               navIdentityAlign === "center"
-                ? "absolute top-1/2 right-0 -translate-y-1/2 flex items-center gap-[6px]"
+                ? stacked
+                  ? // Logo over name: level with the logo row, not the middle of both.
+                    "absolute top-[var(--hdr-first-mid,50%)] right-0 -translate-y-1/2 flex items-center gap-[6px]"
+                  : "absolute top-1/2 right-0 -translate-y-1/2 flex items-center gap-[6px]"
                 : "contents"
             }
           >

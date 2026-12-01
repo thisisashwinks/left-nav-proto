@@ -24,6 +24,7 @@ import { LayoutTemplate, Palette } from "lucide-react";
 import { useBranding } from "@/components/branding/branding-provider";
 import { useBrandingAccess, useOpenThemeDoor } from "@/components/branding/branding-entry";
 import { cn } from "@/lib/utils";
+import { useNavProfiles } from "@/components/nav/nav-profiles";
 
 const ROW_H = 29;
 const BTN_H = 26;
@@ -34,8 +35,11 @@ const INSET = 8;
 export function useEditSpeedDial(): boolean {
   const { proto } = useBranding();
   const { visible } = useBrandingAccess();
+  // Plans (Dec 1, 2026): only $497 can set the theme, so only it gets the
+  // two-option menu; $297 gets a direct Edit layout.
+  const { agencyPlan } = useNavProfiles();
   // Combined (Nov 24): one Edit button, straight into edit mode.
-  return visible && proto.editEntry === "speed-dial" && proto.layoutTheme !== "combined";
+  return visible && agencyPlan === "elite" && proto.editEntry === "speed-dial" && proto.layoutTheme !== "combined";
 }
 
 export function EditSpeedDial({

@@ -821,6 +821,11 @@ import {
   LOGO_WIDTH_LABELS,
   WL_NAV_LABELS,
   CHECK_GUIDE_LABELS,
+  BRANDING_PHASE_LABELS,
+  AGENCY_LOGO_HEIGHTS,
+  type BrandingPhase,
+  type AgencyLogoAlign,
+  type AgencyLogoHeight,
   ASSET_FRAME_LABELS,
   type AssetFrame,
   type CheckGuide,
@@ -4386,6 +4391,58 @@ function BrandingSection({
             ? "Domains, Policies, and Custom code start folded. Brand and Theme stay open."
             : "Every section is open. Custom CSS and JS still stay behind Show custom code."}
       </Note>
+      <Segmented
+        label="Branding version"
+        options={["simple", "full"] as const}
+        value={proto.brandingPhase}
+        onChange={(v: BrandingPhase) => setProto({ brandingPhase: v })}
+        format={(v) => BRANDING_PHASE_LABELS[v]}
+        keywords={`branding version simple full phase 1 phase 2 logo upload auto save crop dark guidelines checks legacy ${kw}`}
+      />
+      <Note>
+        {proto.brandingPhase === "simple"
+          ? "Simple: an upload saves at once. No crop, no dark versions, no guidelines, no checks. Existing logos of any shape keep working. The switches for those apply only in Full."
+          : "Full: crop on upload, light and dark versions, guidelines, and Logo check, per the switches below."}
+      </Note>
+      <Segmented
+        label="Agency logo alignment"
+        options={["center", "left"] as const}
+        value={proto.agencyLogoAlign}
+        onChange={(v: AgencyLogoAlign) => setProto({ agencyLogoAlign: v })}
+        format={(v) => (v === "center" ? "Center" : "Left")}
+        keywords={`agency logo alignment center centre left sidebar header full logo wordmark ${kw}`}
+      />
+      <Segmented
+        label="Center on"
+        options={["row", "sidebar"] as const}
+        value={proto.centerOn}
+        onChange={(v: "row" | "sidebar") => setProto({ centerOn: v })}
+        format={(v) => (v === "row" ? "Header row" : "Whole sidebar")}
+        keywords={`center centre on sidebar header row collapse toggle optical logo name alignment ${kw}`}
+      />
+      <Note>
+        {proto.centerOn === "row"
+          ? "Header row: centred in the space beside the collapse button, so it looks centred."
+          : "Whole sidebar: the true middle of the sidebar; reads slightly right with the collapse button beside it."}
+      </Note>
+      <Segmented
+        label="Agency and sub-account name alignment"
+        options={["auto", "center", "left"] as const}
+        value={proto.headerNameAlign}
+        onChange={(v: AgencyLogoAlign | "auto") => setProto({ headerNameAlign: v })}
+        format={(v) => (v === "auto" ? "Auto" : v === "center" ? "Center" : "Left")}
+        keywords={`name alignment agency name sub-account name center centre left sidebar header ${kw}`}
+      />
+      <Note>Auto: centred when an agency logo is applied, left when not. The logo and the name align separately.</Note>
+      <Segmented
+        label="Agency logo height"
+        options={AGENCY_LOGO_HEIGHTS.map(String) as unknown as readonly ["24", "28", "32", "36", "40", "48"]}
+        value={String(proto.agencyLogoHeight) as "28"}
+        onChange={(v: string) => setProto({ agencyLogoHeight: Number(v) as AgencyLogoHeight })}
+        format={(v) => `${v}`}
+        keywords={`agency logo height size bigger smaller sidebar header full logo wordmark px ${kw}`}
+      />
+      <Note>Height in px. The logo keeps its shape, so a very wide logo stops growing once it fills the header.</Note>
       <Toggle
         label="Light and dark logos · agency"
         checked={proto.darkLogosAgency}
@@ -4426,6 +4483,28 @@ function BrandingSection({
         format={(v) => (v === "footer" ? "Footer, left" : "Header")}
         keywords={`onboarding back button footer header modal previous step ${kw}`}
       />
+      <Toggle
+        label="Initials in rail for square logos"
+        checked={proto.railInitialsForSquare}
+        onChange={(railInitialsForSquare) => setProto({ railInitialsForSquare })}
+        keywords={`rail initials square logo duplicate repeat agency tile icon legacy favicon ${kw}`}
+      />
+      <Note>
+        {proto.railInitialsForSquare
+          ? "On: when the agency's full logo is square or tall, the rail's agency tile shows initials so the logo isn't shown twice."
+          : "Off: the rail's agency tile shows the uploaded icon, even if the header shows the same image."}
+      </Note>
+      <Toggle
+        label="Sidebar avatar"
+        checked={proto.sidebarAvatar}
+        onChange={(sidebarAvatar) => setProto({ sidebarAvatar })}
+        keywords={`sidebar avatar initials background colour color agency white label onboarding show hide ${kw}`}
+      />
+      <Note>
+        {proto.sidebarAvatar
+          ? "On: White label and onboarding show Sidebar avatar (initials and background) under the sidebar icon."
+          : "Off: the Sidebar avatar editor is hidden."}
+      </Note>
       <Toggle
         label="Sub-account avatar editor"
         checked={proto.subAvatarEdit}
@@ -8850,7 +8929,9 @@ export function TuningPanel() {
               ? "Three short flows, each when it is relevant: Get started on first load, Pinning on the first lingering hover over a recent, Editing the first time edit mode opens. They never overlap; one that comes due mid-flow waits its turn."
               : navTourStyle === "single"
                 ? "One tour on first load, through the same ground in order: getting started, then pinning, then editing."
-                : "The original “Personalize this layout” card beside Edit, and no coach marks. The baseline."}
+                : navTourStyle === "off"
+                  ? "Off: no coachmarks and no card. Pick a style to turn them back on."
+                  : "The original “Personalize this layout” card beside Edit, and no coach marks. The baseline."}
           </Note>
 
           <Segmented

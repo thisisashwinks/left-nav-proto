@@ -1,5 +1,6 @@
 "use client";
 
+import { scrollToSection } from "@/lib/scroll-to-section";
 import * as React from "react";
 import { PageTitle, usePageChrome } from "@/components/page/page-header";
 import type { Account } from "@/components/accounts/accounts-data";
@@ -61,11 +62,7 @@ export function AgencyCompanyPage({ agency }: { agency: Account }) {
     setTab(want); // eslint-disable-line react-hooks/set-state-in-effect
     const anchorId = req.anchorId;
     clearCompanyTabRequest();
-    if (anchorId) {
-      requestAnimationFrame(() =>
-        document.getElementById(anchorId)?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
-    }
+    if (anchorId) scrollToAnchor(anchorId);
   }, [req, brandingTab]);
 
   return (
@@ -141,5 +138,15 @@ export function AgencyCompanyPage({ agency }: { agency: Account }) {
         )}
       </div>
     </div>
+  );
+}
+
+function scrollToAnchor(anchorId: string) {
+  // The White label Theme accordion, when the page has one; else the anchor itself.
+  scrollToSection(
+    () =>
+      (anchorId === "branding-theme-section" ? document.getElementById("wl-theme") : null) ??
+      document.getElementById(anchorId),
+    "wl-open-section",
   );
 }

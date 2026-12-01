@@ -629,6 +629,12 @@ function LogosStep({ narrow }: { narrow: boolean }) {
     setAvatar(AGENCY_ID, { ...avatarTile(color, proto.avatarStyle), color, custom: true });
 
   const pickIcon = (dataUrl: string) => {
+    // Simple branding (phase 1): no shape or size checks.
+    if (proto.brandingPhase === "simple") {
+      setIconError(null);
+      set(AGENCY_ID, "logoSrc", dataUrl);
+      return;
+    }
     const img = new Image();
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
@@ -694,7 +700,7 @@ function LogosStep({ narrow }: { narrow: boolean }) {
         }}
       />
 
-      {up.logoSrc && proto.iconDisplay === "logo" ? null : (
+      {!proto.sidebarAvatar || (up.logoSrc && proto.iconDisplay === "logo") ? null : (
         <AvatarEditor
           initials={initials}
           onInitials={(v) =>

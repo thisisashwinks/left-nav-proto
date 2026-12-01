@@ -102,15 +102,42 @@ export function Wordmark({
    * reaches the full width and a squarer one stops at the height cap.
    * A caller's smaller maxWidth (side by side) still wins.
    */
-  const logoWidth = useBrandingOptional()?.proto.logoWidth ?? "auto";
+  const bProto = useBrandingOptional()?.proto;
+  const logoWidth = bProto?.logoWidth ?? "auto";
+  /*
+   * Logo height (proto agencyLogoHeight, Dec 1, 2026): the logo keeps its
+   * aspect inside the same box, so a wide one stops growing at the box width.
+   */
+  const maxH = bProto?.agencyLogoHeight ?? LOGO_MAX_HEIGHT;
   const box = logoWidth === "auto" ? null : Math.min(Number(logoWidth), maxWidth ?? Infinity);
-  const cap = box ?? maxWidth ?? 168;
+  /*
+   * In the sidebar header, never wider than the row leaves it once the
+   * collapse toggle's 34px is kept clear on both sides (a taller logo is
+   * also a wider one). Outside the header nothing is measured.
+   */
+  const [rowRoom, setRowRoom] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    // The stacked header's logo line (full row width) knows its own room.
+    const line = ref.current?.closest<HTMLElement>("[data-logo-line]");
+    const row = line ?? ref.current?.closest<HTMLElement>("[data-nav-header-row]");
+    if (!row) return;
+    const measure = () => {
+      const cs = getComputedStyle(row);
+      const inner = row.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      setRowRoom(Math.max(80, line ? inner : inner - 68));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, []);
+  const cap = Math.min(box ?? maxWidth ?? 168, rowRoom ?? Infinity);
   // A tall or square logo gets a taller row so its name stays readable.
   const height = fix.tall
     ? 40
     : box
       ? aspect
-        ? Math.round(Math.min(LOGO_MAX_HEIGHT, box / aspect))
+        ? Math.round(Math.min(maxH, cap / aspect))
         : 24
       : aspect
         ? Math.round(Math.min(28, Math.max(16, Math.sqrt(2600 / aspect))))
@@ -295,7 +322,8 @@ export function useSubHeaderShows(account: Account): SubHeaderShows {
  * truncates and the full name shows on hover (proto subHeaderLayout).
  */
 export function WordmarkWithName({ src, name, alt }: { src: string; name: string; alt?: string }) {
-  const layout = useBrandingOptional()?.proto.subHeaderLayout ?? "logo-top";
+  const proto = useBrandingOptional()?.proto;
+  const layout = proto?.subHeaderLayout ?? "logo-top";
   /*
    * Stacked, the header's trailing controls (the collapse toggle) line up
    * with the FIRST row, not the middle of both (Nov 25, 2026). Publish that
@@ -338,11 +366,36 @@ export function WordmarkWithName({ src, name, alt }: { src: string; name: string
       </span>
     );
   }
-  return (
-    <span ref={ref} className="flex min-w-0 flex-col items-start gap-[10px] py-[4px]" title={alt}>
-      {layout === "name-top" ? label : null}
+  /*
+   * Logo and name align separately (Dec 1, 2026): the agency logo centred by
+   * default, the sub-account name left. The stack fills the row (`wm-stack`
+   * lets the header stretch to it); a centred line keeps a symmetric 34px
+   * reserve so it clears the collapse toggle.
+   */
+  // Only the first line shares its row with the collapse toggle, so only it keeps the reserve.
+  const rowCenter = (proto?.centerOn ?? "row") === "row";
+  const lineCls = (a: "left" | "center", first: boolean) =>
+    cn(
+      "flex min-w-0",
+      a === "center"
+        ? // Sidebar: true middle (the toggle's room kept on both sides of the
+          // first line). Row: the middle of the space beside the toggle, on
+          // every line so logo and name share one axis.
+          cn("justify-center", rowCenter ? "pr-[34px]" : first && "px-[34px]")
+        : // The header's own left inset, as a lone name has it.
+          cn("justify-start pl-[calc(var(--t-nav-px,8px)-2px)]", first && "pr-[34px]"),
+    );
+  const logoLine = (
+    <span data-logo-line="" className={lineCls(proto?.agencyLogoAlign ?? "center", layout !== "name-top")}>
       <Wordmark src={src} alt={name} />
-      {layout === "logo-top" ? label : null}
+    </span>
+  );
+  const nameLine = <span className={lineCls(proto?.headerNameAlign === "left" ? "left" : "center", layout === "name-top")}>{label}</span>;
+  return (
+    <span ref={ref} className="wm-stack flex w-full min-w-0 flex-col gap-[10px] py-[4px]" title={alt}>
+      {layout === "name-top" ? nameLine : null}
+      {logoLine}
+      {layout === "logo-top" ? nameLine : null}
     </span>
   );
 }

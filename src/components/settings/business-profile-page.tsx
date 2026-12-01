@@ -52,6 +52,7 @@ export function BusinessProfilePage({ account }: { account: Account }) {
    * sidebar shows the uploaded full logo in place of its name.
    */
   const seedName = SEED_ACCOUNTS.find((a) => a.id === account.id)?.name ?? account.name;
+  const autoSave = proto.brandingPhase === "simple";
   const [logoDraft, setLogoDraft] = React.useState<{ wordmark?: string | null; icon?: string | null }>({});
   const [iconError, setIconError] = React.useState<string | null>(null);
   const [friendly, setFriendly] = React.useState(account.name);
@@ -109,10 +110,22 @@ export function BusinessProfilePage({ account }: { account: Account }) {
 
   const pickWordmark = async (src: string, fileName?: string) => {
     const [trimmed, name] = await Promise.all([trimLogo(src), logoName(src, fileName)]);
-    setLogoDraft((d) => ({ ...d, wordmark: trimmed }));
+    // Simple branding (phase 1, Dec 1, 2026): an upload saves at once.
+    if (autoSave) {
+      set(account.id, "wordmarkSrc", trimmed);
+      templates.notify("Logo saved.");
+    }
+    else setLogoDraft((d) => ({ ...d, wordmark: trimmed }));
     if (name) setFriendly(name);
   };
   const pickIcon = (src: string) => {
+    // Simple: no shape or size checks, and the upload saves at once.
+    if (autoSave) {
+      setIconError(null);
+      set(account.id, "logoSrc", src);
+      templates.notify("Sidebar icon saved.");
+      return;
+    }
     const img = new Image();
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
@@ -148,9 +161,10 @@ export function BusinessProfilePage({ account }: { account: Account }) {
       }
     }
     setAvatarDraft({});
+    const logosChanged = logoDraft.wordmark !== undefined || logoDraft.icon !== undefined;
     setLogoDraft({});
     setIconError(null);
-    templates.notify("Business profile updated.");
+    templates.notify(logosChanged ? "Logo saved. Business profile updated." : "Business profile updated.");
   };
   const slug = slugFor(account);
   const [street, city, region] = splitAddress(account.meta);
@@ -201,7 +215,9 @@ export function BusinessProfilePage({ account }: { account: Account }) {
               guide
               {...(shownWordmark ? { src: shownWordmark } : {})}
               onPick={(src, fileName) => void pickWordmark(src, fileName)}
-              onRemove={() => setLogoDraft((d) => ({ ...d, wordmark: null }))}
+              onRemove={() =>
+                autoSave ? clear(account.id, "wordmarkSrc") : setLogoDraft((d) => ({ ...d, wordmark: null }))
+              }
             />
 
             {/* A rule between them, so the two rows are a list and not a stack. */}
@@ -220,7 +236,8 @@ export function BusinessProfilePage({ account }: { account: Account }) {
               onPick={(src) => pickIcon(src)}
               onRemove={() => {
                 setIconError(null);
-                setLogoDraft((d) => ({ ...d, icon: null }));
+                if (autoSave) clear(account.id, "logoSrc");
+                else setLogoDraft((d) => ({ ...d, icon: null }));
               }}
             />
 

@@ -3887,13 +3887,15 @@ export const NAV_TOUR_SPOTLIGHT_LABELS: Record<NavTourSpotlight, string> = {
  *  card    The original "Personalize this layout" card beside Edit, and no
  *          coach marks at all — the baseline the tours are measured against.
  */
-export const NAV_TOUR_STYLES = ["flows", "single", "card"] as const;
+export const NAV_TOUR_STYLES = ["flows", "single", "card", "off"] as const;
 export type NavTourStyle = (typeof NAV_TOUR_STYLES)[number];
 
 export const NAV_TOUR_STYLE_LABELS: Record<NavTourStyle, string> = {
   flows: "Progressive flows",
   single: "Single tour",
   card: "Personalize card (original)",
+  // No coachmarks at all (Dec 1, 2026: hidden for now, code kept).
+  off: "Off",
 };
 
 /**

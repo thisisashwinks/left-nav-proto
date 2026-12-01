@@ -589,9 +589,27 @@ export function BrandThemeModal({ scope, onClose }: { scope: BrandingScope; onCl
  * unapplied edits it asks first, and `go` runs after Apply to all or Discard.
  */
 let leaveGuard: ((go: () => void) => boolean) | null = null;
+/*
+ * Other sections with unsaved work (White label logos, Dec 1, 2026) add
+ * their own guard; the first that holds the leave asks, and its `go` runs
+ * the rest of the chain so a second section can still ask after it.
+ */
+const extraGuards = new Set<(go: () => void) => boolean>();
+export function addLeaveGuard(guard: (go: () => void) => boolean): () => void {
+  extraGuards.add(guard);
+  return () => {
+    extraGuards.delete(guard);
+  };
+}
 export function requestLeave(go: () => void) {
-  if (leaveGuard?.(go)) return;
-  go();
+  const guards = [...(leaveGuard ? [leaveGuard] : []), ...extraGuards];
+  const run = (i: number) => {
+    for (let j = i; j < guards.length; j++) {
+      if (guards[j]!(() => run(j + 1))) return;
+    }
+    go();
+  };
+  run(0);
 }
 
 export function BrandingThemeSection({

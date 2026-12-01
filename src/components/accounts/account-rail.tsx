@@ -1,5 +1,9 @@
 "use client";
 
+import { useBrandingOptional } from "@/components/branding/branding-provider";
+import { logoTraits } from "@/lib/logo-traits";
+import { logoColors } from "@/lib/logo-colors";
+import { avatarColorFrom, avatarTile } from "@/design/branding";
 import * as React from "react";
 import {
   ArrowLeft,
@@ -2170,13 +2174,31 @@ export function AccountRail({
    * keeps the seeded mark rather than falling back to nothing.
    */
   const agencyWordmarkSrc = AGENCY_WORDMARK_SRC[effective.agencyWordmark];
-  const brandedAgency = React.useMemo(
-    () =>
-      agencyWordmarkSrc
-        ? { ...session.agency, logoSrc: agencyWordmarkSrc }
-        : session.agency,
-    [session.agency, agencyWordmarkSrc],
-  );
+  /*
+   * Initials in the rail (Dec 1, 2026, Ashwin): a square or tall full logo
+   * already fills the header, so the agency tile shows initials rather than
+   * the same image twice. Wide logos keep their icon.
+   */
+  const railInitialsOn = useBrandingOptional()?.proto.railInitialsForSquare ?? true;
+  const squareLogo = useSquareLogo(railInitialsOn ? session.agency.wordmarkSrc : undefined);
+  const brandedAgency = React.useMemo(() => {
+    const a = agencyWordmarkSrc ? { ...session.agency, logoSrc: agencyWordmarkSrc } : session.agency;
+    if (!squareLogo) return a;
+    // The tile takes the logo's main colour (Dec 1, 2026), so it reads as
+    // the agency's brand rather than one more gray account.
+    const tint = squareLogo.color ? avatarTile(avatarColorFrom(squareLogo.color), "solid") : null;
+    return {
+      ...a,
+      logoSrc: undefined,
+      logoUploaded: false,
+      logo: {
+        ...a.logo,
+        initials: a.logo.initials ?? initialsFor(a.name),
+        ...(tint ? { from: tint.from, to: tint.to } : {}),
+        brandTile: true,
+      },
+    };
+  }, [session.agency, agencyWordmarkSrc, squareLogo]);
 
   const pillTiles = effective.railTileShape === "pill";
   /* The open rail's corners — see RAIL_EXPANDED_SHAPES and `railCorner`. */
@@ -3721,7 +3743,7 @@ export function AccountRail({
                 ) : (
                   <>
                     <AccountLogo
-                      logo={session.agency.logo}
+                      logo={brandedAgency.logo}
                       size={24}
                       radius={logoRadius(24)}
                       {...(brandedAgency.logoSrc
@@ -4964,9 +4986,16 @@ export function AccountRail({
                       under it. Shut, the agency never paints (see the note
                       above) and the accounts answer to the axis.
                     */
+                    /*
+                      Dec 1, 2026 (Ashwin): the agency paints too now, as a
+                      SQUARE plate (see the row's borderRadius). The Oct 16
+                      objection was a round ring around a square mark; a
+                      square plate is the sub-account highlight in the
+                      agency's own shape.
+                    */
                     paintSelected={
                       expanded ||
-                      (account.id !== AGENCY_ID &&
+                      ((account.id !== AGENCY_ID || effective.agencyRowSquare) &&
                         effective.railActiveChrome === "paint")
                     }
                     onClick={() => {
@@ -6237,7 +6266,11 @@ function RailRow({
             */
             borderRadius: listShape
               ? "8px"
-              : railCorner({
+              : // The agency's square mark gets a square plate, its corner
+                // concentric with the mark's (Dec 1, 2026).
+                squareMark && !expanded
+                ? `${AGENCY_SQUARE_RADIUS + pad}px`
+                : railCorner({
                   expanded,
                   pill: pillTiles,
                   shape: railShape,
@@ -6843,4 +6876,23 @@ function Tooltipped({
   children: React.ReactNode;
 }) {
   return show ? <RailTooltip label={label}>{children}</RailTooltip> : <>{children}</>;
+}
+
+/**
+ * Set once `src` is known to be square or tall (under 1.4:1), with the
+ * logo's main colour for the initials tile; null otherwise.
+ */
+function useSquareLogo(src: string | undefined): { color: string | null } | null {
+  const [found, setFound] = React.useState<{ src: string; square: boolean; color: string | null } | null>(null);
+  React.useEffect(() => {
+    if (!src) return;
+    let live = true;
+    void Promise.all([logoTraits(src), logoColors(src).catch(() => [] as string[])]).then(([t, colors]) => {
+      if (live && t && t.height > 0) setFound({ src, square: t.width / t.height < 1.4, color: colors[0] ?? null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return src && found?.src === src && found.square ? { color: found.color } : null;
 }

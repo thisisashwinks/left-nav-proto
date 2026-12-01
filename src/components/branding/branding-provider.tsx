@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   DEFAULT_BRANDING,
   DEFAULT_BRANDING_PROTO,
+  effectiveBrandingProto,
   type AgencyBranding,
   type BrandingProto,
   type BrandingState,
@@ -190,7 +191,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       registerOpenSettings: (fn) => {
         openSettingsRef.current = fn;
       },
-      proto,
+      proto: effectiveBrandingProto(proto),
       setProto: (patch) => setProtoState((p) => ({ ...p, ...patch })),
     };
   }, [saved, draft, previewMode, panelOpen, themeModalOpen, onboardingOpen, proto, write]);

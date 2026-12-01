@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { SEARCH_BORDER_VARS } from "@/design/theme";
 import { announce, restoreFocus } from "@/lib/a11y";
 import { RailTooltip } from "./rail-tooltip";
+import { useNavProfiles } from "./nav-profiles";
 import { GamepadDirectional } from "lucide-react";
 import { fadeProps, onlyProps, useNavCollapse } from "./nav-collapse";
 import { EditMoreMenu } from "./edit-more-menu";
@@ -34,7 +35,7 @@ import { useNavTemplates } from "./nav-templates";
 import { useTruncationTitle } from "@/lib/use-truncation-title";
 import { NavGenerationModal } from "./nav-generation-modal";
 import { useTheme } from "@/components/theme/theme-provider";
-import { useBrandingEditTool, useBrandingEditToolHidden } from "@/components/branding/branding-entry";
+import { useBrandingEditTool, useBrandingEditToolHidden, useOpenThemeDoor } from "@/components/branding/branding-entry";
 import { useBranding } from "@/components/branding/branding-provider";
 import { EditSpeedDial, useEditSpeedDial } from "@/components/branding/edit-speed-dial";
 import { EDIT_LABEL_TEXT } from "@/design/branding";
@@ -410,6 +411,15 @@ function EditNavButton({
    */
   const brandingProto = useBranding().proto;
   const speedDial = useEditSpeedDial();
+  /*
+   * Below $497 the theme is not the admin's to set, so "Customize" (which
+   * promises both) reads "Edit layout": the button goes straight there.
+   */
+  const { agencyPlan } = useNavProfiles();
+  const pillLabel =
+    brandingProto.editLabel === "customize" && agencyPlan !== "elite"
+      ? "Edit layout"
+      : EDIT_LABEL_TEXT[brandingProto.editLabel];
   const [dialAnchor, setDialAnchor] = React.useState<HTMLElement | null>(null);
   const dialOpen = dialAnchor !== null;
   const closeDial = React.useCallback(() => setDialAnchor(null), []);
@@ -1005,7 +1015,7 @@ function EditNavButton({
     {dialAnchor ? (
       <EditSpeedDial anchor={dialAnchor} onEditLayout={onStart} onClose={closeDial} />
     ) : null}
-    <RailTooltip label={brandingProto.editLabel === "auto" ? "Edit nav" : EDIT_LABEL_TEXT[brandingProto.editLabel]} show={barCollapsed && !dialOpen}>
+    <RailTooltip label={brandingProto.editLabel === "auto" ? "Edit nav" : pillLabel} show={barCollapsed && !dialOpen}>
     <button
       type="button"
       ref={editButtonRef}
@@ -1157,7 +1167,7 @@ function EditNavButton({
           ? strict
             ? "Edit"
             : "Edit nav"
-          : EDIT_LABEL_TEXT[brandingProto.editLabel]}
+          : pillLabel}
       </span>
       </span>
       {planLock ? (
@@ -1360,6 +1370,46 @@ function EditTool({
  * zero-height line for the control to hang off, so the nav keeps its way into
  * edit mode without keeping a 36px hole where the pill used to be.
  */
+/**
+ * Customize theme at agency scope (Dec 1, 2026, Ashwin).
+ *
+ * A sub-account's foot has Customize (Edit layout / Customize theme). The
+ * agency's nav has no layout editing by default, so it got nothing — this
+ * puts a direct Customize theme in the same bottom-right spot, opening the
+ * theme door (White label › Theme by default) from any product.
+ */
+export function AgencyThemeAnchor() {
+  const openTheme = useOpenThemeDoor();
+  const { collapsed } = useNavCollapse();
+  // Only $497 can set the theme (Dec 1, 2026).
+  const { agencyPlan } = useNavProfiles();
+  if (agencyPlan !== "elite") return null;
+  return (
+    <div className={cn("relative w-full", collapsed ? "mt-[8px] h-[26px]" : "mt-[6px] h-[26px]")}>
+      <div data-nav-slide="edit" data-nav-keep="" className="absolute right-0 bottom-0 z-20 flex items-center">
+        <RailTooltip label="Customize theme" show={collapsed}>
+          <button
+            type="button"
+            aria-label="Customize theme"
+            onClick={(e) => openTheme(e.currentTarget)}
+            className={cn(
+              "motion-tap flex h-[26px] shrink-0 items-center gap-[6px] rounded-full bg-nav text-nav-fg",
+              "shadow-[inset_0_0_0_1px_var(--nav-border,var(--nav-divider))] hover:bg-nav-hover active:scale-95",
+              "focus-visible:ring-[1.5px] focus-visible:ring-brand focus-visible:outline-none",
+              collapsed ? "w-[26px] justify-center" : "px-[8px]",
+            )}
+          >
+            <Palette size={13} aria-hidden="true" className="shrink-0" />
+            {collapsed ? null : (
+              <span className="text-[12px] leading-none font-medium whitespace-nowrap">Customize theme</span>
+            )}
+          </button>
+        </RailTooltip>
+      </div>
+    </div>
+  );
+}
+
 export function EditNavAnchor({ edit }: { edit: EditNavProps }) {
   /*
    * Collapsed, the line gets a lane of its own (Nov 26, 2026): in the 64px
