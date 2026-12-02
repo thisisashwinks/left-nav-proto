@@ -409,9 +409,15 @@ export function NavHeader({
             glyph column too. Not when centred: an inset on one side would
             pull the centre off by half of it.
           */
+          /*
+            Header inset (proto headerInset, Dec 3, 2026): 0 (default) puts the
+            logo and name flush with the search field's left edge — the field
+            itself sits 2px out, so the row does too. 6 is the earlier inset
+            onto the rows' text line.
+          */
           !inlineSearch &&
             navIdentityAlign !== "center" &&
-            "pl-[calc(var(--t-nav-px,8px)-2px)]",
+            (bProto?.headerInset === 6 ? "pl-[calc(var(--t-nav-px,8px)-2px)]" : "-ml-[2px] w-[calc(100%+2px)]"),
         )}
       >
         <div

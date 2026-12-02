@@ -877,7 +877,26 @@ export interface BrandingProto {
   /** See BrandAssetLayout. */
   brandAssetLayout: BrandAssetLayout;
   /** Ideal size line: equal-width roomy empty tiles (default), inside the slot-sized tile, or under the description (Dec 2, 2026). */
-  specPlace: "box" | "tile" | "text";
+  specPlace: "desc" | "below" | "box" | "tile" | "text";
+  /**
+   * Square logo or initials (Dec 2, 2026): "beside" (default) puts the
+   * upload tile, "or", and the initials in one row; "link" shows the
+   * initials with "Upload a logo instead"; radio or a segmented
+   * control choosing between them in the Square logo card; "auto" shows the
+   * initials under the upload until a logo is in; "separate" is the earlier
+   * Sidebar avatar section.
+   */
+  squareChoice: "beside" | "link" | "radio" | "segmented" | "auto" | "separate";
+  /** How the initials are edited (Dec 2, 2026). See AvatarEditMode. */
+  avatarEdit: "inline" | "pencil" | "preview" | "field";
+  /** Red dashed border on a failed logo check: inside the crop stage (default) or outside it (Dec 2, 2026). */
+  failBorder: "inside" | "outside";
+  /** Square logo in the rectangle slot (Dec 3, 2026): no callout, both buttons in the footer (default); button inside the callout; or callout + footer buttons. */
+  squareCallout: "none" | "inline" | "footer";
+  /** Logo upload fields (Dec 2, 2026): two (rectangle + square, default) or one that the modal sorts. */
+  logoFields: "two" | "one";
+  /** Logo quality flag mark in the sidebar header (Dec 2, 2026): a dot (default) or a triangle. */
+  logoFlagMark: "dot" | "triangle";
   /** Sidebar avatar row: controls below the title (default) or beside it (Dec 2, 2026). */
   avatarPlace: "below" | "beside";
   /** Sub-account avatar initials + colour on Business profile (Nov 27, 2026). Off: hidden. */
@@ -919,6 +938,8 @@ export interface BrandingProto {
    */
   headerNameAlign: AgencyLogoAlign | "auto";
   agencyLogoHeight: AgencyLogoHeight;
+  /** Sidebar header left inset for the logo and name (Dec 3, 2026): 0 = flush with search (default), 6 = earlier inset. */
+  headerInset: 0 | 6;
   /**
    * Fix logo edge cases ourselves (Nov 25, 2026): light or dark logos get a
    * contrasting plate, logos on their own box get rounded with a hairline,
@@ -1018,7 +1039,13 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   checkGuide: "button",
   assetFrame: "dividers",
   brandAssetLayout: "pair-below",
-  specPlace: "box",
+  specPlace: "desc",
+  squareChoice: "beside",
+  avatarEdit: "pencil",
+  logoFlagMark: "dot",
+  logoFields: "two",
+  squareCallout: "none",
+  failBorder: "inside",
   avatarPlace: "below",
   subAvatarEdit: false,
   onboardingBack: "footer",
@@ -1033,7 +1060,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   centerOn: "row",
   railInitialsForSquare: true,
   headerNameAlign: "left",
-  agencyLogoHeight: 28,
+  agencyLogoHeight: 24, // Default 24px (Dec 3, 2026).
+  headerInset: 0,
   logoAutoFix: false,
   customTheme: false,
   fixNotePlacement: "row",

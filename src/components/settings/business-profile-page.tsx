@@ -131,7 +131,7 @@ export function BusinessProfilePage({ account }: { account: Account }) {
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
       if (Math.abs(w - h) > 2) return setIconError("Use a square image, like 512 × 512 px.");
-      if (w < 128) return setIconError("Use an image at least 128 × 128 px.");
+      if (w < 128) return setIconError("Use an image at least 128 × 128 px. 560 × 560 px or larger is best.");
       setIconError(null);
       setLogoDraft((d) => ({ ...d, icon: src }));
     };
@@ -238,7 +238,7 @@ export function BusinessProfilePage({ account }: { account: Account }) {
             <BrandAssetRow
               label="Sidebar icon"
               hint="A compact version, shown in the new sidebar and as your browser tab’s favicon."
-              spec="Square · Min 128 × 128 px · Max 2.5 MB"
+              spec="Square, 1:1 · Ideal 560 × 560 px · Max 2.5 MB"
               aspect="square"
             darkFor={{ accountId: account.id, kind: "logo" }}
               owner="sub"

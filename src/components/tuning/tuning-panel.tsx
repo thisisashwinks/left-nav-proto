@@ -4478,6 +4478,15 @@ function BrandingSection({
         keywords={`agency logo height size bigger smaller sidebar header full logo wordmark px ${kw}`}
       />
       <Note>Height in px. The logo keeps its shape, so a very wide logo stops growing once it fills the header.</Note>
+      <Segmented
+        label="Header left inset"
+        options={["0", "6"] as const}
+        value={String(proto.headerInset) as "0" | "6"}
+        onChange={(v: "0" | "6") => setProto({ headerInset: Number(v) as 0 | 6 })}
+        format={(v) => `${v}px`}
+        keywords={`header left inset padding logo name align search bar sidebar header 0 6 px ${kw}`}
+      />
+      <Note>0: the logo and name line up with the search field. 6: they line up with the row labels below.</Note>
       <Toggle
         label="Light and dark logos · agency"
         checked={proto.darkLogosAgency}
@@ -4568,11 +4577,63 @@ function BrandingSection({
         keywords={`sidebar avatar initials background layout below beside stacked white label ${kw}`}
       />
       <Segmented
+        label="Failed check border"
+        options={["inside", "outside"] as const}
+        value={proto.failBorder}
+        onChange={(v: "inside" | "outside") => setProto({ failBorder: v })}
+        format={(v) => (v === "inside" ? "On the crop frame" : "Around the stage")}
+        keywords={`failed logo check red dashed border crop stage inside outside upload modal ${kw}`}
+      />
+      <Segmented
+        label="Square logo in rectangle slot"
+        options={["none", "inline", "footer"] as const}
+        value={proto.squareCallout}
+        onChange={(v: "none" | "inline" | "footer") => setProto({ squareCallout: v })}
+        format={(v) => (v === "none" ? "Buttons only" : v === "inline" ? "Button in callout" : "Callout and footer")}
+        keywords={`square logo rectangle slot callout use as square logo keep as rectangle buttons footer upload modal ${kw}`}
+      />
+      <Segmented
+        label="Logo upload fields"
+        options={["two", "one"] as const}
+        value={proto.logoFields}
+        onChange={(v: "two" | "one") => setProto({ logoFields: v })}
+        format={(v) => (v === "two" ? "Rectangle and square" : "One field, modal sorts")}
+        keywords={`logo upload one single field two fields rectangle square modal sorts asset management ${kw}`}
+      />
+      <Segmented
+        label="Square logo or initials"
+        options={["beside", "link", "radio", "segmented", "auto", "separate"] as const}
+        value={proto.squareChoice}
+        onChange={(v: "beside" | "link" | "radio" | "segmented" | "auto" | "separate") => setProto({ squareChoice: v })}
+        format={(v) =>
+          v === "beside" ? "Side by side, or" : v === "link" ? "Initials, upload link" : v === "radio" ? "Radio choice" : v === "segmented" ? "Segmented control" : v === "auto" ? "Initials under upload" : "Separate section"
+        }
+        keywords={`square logo initials avatar radio upload or initials segmented sidebar avatar section white label ${kw}`}
+      />
+      <Segmented
+        label="Edit initials"
+        options={["inline", "pencil", "preview", "field"] as const}
+        value={proto.avatarEdit}
+        onChange={(v: "inline" | "pencil" | "preview" | "field") => setProto({ avatarEdit: v })}
+        format={(v) =>
+          v === "inline" ? "Type in avatar" : v === "pencil" ? "Edit icon" : v === "preview" ? "All in preview" : "Input field"
+        }
+        keywords={`avatar initials edit type inline pencil edit icon preview background color input field ${kw}`}
+      />
+      <Segmented
+        label="Logo warning mark"
+        options={["dot", "triangle"] as const}
+        value={proto.logoFlagMark}
+        onChange={(v: "dot" | "triangle") => setProto({ logoFlagMark: v })}
+        format={(v) => (v === "dot" ? "Dot" : "Triangle")}
+        keywords={`logo quality flag warning dot triangle sidebar header square logo small tooltip ${kw}`}
+      />
+      <Segmented
         label="Ideal size line"
-        options={["box", "tile", "text"] as const}
+        options={["desc", "below", "box", "tile", "text"] as const}
         value={proto.specPlace}
-        onChange={(v: "box" | "tile" | "text") => setProto({ specPlace: v })}
-        format={(v) => (v === "box" ? "Equal-width tiles" : v === "tile" ? "In the upload tile" : "Under the description")}
+        onChange={(v: "desc" | "below" | "box" | "tile" | "text") => setProto({ specPlace: v })}
+        format={(v) => (v === "desc" ? "Shaped tiles, under description" : v === "below" ? "Shaped tiles, caption below" : v === "box" ? "Equal-width tiles" : v === "tile" ? "In the upload tile" : "Under the description")}
         keywords={`ideal size spec dimensions max mb upload tile click to upload description full logo sidebar icon ${kw}`}
       />
       <Segmented

@@ -7,7 +7,8 @@ import { scrollToSection } from "@/lib/scroll-to-section";
 import { addLeaveGuard } from "@/components/branding/customize-panel";
 import { Modal } from "@/components/page/modal";
 import { brandInitials, logoName, trimLogo } from "@/lib/logo-trim";
-import { AvatarEditor } from "@/components/branding/switchyard-onboarding";
+import { AvatarPreviewEditor } from "./avatar-preview-editor";
+import { SingleLogoField } from "./single-logo-field";
 import { useAgencyLogoColors } from "@/components/branding/branding-controls";
 import { avatarTile } from "@/design/branding";
 import { AccountLogo } from "@/components/accounts/account-logo";
@@ -204,14 +205,14 @@ export function WhiteLabelIdealTab({
     if (autoSave) {
       setIconError(null);
       brand.set(agency.id, "logoSrc", src);
-      notify("Sidebar icon saved.");
+      notify("Square logo saved.");
       return;
     }
     const img = new Image();
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
       if (Math.abs(w - h) > 2) return setIconError("Use a square image, like 512 × 512 px.");
-      if (w < 128) return setIconError("Use an image at least 128 × 128 px.");
+      if (w < 128) return setIconError("Use an image at least 128 × 128 px. 560 × 560 px or larger is best.");
       setIconError(null);
       setLogoDraft((d) => ({ ...d, icon: src }));
     };
@@ -231,7 +232,7 @@ export function WhiteLabelIdealTab({
     } else {
       setLogoDraft((d) => ({ ...d, icon: src, wordmark: null }));
     }
-    notify("Sidebar icon saved. Your agency name shows in the header.");
+    notify("Square logo saved. Your agency name shows in the header.");
   };
 
   /** What Save does for the Brand card: logos to the store, name to the agency. */
@@ -395,8 +396,22 @@ export function WhiteLabelIdealTab({
   const iconIsLogo = useSameSquare(shownIcon, shownWordmark);
   const avatarOff = Boolean(shownIcon) && !iconIsLogo;
   const avatarStacked = wlProto?.avatarPlace !== "beside";
+  // Initials editor (proto avatarEdit, Dec 2, 2026): typed into the avatar by default.
+  const avatarEditor = (
+    <AvatarPreviewEditor
+      mode={wlProto?.avatarEdit ?? "inline"}
+      initials={shownInitials}
+      onInitials={setInitialsDraft}
+      onResetInitials={() => setInitialsDraft(null)}
+      color={avatarTileNow?.color ?? "#475467"}
+      logoColors={logoColors}
+      style={avatarStyle}
+      onColor={(c) => brand.setAvatar(agency.id, { ...avatarTile(c, avatarStyle), color: c, custom: true })}
+      preview={<AccountLogo logo={avatarLogo} size={40} radius={10} />}
+    />
+  );
   const avatarBlock = (
-              wlProto?.sidebarAvatar === false ? null : /*
+              wlProto?.sidebarAvatar === false || wlProto?.squareChoice !== "separate" ? null : /*
                 Sidebar avatar, inside the icon's card (Nov 26, 2026): title,
                 then the avatar, then initials and colour. Stays visible once
                 an icon is uploaded, dimmed and inert, so it is clear what
@@ -421,22 +436,135 @@ export function WhiteLabelIdealTab({
                         : "Shown as your sidebar icon until you upload one."}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-[16px] @[620px]:shrink-0">
-                  <AccountLogo logo={avatarLogo} size={40} radius={10} />
-                  <AvatarEditor
-                    initials={shownInitials}
-                    onInitials={setInitialsDraft}
-                    onResetInitials={() => setInitialsDraft(null)}
-                    color={avatarTileNow?.color ?? "#475467"}
-                    logoColors={logoColors}
-                    style={avatarStyle}
-                    onColor={(c) =>
-                      brand.setAvatar(agency.id, { ...avatarTile(c, avatarStyle), color: c, custom: true })
-                    }
-                  />
-                </div>
+                <div className="@[620px]:shrink-0">{avatarEditor}</div>
               </div>
   );
+  /*
+   * Square logo or initials (Dec 2, 2026, Ashwin): one card, one choice.
+   * An uploaded square logo means "upload"; choosing initials puts it aside
+   * (choosing upload again brings it back) and the rail shows the initials.
+   */
+  const squareChoice = wlProto?.sidebarAvatar === false ? "none" : wlProto?.squareChoice ?? "radio";
+  const choose = squareChoice === "radio" || squareChoice === "segmented" || squareChoice === "link";
+  const squarePickRef = React.useRef<(() => void) | null>(null);
+  const [squarePick, setSquarePick] = React.useState<"upload" | "initials">("initials");
+  const squareStash = React.useRef<string | undefined>(undefined);
+  const squareMode: "upload" | "initials" = shownIcon ? "upload" : squarePick;
+  const pickSquare = (m: "upload" | "initials") => {
+    if (m === squareMode) return;
+    setSquarePick(m);
+    if (m === "initials" && shownIcon) {
+      squareStash.current = shownIcon;
+      if (autoSave) brand.clear(agency.id, "logoSrc");
+      else setLogoDraft((d) => ({ ...d, icon: null }));
+    }
+    if (m === "upload" && squareStash.current) {
+      const back = squareStash.current;
+      squareStash.current = undefined;
+      if (autoSave) brand.set(agency.id, "logoSrc", back);
+      else setLogoDraft((d) => ({ ...d, icon: back }));
+    }
+  };
+  const squareOptions = [
+    { id: "upload", label: "Upload a logo" },
+    { id: "initials", label: "Use initials" },
+  ] as const;
+  const linkBtn = "motion-tap self-start text-[13px] leading-[18px] font-semibold text-[var(--hr-primary-600)] hover:underline";
+  const squareChoiceNode = !choose || squareChoice === "link" ? undefined : squareChoice === "radio" ? (
+    <div role="radiogroup" aria-label="Square logo" className="flex flex-wrap gap-x-[20px] gap-y-[8px]">
+      {squareOptions.map((o) => (
+        <label key={o.id} className="flex cursor-pointer items-center gap-[8px] text-[14px] leading-[20px] text-pg-text">
+          <input
+            type="radio"
+            name="wl-square-logo"
+            checked={squareMode === o.id}
+            onChange={() => pickSquare(o.id)}
+            className="size-[16px] cursor-pointer accent-[var(--hr-primary-600)]"
+          />
+          {o.label}
+        </label>
+      ))}
+    </div>
+  ) : (
+    <div role="radiogroup" aria-label="Square logo" className="inline-flex self-start rounded-[8px] bg-pg p-[2px] shadow-[inset_0_0_0_1px_var(--pg-border)]">
+      {squareOptions.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={squareMode === o.id}
+          onClick={() => pickSquare(o.id)}
+          className={cn(
+            "motion-tap h-[28px] rounded-[6px] px-[12px] text-[13px] leading-[18px] font-medium",
+            squareMode === o.id ? "bg-pg-surface text-pg-heading shadow-[0_1px_2px_rgba(16,24,40,0.08),inset_0_0_0_1px_var(--pg-border)]" : "text-pg-muted hover:text-pg-heading",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+  // Initials chosen: the avatar takes the upload tile's place.
+  const squareSwap =
+    choose && squareMode === "initials" ? (
+      squareChoice === "link" ? (
+        <div className="flex flex-col gap-[8px]">
+          {avatarEditor}
+          <button
+            type="button"
+            className={linkBtn}
+            onClick={() => {
+              setSquarePick("upload");
+              squarePickRef.current?.();
+            }}
+          >
+            Upload a logo instead
+          </button>
+        </div>
+      ) : (
+        avatarEditor
+      )
+    ) : undefined;
+  // Side by side (default): upload tile, "or", initials — one row; the initials go once a logo is in.
+  const squareAside =
+    squareChoice === "beside" && !shownIcon ? (
+      <div className="flex items-center gap-[16px] pt-[16px]">
+        <span className="text-[13px] leading-[18px] text-pg-faint">or</span>
+        {avatarEditor}
+      </div>
+    ) : undefined;
+  // Same square logo in both slots: the rail shows the initials, so they stay editable here.
+  const sameNote = (
+    <div className="flex flex-col gap-[8px]">
+      <p className="text-[13px] leading-[18px] text-pg-muted">Same as your rectangle logo, so the rail shows your initials.</p>
+      {avatarEditor}
+    </div>
+  );
+  const squareFooter =
+    squareChoice === "separate"
+      ? pair
+        ? undefined
+        : avatarBlock
+      : squareChoice === "auto"
+        ? !shownIcon
+          ? (
+              <div className="flex flex-col gap-[8px]">
+                <p className="text-[13px] leading-[18px] text-pg-muted">Until you upload one, your initials show instead.</p>
+                {avatarEditor}
+              </div>
+            )
+          : iconIsLogo
+            ? sameNote
+            : undefined
+        : (choose || squareChoice === "beside") && shownIcon && iconIsLogo
+          ? sameNote
+          : squareChoice === "link" && squareMode === "upload"
+            ? (
+                <button type="button" className={linkBtn} onClick={() => pickSquare("initials")}>
+                  Use initials instead
+                </button>
+              )
+            : undefined;
   const navItems = [
     { id: "wl-brand", label: "Brand" },
     ...(themeSlot ? [{ id: "wl-theme", label: "Theme" }] : []),
@@ -550,6 +678,25 @@ export function WhiteLabelIdealTab({
           The sub-account's Business profile stays stacked: that card shares
           its page with a second column already, so it is never full width.
         */}
+        {wlProto?.logoFields === "one" ? (
+          <div className="border-b border-pg-border pb-[20px]">
+            <SingleLogoField
+              {...(shownWordmark ? { wordmark: shownWordmark } : {})}
+              {...(shownIcon ? { icon: shownIcon } : {})}
+              initials={avatarEditor}
+              onWordmark={(src, name) => void pickWordmark(src, name)}
+              onIcon={(src) => pickIcon(src)}
+              onRemoveWordmark={() =>
+                autoSave ? brand.clear(agency.id, "wordmarkSrc") : setLogoDraft((d) => ({ ...d, wordmark: null }))
+              }
+              onRemoveIcon={() => {
+                setIconError(null);
+                if (autoSave) brand.clear(agency.id, "logoSrc");
+                else setLogoDraft((d) => ({ ...d, icon: null }));
+              }}
+            />
+          </div>
+        ) : (
         <div
           className={cn(
             // Side by side (Dec 2, 2026, default): Full logo | Sidebar icon, avatar under both.
@@ -563,9 +710,10 @@ export function WhiteLabelIdealTab({
           )}
         >
           <BrandAssetRow
-            label="Full logo"
-            hint="Your primary logo, displayed in emails and the classic sidebar."
-            spec="Ideal: 540 × 84 px, 3:1 to 6:1 · Max 2.5 MB"
+            label="Rectangle logo"
+            brandName={form.brandName}
+            hint="Your wide logo, shown in the sidebar header and in emails."
+            spec="Rectangular, 3:1 to 6:1 · Ideal 540 × 84 px · Max 2.5 MB"
             aspect="wide"
             {...(placeTile ? { place: placeTile } : {})}
             darkFor={{ accountId: agency.id, kind: "wordmark" }}
@@ -580,9 +728,9 @@ export function WhiteLabelIdealTab({
           />
 
           <BrandAssetRow
-            label="Sidebar icon"
-            hint="A compact version, shown in the new sidebar and as your browser tab’s favicon."
-            spec="Square · Min 128 × 128 px · Max 2.5 MB"
+            label="Square logo"
+            hint="Your square logo, shown in the sidebar rail and as your browser tab icon."
+            spec="Square, 1:1 · Ideal 560 × 560 px · Max 2.5 MB"
             aspect="square"
             {...(placeTile ? { place: placeTile } : {})}
             darkFor={{ accountId: agency.id, kind: "logo" }}
@@ -596,11 +744,16 @@ export function WhiteLabelIdealTab({
               if (autoSave) brand.clear(agency.id, "logoSrc");
               else setLogoDraft((d) => ({ ...d, icon: null }));
             }}
-            {...(pair ? {} : { footer: avatarBlock })}
+            {...(squareFooter ? { footer: squareFooter } : {})}
+            {...(squareChoiceNode ? { choice: squareChoiceNode } : {})}
+            {...(squareSwap ? { swap: squareSwap } : {})}
+            {...(squareAside ? { aside: squareAside } : {})}
+            pickRef={squarePickRef}
           />
         </div>
+        )}
 
-        {pair && avatarBlock ? (
+        {pair && avatarBlock && wlProto?.logoFields !== "one" ? (
           <div className={cn("@container", wlProto?.assetFrame === "cards" ? "rounded-[10px] px-[16px] py-[14px] shadow-[inset_0_0_0_1px_var(--pg-border)]" : "border-b border-pg-border pb-[20px]")}>
             {avatarBlock}
           </div>

@@ -639,7 +639,7 @@ function LogosStep({ narrow }: { narrow: boolean }) {
     img.onload = () => {
       const w = img.naturalWidth, h = img.naturalHeight;
       if (Math.abs(w - h) > 2) return setIconError("Use a square image, like 512 × 512 px.");
-      if (w < 128) return setIconError("Use an image at least 128 × 128 px.");
+      if (w < 128) return setIconError("Use an image at least 128 × 128 px. 560 × 560 px or larger is best.");
       setIconError(null);
       set(AGENCY_ID, "logoSrc", dataUrl);
     };
@@ -687,7 +687,7 @@ function LogosStep({ narrow }: { narrow: boolean }) {
         compact
         label="Sidebar icon"
         hint={up.logoSrc ? "Shows in the rail, the collapsed sidebar, and as your favicon." : "Optional. Also your favicon. Without one, we show your initials."}
-        spec="Square · Min 128 × 128 px · Max 2.5 MB"
+        spec="Square, 1:1 · Ideal 560 × 560 px · Max 2.5 MB"
         aspect="square"
             darkFor={{ accountId: AGENCY_ID, kind: "logo" }}
         {...(up.logoSrc ? { src: up.logoSrc } : {})}
@@ -930,12 +930,34 @@ export function AvatarEditor({
   style?: AvatarStyle;
   onColor: (c: string) => void;
 }) {
-  const swatches = [...new Set([...logoColors.map(avatarColorFrom), NEUTRAL])];
   return (
     <div className="flex flex-wrap items-center gap-[8px]">
       <InitialsInput value={initials} onChange={onInitials} onReset={onResetInitials} />
       <span aria-hidden="true" className="mx-[4px] h-[20px] w-px bg-pg-border" />
       <span className="mr-[4px] text-[13px] leading-[18px] text-pg-text">Background</span>
+      <AvatarSwatches color={color} logoColors={logoColors} style={style} onColor={onColor} />
+    </div>
+  );
+}
+
+/** The avatar's background swatches: logo colours, gray, then a custom picker (shared, Dec 2, 2026). */
+export function AvatarSwatches({
+  color,
+  logoColors,
+  style = "solid",
+  onColor,
+  hint = true,
+}: {
+  color: string;
+  logoColors: readonly string[];
+  style?: AvatarStyle;
+  onColor: (c: string) => void;
+  /** "From your logo" after the swatches. */
+  hint?: boolean;
+}) {
+  const swatches = [...new Set([...logoColors.map(avatarColorFrom), NEUTRAL])];
+  return (
+    <div className="flex flex-wrap items-center gap-[8px]">
       {swatches.map((c, i) => {
         const on = color.toLowerCase() === c.toLowerCase();
         const t = avatarTile(c, style);
@@ -969,7 +991,7 @@ export function AvatarEditor({
           className="absolute inset-0 cursor-pointer opacity-0"
         />
       </label>
-      {logoColors.length ? (
+      {hint && logoColors.length ? (
         <span className="flex items-center gap-[4px] text-[12px] leading-[16px] text-pg-faint">
           <Sparkles size={12} aria-hidden="true" />
           From your logo

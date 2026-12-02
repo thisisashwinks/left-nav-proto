@@ -389,7 +389,8 @@ export function WordmarkWithName({ src, name, alt, flag = false }: { src: string
           // every line so logo and name share one axis.
           cn("justify-center", rowCenter ? "pr-[34px]" : first && "px-[34px]")
         : // The header's own left inset, as a lone name has it.
-          cn("justify-start pl-[calc(var(--t-nav-px,8px)-2px)]", first && "pr-[34px]"),
+          // Flush with the search field by default (proto headerInset 0: 2px out, as the field is); 6 = earlier inset.
+          cn("justify-start", proto?.headerInset === 6 ? "pl-[calc(var(--t-nav-px,8px)-2px)]" : "-ml-[2px]", first && "pr-[34px]"),
     );
   const logoLine = (
     <span data-logo-line="" className={lineCls(proto?.agencyLogoAlign ?? "left", layout !== "name-top")}>

@@ -177,7 +177,22 @@ export function BrandAssetRow({
   otherSrc,
   onUseAsIcon,
   place,
+  choice,
+  swap,
+  aside,
+  pickRef,
+  brandName,
 }: {
+  /** Shown next to a square logo in the modal's header preview. */
+  brandName?: string;
+  /** Beside the upload tile, same row: e.g. "or" and the initials avatar (Dec 2, 2026). */
+  aside?: React.ReactNode;
+  /** Lets the page open this row's file picker from its own control. */
+  pickRef?: React.MutableRefObject<(() => void) | null>;
+  /** Under the copy, above the tiles: e.g. Square logo's "Upload or initials" choice (Dec 2, 2026). */
+  choice?: React.ReactNode;
+  /** In place of the upload tiles: e.g. the initials avatar when initials are chosen. */
+  swap?: React.ReactNode;
   /**
    * Where the upload tile sits next to the copy (Dec 2, 2026): under it or
    * beside it, whatever the width. Unset: beside from 620px, under below.
@@ -269,6 +284,13 @@ export function BrandAssetRow({
    * in the crop modal — pick first, crop second, the way GitHub, Square,
    * Zoho, Uxcel, and Contra do it (Nov 26, 2026 research).
    */
+  React.useEffect(() => {
+    if (!pickRef) return;
+    pickRef.current = () => pick("light");
+    return () => {
+      pickRef.current = null;
+    };
+  });
   const pick = (to: "light" | "dark") => {
     target.current = to;
     inputRef.current?.click();
@@ -316,7 +338,8 @@ export function BrandAssetRow({
    */
   const showChecks = checks && Boolean(src);
   // Ideal size inside the empty upload tile (proto specPlace, Dec 2, 2026). Gone once uploaded.
-  const specInTile = proto.specPlace !== "text";
+  // "desc" (default, Dec 3, 2026): shaped tiles, ideal size under the description.
+  const specInTile = proto.specPlace !== "text" && proto.specPlace !== "desc";
   const framed = proto.assetFrame === "cards";
   const showGuide = guide && !showChecks && aspect === "wide";
   return (
@@ -352,7 +375,7 @@ export function BrandAssetRow({
         <div className={cn("flex min-w-0 flex-col gap-[2px]", place === "beside" ? "min-w-[160px] flex-1" : place ? "" : "@[620px]:max-w-[400px] @[620px]:flex-1")}>
           <span className="text-[14px] leading-[20px] font-semibold text-pg-heading">{label}</span>
           <p className="text-[13px] leading-[18px] text-pg-muted">{hint}</p>
-          {specInTile ? null : <p className="text-[12px] leading-[16px] text-pg-faint">{spec}</p>}
+          {specInTile ? null : <p className="text-[13px] leading-[18px] text-pg-muted">{spec}</p>}
           {fixNote && proto.fixNotePlacement === "text" ? (
             <FixNote note={fixNote} style={proto.fixNoteStyle} className="mt-[4px]" />
           ) : null}
@@ -362,7 +385,9 @@ export function BrandAssetRow({
             </p>
           ) : null}
         </div>
+        {choice}
         {/* The tiles sit together, 16px apart (Nov 26, 2026). */}
+        {swap ?? (
         <div className="flex flex-wrap items-start gap-[16px] @[620px]:shrink-0 @[620px]:flex-nowrap">
         {(darkOn ? (["light", "dark"] as const) : (["light"] as const)).map((slot) => {
           const light = slot === "light";
@@ -385,7 +410,8 @@ export function BrandAssetRow({
                 {...(light && fallback && aspect === "square" ? { fallback } : {})}
                 {...(light && previewPlate ? { plate: previewPlate } : {})}
                 badge={light && fixNote && (proto.fixBadge || proto.fixTooltip) ? <FixBadge note={fixNote} tooltip={proto.fixTooltip} round={false} /> : null}
-                {...(specInTile && light ? { spec, boxed: proto.specPlace === "box" } : {})}
+                {...(specInTile && light ? { spec, boxed: proto.specPlace === "box", below: proto.specPlace === "below" } : {})}
+                {...(proto.specPlace === "desc" ? { below: true } : {})}
                 onPick={() => pick(slot)}
                 onDrop={(f) => dropTo(slot, f)}
                 onRemove={() => (light ? onRemove() : darkFor && brand?.clear(darkFor.accountId, darkKey))}
@@ -393,7 +419,9 @@ export function BrandAssetRow({
             </div>
           );
         })}
+        {aside}
         </div>
+        )}
       </div>
 
       <input
@@ -423,6 +451,7 @@ export function BrandAssetRow({
                 assist: {
                   guides: proto.modalGuides,
                   ...(otherSrc ? { otherSrc } : {}),
+                  ...(brandName ? { brandName } : {}),
                   ...(aspect === "wide" && onUseAsIcon
                     ? {
                         onUseAsIcon: (dataUrl: string, fileName: string) => {
@@ -526,7 +555,15 @@ function UploadTile({
   onRemove,
   spec,
   boxed = false,
+  below = false,
 }: {
+  /**
+   * Shaped tiles, caption below (proto specPlace "below", Dec 2, 2026,
+   * default): a rectangle tile for the rectangle logo and a square one for
+   * the square logo, so the shape says what goes in; the ideal size sits
+   * under the tile and stays after upload.
+   */
+  below?: boolean;
   /**
    * Equal-width empty tiles (proto specPlace "box", Dec 2, 2026): roomier
    * padding, "Click to upload" and the ideal size on one line each, for the
@@ -560,8 +597,8 @@ function UploadTile({
    * the tile is the slot, not a full-width banner.
    */
   const logoWidth = useBranding().proto.logoWidth;
-  const boxW = wide ? (logoWidth === "auto" ? 168 : Number(logoWidth)) : 32;
-  const boxH = wide ? LOGO_MAX_HEIGHT : 32;
+  const boxW = wide ? (logoWidth === "auto" ? 168 : Number(logoWidth)) : below ? 48 : 32;
+  const boxH = wide ? LOGO_MAX_HEIGHT : below ? 48 : 32;
   return (
     /*
      * No footer: an empty tile says "Click to upload", a filled one shows
@@ -586,7 +623,8 @@ function UploadTile({
           }}
           className={cn(
             "group/tile motion-tap relative box-content flex items-center justify-center gap-[6px] overflow-hidden rounded-[8px] p-[16px] text-center",
-            wide && spec && !src && !boxed && "flex-wrap content-center gap-y-[4px]",
+            wide && spec && !src && !boxed && !below && "flex-wrap content-center gap-y-[4px]",
+            below && !wide && !src && "flex-col gap-[2px]",
             boxed && !src && "flex-wrap content-center gap-y-[4px] px-[24px] py-[20px]",
             !src
               ? dark
@@ -595,7 +633,7 @@ function UploadTile({
               : "shadow-[inset_0_0_0_1px_rgba(16,24,40,0.08)]",
             over && "outline-2 outline-offset-0 outline-[var(--hr-primary-600)]",
           )}
-          style={{ ...(boxed && !src ? { width: BOXED_W } : { width: boxW, ...(wide && spec && !src ? { minHeight: boxH } : { height: boxH }) }), background: over ? (dark ? "#26324a" : "var(--hr-primary-25,#f5f8ff)") : surface }}
+          style={{ ...(boxed && !src ? { width: BOXED_W } : { width: boxW, ...(wide && spec && !src && !below ? { minHeight: boxH } : { height: boxH }) }), background: over ? (dark ? "#26324a" : "var(--hr-primary-25,#f5f8ff)") : surface }}
         >
           {src ? (
             wide ? (
@@ -609,7 +647,7 @@ function UploadTile({
               <img
                 src={src}
                 alt=""
-                className={cn("size-[32px] object-cover", round ? "rounded-full" : "rounded-[8px]")}
+                className={cn(below ? "size-[48px]" : "size-[32px]", "object-cover", round ? "rounded-full" : below ? "rounded-[10px]" : "rounded-[8px]")}
                 style={{ outline: "1px solid var(--icon-edge, transparent)", outlineOffset: -1 }}
               />
             )
@@ -620,9 +658,11 @@ function UploadTile({
                 <span className={cn("text-[13px] leading-[18px] font-semibold whitespace-nowrap", dark ? "text-white" : "text-[var(--hr-primary-600)]")}>
                   Click to upload
                 </span>
+              ) : below ? (
+                <span className={cn("text-[12px] leading-[16px] font-semibold", dark ? "text-white" : "text-[var(--hr-primary-600)]")}>Upload</span>
               ) : null}
-              {(wide || boxed) && spec ? (
-                <span className={cn("basis-full text-[12px] leading-[16px] font-normal", boxed && "whitespace-nowrap", dark ? "text-white/70" : "text-pg-faint")}>{spec}</span>
+              {(wide || boxed) && spec && !below ? (
+                <span className={cn("basis-full text-[12px] leading-[16px] font-normal", boxed && "whitespace-nowrap", dark ? "text-white/70" : "text-pg-muted")}>{spec}</span>
               ) : null}
             </>
           )}
@@ -648,7 +688,13 @@ function UploadTile({
       </div>
       {/* No caption under the tile: sizes clashed with the description, and the initials show in Sidebar avatar (Dec 2, 2026). */}
       {/* A square tile is too small to hold the ideal size, so it sits right under it while empty. */}
-      {!wide && !boxed && spec && !src ? <span className="max-w-[200px] text-[12px] leading-[16px] text-pg-faint">{spec}</span> : null}
+      {below && spec ? (
+        // Square: the caption doesn't widen the tile's column, so whatever sits beside the tile stays on its row.
+        <span className={cn("text-[13px] leading-[18px] text-pg-muted", !wide && "w-0 min-w-full whitespace-nowrap")} style={wide ? { maxWidth: 360 } : undefined}>
+          {spec}
+        </span>
+      ) : null}
+      {!wide && !boxed && !below && spec && !src ? <span className="max-w-[200px] text-[13px] leading-[18px] text-pg-muted">{spec}</span> : null}
     </div>
   );
 }

@@ -18,6 +18,8 @@ export type LogoCropAssist = {
   otherSrc?: string;
   /** kind="wide" only: route a square or tall upload to the sidebar icon instead. */
   onUseAsIcon?: (dataUrl: string, fileName: string) => void;
+  /** The brand name, for the square-logo preview (header shows the mark next to it). */
+  brandName?: string;
 };
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -56,7 +58,11 @@ export async function hasTransparentCorners(src: string, svg: boolean): Promise<
  * Little empty space around the artwork: the non-transparent bounding box
  * spans at least 85% of the file's width or height.
  */
-export async function isTrimmed(src: string): Promise<boolean> {
+/**
+ * Fill share the visible mark must reach: 85% for a rectangle logo; 60% for a
+ * square one, since icons keep a safe margin round the mark (Dec 3, 2026).
+ */
+export async function isTrimmed(src: string, min = 0.85): Promise<boolean> {
   const img = await loadImage(src);
   const w0 = img.naturalWidth || 300;
   const h0 = img.naturalHeight || 100;
@@ -80,7 +86,7 @@ export async function isTrimmed(src: string): Promise<boolean> {
         if (y > y1) y1 = y;
       }
   if (x1 < 0) return false;
-  return (x1 - x0 + 1) / W >= 0.85 || (y1 - y0 + 1) / H >= 0.85;
+  return (x1 - x0 + 1) / W >= min || (y1 - y0 + 1) / H >= min;
 }
 
 function thumb(img: HTMLImageElement, S: number): Uint8ClampedArray | null {
@@ -118,15 +124,16 @@ export function checkItems(
   kind: "wide" | "square",
   fileW: number,
   fileH: number,
-  r: { shape: boolean; format: boolean | null; size: boolean; trim: boolean | null } | null,
-): { label: string; ok: boolean | null }[] {
+  r: { shape: boolean | "tip"; format: boolean | null; size: boolean | "tip"; trim: boolean | null } | null,
+): { label: string; ok: CheckState }[] {
   // No file yet: neutral bullets, so the list reads as guidelines, not failures.
   const v = <T,>(x: T) => (r ? x : null);
   return [
-    { label: kind === "wide" ? "Wide logo, 3:1 to 6:1" : "Square icon, 1:1", ok: v(r?.shape ?? false) },
+    { label: kind === "wide" ? "Rectangular, 3:1 to 6:1" : "Square, 1:1", ok: v<CheckState>(r ? r.shape : false) },
     { label: "SVG or transparent PNG", ok: v(r?.format ?? null) },
-    { label: `At least ${n(fileW)} × ${n(fileH)} px`, ok: v(r?.size ?? false) },
-    { label: kind === "wide" ? "No extra space around the logo" : "No extra space around the icon", ok: v(r?.trim ?? null) },
+    // Square: 560 × 560 px is a recommendation, never a failure (Dec 2, 2026).
+    { label: kind === "wide" ? `At least ${n(fileW)} × ${n(fileH)} px` : `${n(fileW)} × ${n(fileH)} px or larger is best`, ok: v<CheckState>(r ? r.size : false) },
+    { label: kind === "wide" ? "No extra space around the logo" : "No extra space around the logo", ok: v(r?.trim ?? null) },
   ];
 }
 
@@ -146,12 +153,20 @@ export function GuidelinesList({ kind, fileW, fileH }: { kind: "wide" | "square"
   );
 }
 
-export function Checklist({ items }: { items: { label: string; ok: boolean | null }[] }) {
+/** Passed, failed, pending (no file), or "tip": a recommendation this file misses, which is fine. */
+export type CheckState = boolean | null | "tip";
+
+export function Checklist({ items }: { items: { label: string; ok: CheckState }[] }) {
   return (
     <ul aria-label="Logo checks" className="flex flex-col gap-[8px]">
       {items.map(({ label, ok }) => (
         <li key={label} className="flex items-center gap-[8px] text-[13px] leading-[18px] text-pg-text">
-          {ok ? (
+          {ok === "tip" ? (
+            // A recommendation the file misses, which is fine (Dec 3, 2026): an amber warning mark.
+            <span aria-hidden="true" className="flex size-[16px] shrink-0 items-center justify-center rounded-full bg-[var(--hr-warning-500,#f79009)] text-[11px] leading-none font-bold text-white">
+              !
+            </span>
+          ) : ok ? (
             <span aria-hidden="true" className="flex size-[16px] shrink-0 items-center justify-center rounded-full bg-[var(--hr-success-600)] text-white">
               <Check size={11} strokeWidth={3} />
             </span>
@@ -166,7 +181,7 @@ export function Checklist({ items }: { items: { label: string; ok: boolean | nul
             </span>
           )}
           <span>
-            <span className="sr-only">{ok ? "Passed: " : ok === null ? "Checking: " : "Not yet: "}</span>
+            <span className="sr-only">{ok === "tip" ? "Warning: " : ok ? "Passed: " : ok === null ? "Checking: " : "Not yet: "}</span>
             {label}
           </span>
         </li>

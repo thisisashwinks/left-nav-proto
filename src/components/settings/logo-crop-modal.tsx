@@ -26,7 +26,7 @@ import { Checklist, checkItems, hasTransparentCorners, isTrimmed, looksSame, typ
 export type { LogoCropAssist };
 
 const ICON_SHOWN = 32;
-const ICON_FILE = 256;
+const ICON_FILE = 560; // Square logo: at least 560 × 560 px (Dec 2, 2026).
 const PAD = 28;
 const checker =
   "bg-[conic-gradient(#eaecf0_25%,#fff_0_50%,#eaecf0_0_75%,#fff_0)] [background-size:12px_12px]";
@@ -40,7 +40,13 @@ export function LogoCropModal({
   onClose,
   initialFile,
   assist,
+  note,
+  skip,
 }: {
+  /** One-field flow (Dec 2, 2026): a line over the body saying what this step is for. */
+  note?: React.ReactNode;
+  /** One-field flow: a secondary footer action, left, that ends the flow without this logo. */
+  skip?: { label: string; onClick: () => void };
   /**
    * "Crop decides" mode (Dec 2, 2026): guidelines, a checklist, the
    * square-in-wide choice, and the same-logo note all live in the modal.
@@ -135,7 +141,7 @@ export function LogoCropModal({
   const base = file ? Math.min(frameW / file.w, frameH / file.h) : 1;
   const dispW = file ? file.w * base * zoom : 0;
   const dispH = file ? file.h * base * zoom : 0;
-  const tooSmall = file ? file.w < fileW / 2 || file.h < fileH / 2 : false;
+  const tooSmall = file ? (kind === "wide" ? file.w < fileW / 2 || file.h < fileH / 2 : file.w < fileW || file.h < fileH) : false;
 
   // Assist: transparency and same-logo checks run per chosen file.
   React.useEffect(() => {
@@ -146,7 +152,7 @@ export function LogoCropModal({
       (ok) => live && setTransparentFor({ src, ok }),
       () => live && setTransparentFor({ src, ok: false }),
     );
-    isTrimmed(src).then(
+    isTrimmed(src, kind === "square" ? 0.6 : 0.85).then(
       (ok) => live && setTrimFor({ src, ok }),
       () => live && setTrimFor({ src, ok: true }),
     );
@@ -185,15 +191,41 @@ export function LogoCropModal({
     file
       ? {
           // 3:1 to 6:1 fits the 168 × 28 sidebar slot (Dec 2, 2026).
-          shape: kind === "wide" ? aspect >= 3 && aspect <= 6 : aspect >= 0.8 && aspect <= 1.25,
+          // Rectangle: 3:1 up to the slot's own ratio passes (540 × 84 is 6.4:1); any other
+          // rectangular file is a warning, not a failure; square or tall fails (Dec 3, 2026).
+          shape:
+            kind === "wide"
+              ? aspect >= 3 && aspect <= Math.max(6, fileW / fileH + 0.05)
+                ? true
+                : aspect >= 1.4
+                  ? "tip"
+                  : false
+              : aspect >= 0.8 && aspect <= 1.25,
           format: file.svg ? true : transparent,
-          size: file.svg || !tooSmall,
+          // Square: under 560 × 560 px is fine — a neutral bullet, not a cross.
+          size: file.svg || !tooSmall ? true : kind === "square" ? "tip" : false,
           trim: trimmed,
         }
       : null,
   );
+  // Any failed check: a red dashed border round the crop stage too (Dec 2, 2026).
+  const failed = !!(assist && file && checks.some((c) => c.ok === false));
   const canDelete = !!(assist && proto?.cropDelete);
   const squareInWide = !!(assist?.onUseAsIcon && kind === "wide" && file && aspect < 1.4);
+  /*
+   * Square-in-rectangle layout (proto squareCallout, Dec 3, 2026):
+   *  none    no callout; both buttons on the footer's right (default)
+   *  inline  the callout holds "Use as square logo"; "Keep as rectangle logo" on the footer's right
+   *  footer  the callout, "Keep" quiet on the footer's left, "Use" on its right
+   */
+  const calloutMode = proto?.squareCallout ?? "none";
+  const useAsSquare = () => {
+    if (!file) return;
+    assist?.onUseAsIcon?.(file.src, file.name);
+    onClose();
+  };
+  const primaryBtn = "motion-tap h-[36px] shrink-0 rounded-[8px] bg-[var(--hr-primary-600)] px-[14px] text-[14px] font-medium text-white hover:bg-[var(--hr-primary-700)]";
+  const secondaryBtn = "motion-tap h-[36px] shrink-0 rounded-[8px] bg-pg-surface px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg";
   const guides = assist?.guides;
 
   const apply = () => {
@@ -247,7 +279,7 @@ export function LogoCropModal({
           "motion-panel-in relative flex max-h-full max-w-full flex-col rounded-[8px] bg-pg-surface shadow-[0_20px_24px_-4px_rgba(16,24,40,0.08),0_8px_8px_-4px_rgba(16,24,40,0.03)]",
           // The popover hangs below the header, so it can't be clipped.
           guides === "popover" ? "overflow-visible" : "overflow-hidden",
-          guides === "side" ? "w-[760px]" : "w-[560px]",
+          guides === "side" ? "w-[820px]" : "w-[560px]",
         )}
       >
         <header className="flex items-center gap-[10px] px-[16px] pt-[12px] pb-[4px]">
@@ -292,6 +324,11 @@ export function LogoCropModal({
           </button>
         </header>
 
+        {note ? (
+          <div className="px-[16px] pt-[8px]">
+            <p className="rounded-[8px] bg-[var(--hr-primary-50)] px-[12px] py-[8px] text-[13px] leading-[18px] text-pg-text">{note}</p>
+          </div>
+        ) : null}
         <div className={cn("flex min-h-0 flex-col overflow-y-auto", guides === "side" && "md:flex-row")}>
         <div className={cn("flex flex-col gap-[12px] px-[16px] pt-[8px] pb-[16px]", guides === "side" ? "min-w-0 flex-1" : "min-h-0")}>
           {/* Target size lives on the frame's corner label (Nov 26, 2026). */}
@@ -325,7 +362,14 @@ export function LogoCropModal({
             <>
               {/* Stage: the frame, with the rest of the file dimmed around it. */}
               <div
-                className={cn("group/stage relative mx-auto touch-none overflow-hidden rounded-[8px] select-none", checker, "cursor-grab active:cursor-grabbing")}
+                className={cn(
+                  "group/stage relative mx-auto touch-none overflow-hidden rounded-[8px] select-none",
+                  checker,
+                  "cursor-grab active:cursor-grabbing",
+                  // Inside the stage edge (default) or outside it (proto failBorder, Dec 2, 2026).
+                  // Outside: round the whole stage (proto failBorder "outside").
+                  failed && proto?.failBorder === "outside" && "outline-2 outline-offset-[3px] outline-dashed outline-[var(--hr-error-500,#f04438)]",
+                )}
                 style={{ width: frameW + PAD * 2, height: frameH + PAD * 2, maxWidth: "100%" }}
                 onPointerDown={(e) => {
                   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -343,7 +387,12 @@ export function LogoCropModal({
                 <img src={file.src} alt="" draggable={false} style={placed(1)} />
                 <div
                   aria-hidden="true"
-                  className={cn("pointer-events-none absolute border-2 border-dashed border-white", round && "rounded-full")}
+                  className={cn(
+                    "pointer-events-none absolute border-2 border-dashed",
+                    // Inside (default, Dec 3, 2026): the crop frame itself turns red when a check fails.
+                    failed && proto?.failBorder !== "outside" ? "border-[var(--hr-error-500,#f04438)]" : "border-white",
+                    round && "rounded-full",
+                  )}
                   style={{
                     left: PAD,
                     top: PAD,
@@ -425,16 +474,7 @@ export function LogoCropModal({
                   This file is {file.w} × {file.h} px. It may look soft; {fileW} × {fileH} px or larger is best.
                 </p>
               ) : null}
-              {assist && same ? (
-                <p className="flex items-start gap-[8px] rounded-[8px] bg-pg px-[12px] py-[8px] text-[13px] leading-[18px] text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)]">
-                  <Info size={16} aria-hidden="true" className="mt-[1px] shrink-0 text-pg-muted" />
-                  <span>
-                    {kind === "square"
-                      ? "Same as your logo. It shows in the sidebar header only, and the rail shows your initials."
-                      : "Same as your sidebar icon. It shows in the sidebar header only, and the rail shows your initials."}
-                  </span>
-                </p>
-              ) : null}
+              {/* Same-logo note removed (Dec 3, 2026): not needed. */}
             </>
           )}
           {guides === "accordion" ? (
@@ -446,7 +486,7 @@ export function LogoCropModal({
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
         </div>
         {guides === "side" ? (
-          <aside className="flex shrink-0 flex-col gap-[8px] bg-pg p-[16px] shadow-[inset_0_1px_0_0_var(--pg-border)] md:w-[220px] md:shadow-[inset_1px_0_0_0_var(--pg-border)]">
+          <aside className="flex shrink-0 flex-col gap-[8px] bg-pg p-[16px] shadow-[inset_0_1px_0_0_var(--pg-border)] md:w-[280px] md:shadow-[inset_1px_0_0_0_var(--pg-border)]">
             <span className="text-[14px] leading-[20px] font-semibold text-pg-heading">Logo check</span>
             <Checklist items={checks} />
           </aside>
@@ -454,18 +494,45 @@ export function LogoCropModal({
         </div>
 
         {/* Square logo in the full logo slot: full width under both columns; the choice lives in the footer (Dec 2, 2026). */}
-        {squareInWide && file ? (
+        {/*
+          Square logo in the rectangle slot (Dec 3, 2026): one recommendation,
+          and a picture of what it does — the mark next to the agency name, as
+          the sidebar header draws it — instead of an either/or to decode.
+        */}
+        {squareInWide && file && calloutMode !== "none" ? (
           <div className="px-[16px] pb-[16px]">
-            <div className="flex flex-col gap-[2px] rounded-[8px] bg-[var(--hr-primary-50)] p-[12px]">
-              <span className="text-[14px] leading-[20px] font-semibold text-pg-heading">This looks like a square logo.</span>
-              <span className="text-[13px] leading-[18px] text-pg-text">
-                Use it as your sidebar icon and keep your agency name in the header, or keep it as your logo. The rail shows your initials.
-              </span>
+            <div className="flex flex-wrap items-center gap-x-[24px] gap-y-[12px] rounded-[8px] bg-[var(--hr-primary-50)] p-[12px]">
+              <div className="flex min-w-[240px] flex-1 flex-col gap-[2px]">
+                <span className="text-[14px] leading-[20px] font-semibold text-pg-heading">Use this as your square logo</span>
+                <span className="text-[13px] leading-[18px] text-pg-text">
+                  You uploaded a square logo, and doesn't fit right in the sidebar.
+                </span>
+              </div>
+              {/* <div className="flex items-center gap-[8px] rounded-[8px] bg-white px-[12px] py-[8px] shadow-[inset_0_0_0_1px_var(--pg-border)]">
+                <img src={file.src} alt="" className="size-[28px] rounded-[6px] object-contain" />
+                <span className="max-w-[180px] truncate text-[14px] leading-[20px] font-semibold text-[#101828]">
+                  {assist?.brandName?.trim() || "Your agency"}
+                </span>
+              </div> */}
+              {calloutMode === "inline" ? (
+                <button type="button" onClick={useAsSquare} className={primaryBtn}>
+                  Use as square logo
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
 
         <footer className="flex justify-end gap-[12px] px-[16px] py-[12px] shadow-[inset_0_1px_0_0_var(--pg-border)]">
+          {skip ? (
+            <button
+              type="button"
+              onClick={skip.onClick}
+              className="motion-tap mr-auto h-[36px] rounded-[8px] px-[4px] text-[14px] font-medium text-pg-muted hover:text-pg-heading"
+            >
+              {skip.label}
+            </button>
+          ) : null}
           {/* Upload modal: no Cancel; closing the modal cancels (Dec 2, 2026). */}
           {assist ? null : (
             <button
@@ -477,25 +544,34 @@ export function LogoCropModal({
             </button>
           )}
           {squareInWide && file ? (
-            <>
-              <button
-                type="button"
-                onClick={apply}
-                className="motion-tap h-[36px] rounded-[8px] bg-pg-surface px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg"
-              >
-                Keep as logo
+            calloutMode === "footer" ? (
+              <>
+                {/* The way out stays, but quiet: left, text only. */}
+                <button
+                  type="button"
+                  onClick={apply}
+                  className="motion-tap mr-auto h-[36px] rounded-[8px] px-[4px] text-[14px] font-medium text-pg-muted hover:text-pg-heading"
+                >
+                  Keep as rectangle logo
+                </button>
+                <button type="button" onClick={useAsSquare} className={primaryBtn}>
+                  Use as square logo
+                </button>
+              </>
+            ) : calloutMode === "inline" ? (
+              <button type="button" onClick={apply} className={secondaryBtn}>
+                Keep as rectangle logo
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  assist?.onUseAsIcon?.(file.src, file.name);
-                  onClose();
-                }}
-                className="motion-tap h-[36px] rounded-[8px] bg-[var(--hr-primary-600)] px-[14px] text-[14px] font-medium text-white hover:bg-[var(--hr-primary-700)]"
-              >
-                Use as sidebar icon
-              </button>
-            </>
+            ) : (
+              <>
+                <button type="button" onClick={apply} className={secondaryBtn}>
+                  Keep as rectangle logo
+                </button>
+                <button type="button" onClick={useAsSquare} className={primaryBtn}>
+                  Use as square logo
+                </button>
+              </>
+            )
           ) : null}
           {squareInWide ? null : (
             <button
@@ -504,7 +580,7 @@ export function LogoCropModal({
               onClick={apply}
               className="motion-tap h-[36px] rounded-[8px] bg-[var(--hr-primary-600)] px-[14px] text-[14px] font-medium text-white hover:bg-[var(--hr-primary-700)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {assist ? (kind === "wide" ? "Save logo" : "Save icon") : "Apply"}
+              {assist ? "Save logo" : "Apply"}
             </button>
           )}
         </footer>
