@@ -73,27 +73,84 @@ export function LogoFlag({ src }: { src: string }) {
   const agencyUser = state.role === "agency";
   const live = Boolean(branding && agencyUser && weak && inHeader);
 
+  const tipRef = React.useRef<HTMLDivElement>(null);
+  const exit = React.useRef<{ x: number; y: number } | null>(null);
+  // The header button's native title ("Account logo") would stack on ours; parked while ours shows.
+  const parked = React.useRef<{ el: Element; title: string } | null>(null);
+
   const open = React.useCallback(() => {
     if (hide.current) window.clearTimeout(hide.current);
-    const r = ref.current?.getBoundingClientRect();
-    if (r) setTip({ x: r.left - 8, y: r.bottom + 6 });
+    exit.current = null;
+    // Under the logo itself (Dec 3, 2026), so the pointer moves straight down into it.
+    const host = ref.current?.parentElement;
+    const r = (host ?? ref.current)?.getBoundingClientRect();
+    if (r) setTip({ x: r.left - 4, y: r.bottom + 6 });
+    const titled = host?.closest("[title]");
+    if (titled && !parked.current) {
+      parked.current = { el: titled, title: titled.getAttribute("title") ?? "" };
+      titled.removeAttribute("title");
+    }
   }, []);
-  const close = React.useCallback(() => {
+  const shut = React.useCallback(() => {
     if (hide.current) window.clearTimeout(hide.current);
-    hide.current = window.setTimeout(() => setTip(null), 150);
+    exit.current = null;
+    setTip(null);
+    if (parked.current) {
+      parked.current.el.setAttribute("title", parked.current.title);
+      parked.current = null;
+    }
   }, []);
+  const close = React.useCallback(
+    (e?: PointerEvent | React.PointerEvent | React.FocusEvent) => {
+      if (hide.current) window.clearTimeout(hide.current);
+      if (e && "clientX" in e) exit.current = { x: e.clientX, y: e.clientY };
+      // Grace period; the safe triangle below keeps extending it while the pointer heads for the tooltip.
+      hide.current = window.setTimeout(shut, 300);
+    },
+    [shut],
+  );
 
-  // Dismissed: hovering the logo (the flag's wrapper) brings the tooltip back.
+  /*
+   * Hover the logo itself, dot or no dot (Dec 3, 2026): the logo (the flag's
+   * wrapper) opens the tooltip. Leaving it, a safe triangle — from where the
+   * pointer left to the tooltip's top corners — keeps it open while the
+   * pointer travels toward it, so "Upload new logo" is reachable.
+   */
   React.useEffect(() => {
     const host = ref.current?.parentElement;
-    if (!live || !gone || !host) return;
-    host.addEventListener("pointerenter", open);
-    host.addEventListener("pointerleave", close);
+    if (!live || !host) return;
+    const enter = () => open();
+    const leave = (e: PointerEvent) => close(e);
+    host.addEventListener("pointerenter", enter);
+    host.addEventListener("pointerleave", leave);
     return () => {
-      host.removeEventListener("pointerenter", open);
-      host.removeEventListener("pointerleave", close);
+      host.removeEventListener("pointerenter", enter);
+      host.removeEventListener("pointerleave", leave);
     };
-  }, [live, gone, open, close]);
+  }, [live, open, close]);
+
+  React.useEffect(() => {
+    if (!tip) return;
+    const move = (e: PointerEvent) => {
+      const a = exit.current;
+      const t = tipRef.current?.getBoundingClientRect();
+      if (!a || !t) return;
+      const p = { x: e.clientX, y: e.clientY };
+      const b = { x: t.left - 8, y: t.top };
+      const c = { x: t.right + 8, y: t.top };
+      const side = (p1: typeof p, p2: typeof p, p3: typeof p) => (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y);
+      const d1 = side(p, a, b), d2 = side(p, b, c), d3 = side(p, c, a);
+      const inside = !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+      if (inside) close();
+    };
+    document.addEventListener("pointermove", move);
+    return () => document.removeEventListener("pointermove", move);
+  }, [tip, close]);
+
+  React.useEffect(() => () => {
+    if (hide.current) window.clearTimeout(hide.current);
+    if (parked.current) parked.current.el.setAttribute("title", parked.current.title);
+  }, []);
 
   if (!branding || !live) return <span ref={ref} hidden />;
   const stop = (e: React.SyntheticEvent) => {
@@ -108,10 +165,8 @@ export function LogoFlag({ src }: { src: string }) {
         aria-label="Logo looks small"
         aria-hidden={gone || undefined}
         tabIndex={gone ? -1 : 0}
-        onPointerEnter={open}
-        onPointerLeave={close}
         onFocus={open}
-        onBlur={close}
+        onBlur={() => close()}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -136,9 +191,10 @@ export function LogoFlag({ src }: { src: string }) {
       {tip
         ? createPortal(
             <div
+              ref={tipRef}
               role="tooltip"
               onPointerEnter={open}
-              onPointerLeave={close}
+              onPointerLeave={(e) => close(e)}
               onClick={stop}
               onPointerDown={stop}
               // Same pill as the rail tooltips: gray 900, 6px radius, 12px text (Dec 2, 2026).
@@ -155,7 +211,7 @@ export function LogoFlag({ src }: { src: string }) {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setTip(null);
+                    shut();
                     branding.openCompany("White label", "wl-brand", true);
                   }}
                   className="font-semibold text-white underline underline-offset-2 hover:text-[#cbd5e1]"
@@ -167,7 +223,7 @@ export function LogoFlag({ src }: { src: string }) {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setTip(null);
+                      shut();
                       dismiss(src);
                     }}
                     className="text-[#cbd5e1] hover:text-white"

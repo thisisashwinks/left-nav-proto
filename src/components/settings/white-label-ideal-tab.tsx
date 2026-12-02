@@ -1,7 +1,6 @@
 "use client";
 
 import { logoTraits } from "@/lib/logo-traits";
-import { looksSame } from "./logo-crop-assist";
 import { useNavTemplates } from "@/components/nav/nav-templates";
 import { scrollToSection } from "@/lib/scroll-to-section";
 import { addLeaveGuard } from "@/components/branding/customize-panel";
@@ -536,7 +535,7 @@ export function WhiteLabelIdealTab({
   // Same square logo in both slots: the rail shows the initials, so they stay editable here.
   const sameNote = (
     <div className="flex flex-col gap-[8px]">
-      <p className="text-[13px] leading-[18px] text-pg-muted">Same as your rectangle logo, so the rail shows your initials.</p>
+      <p className="text-[13px] leading-[18px] text-pg-muted">Your rectangle logo is square, so the rail shows these initials instead.</p>
       {avatarEditor}
     </div>
   );
@@ -1520,8 +1519,10 @@ function useSameSquare(icon: string | undefined, wordmark: string | undefined): 
   React.useEffect(() => {
     if (!icon || !wordmark) return;
     let live = true;
-    void Promise.all([logoTraits(wordmark), looksSame(icon, wordmark)]).then(
-      ([t, same]) => live && setRes({ key, ok: Boolean(t && t.height > 0 && t.width / t.height < 1.4 && same) }),
+    void Promise.all([logoTraits(wordmark)]).then(
+      // The rail's own rule (Dec 3, 2026): a square rectangle logo means the rail shows initials,
+      // whether or not the two files match pixel for pixel (a cropped copy has extra space).
+      ([t]) => live && setRes({ key, ok: Boolean(t && t.height > 0 && t.width / t.height < 1.4) }),
       () => live && setRes({ key, ok: false }),
     );
     return () => {

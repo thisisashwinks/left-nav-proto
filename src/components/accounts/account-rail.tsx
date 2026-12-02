@@ -1,6 +1,7 @@
 "use client";
 
 import { useBrandingOptional } from "@/components/branding/branding-provider";
+import { useBrand } from "@/components/accounts/brand-store";
 import { logoTraits } from "@/lib/logo-traits";
 import { logoColors } from "@/lib/logo-colors";
 import { avatarColorFrom, avatarTile } from "@/design/branding";
@@ -2181,12 +2182,14 @@ export function AccountRail({
    */
   const railInitialsOn = useBrandingOptional()?.proto.railInitialsForSquare ?? true;
   const squareLogo = useSquareLogo(railInitialsOn ? session.agency.wordmarkSrc : undefined);
+  // Initials and colour picked on White label › Brand win over the logo's colour (Dec 3, 2026).
+  const customAvatar = useBrand().avatars[session.agency.id]?.custom ?? false;
   const brandedAgency = React.useMemo(() => {
     const a = agencyWordmarkSrc ? { ...session.agency, logoSrc: agencyWordmarkSrc } : session.agency;
     if (!squareLogo) return a;
     // The tile takes the logo's main colour (Dec 1, 2026), so it reads as
     // the agency's brand rather than one more gray account.
-    const tint = squareLogo.color ? avatarTile(avatarColorFrom(squareLogo.color), "solid") : null;
+    const tint = squareLogo.color && !customAvatar ? avatarTile(avatarColorFrom(squareLogo.color), "solid") : null;
     return {
       ...a,
       logoSrc: undefined,
@@ -2198,7 +2201,7 @@ export function AccountRail({
         brandTile: true,
       },
     };
-  }, [session.agency, agencyWordmarkSrc, squareLogo]);
+  }, [session.agency, agencyWordmarkSrc, squareLogo, customAvatar]);
 
   const pillTiles = effective.railTileShape === "pill";
   /* The open rail's corners — see RAIL_EXPANDED_SHAPES and `railCorner`. */

@@ -78,7 +78,8 @@ export function AvatarPreviewEditor({
      * updates as the colour changes (Dec 3, 2026).
      */
     return (
-      <span className="relative inline-flex">
+      // w-fit + self-start: in a column it would stretch, and the pencil would drift off the avatar.
+      <span className="relative inline-flex w-fit self-start">
         <Tile initials={initials} color={color} style={style} onInitials={onInitials} onReset={onResetInitials} />
         <label
           title="Background color"
