@@ -184,7 +184,8 @@ export function LogoCropModal({
     fileH,
     file
       ? {
-          shape: kind === "wide" ? aspect >= 2.5 : aspect >= 0.8 && aspect <= 1.25,
+          // 3:1 to 6:1 fits the 168 × 28 sidebar slot (Dec 2, 2026).
+          shape: kind === "wide" ? aspect >= 3 && aspect <= 6 : aspect >= 0.8 && aspect <= 1.25,
           format: file.svg ? true : transparent,
           size: file.svg || !tooSmall,
           trim: trimmed,

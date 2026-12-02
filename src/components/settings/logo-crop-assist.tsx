@@ -123,7 +123,7 @@ export function checkItems(
   // No file yet: neutral bullets, so the list reads as guidelines, not failures.
   const v = <T,>(x: T) => (r ? x : null);
   return [
-    { label: kind === "wide" ? "Wide logo, about 4:1" : "Square icon, 1:1", ok: v(r?.shape ?? false) },
+    { label: kind === "wide" ? "Wide logo, 3:1 to 6:1" : "Square icon, 1:1", ok: v(r?.shape ?? false) },
     { label: "SVG or transparent PNG", ok: v(r?.format ?? null) },
     { label: `At least ${n(fileW)} × ${n(fileH)} px`, ok: v(r?.size ?? false) },
     { label: kind === "wide" ? "No extra space around the logo" : "No extra space around the icon", ok: v(r?.trim ?? null) },
