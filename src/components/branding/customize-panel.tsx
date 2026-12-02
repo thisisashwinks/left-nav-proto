@@ -732,12 +732,11 @@ export function BrandingThemeSection({
         <AdvancedOpenProvider value={shownOpen}>
         <div className="flex flex-col [&>*+*]:mt-[16px] [&>*+*]:border-t [&>*+*]:border-pg-border [&>*+*]:pt-[16px]">
           {/* No color mode or window gradient in any theme set (Nov 25, 2026). */}
-          <ThemePart label="Theme" hint="Pick a theme, or set your own colors. They preview as you edit.">
-            <div className="flex flex-col gap-[16px]">
-              <ThemePicker {...field} columns={4} />
-              {isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
-            </div>
-          </ThemePart>
+          {/* No inner "Theme" label: the section or accordion header names it (Dec 2, 2026). */}
+          <div className="flex flex-col gap-[16px]">
+            <ThemePicker {...field} columns={4} />
+            {isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
+          </div>
           {/* Advanced is its own section below Theme now (Nov 26, 2026). */}
           {minimal || (advanced && advInline) ? null : (<>
           <ThemePart label="Font" hint={reach("font")}>

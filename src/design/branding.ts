@@ -594,6 +594,17 @@ export const CHECK_GUIDE_LABELS: Record<CheckGuide, string> = { tooltip: "Info t
 /** Brand assets as cards, or open rows split by dividers (Nov 26, 2026). */
 export type AssetFrame = "dividers" | "cards";
 export const ASSET_FRAME_LABELS: Record<AssetFrame, string> = { dividers: "Dividers", cards: "Cards" };
+/**
+ * Brand section layout (Dec 2, 2026): Full logo and Sidebar icon side by
+ * side with Sidebar avatar under both, upload tile below or beside each
+ * asset's copy; or the older stacked rows.
+ */
+export type BrandAssetLayout = "pair-below" | "pair-beside" | "stacked";
+export const BRAND_ASSET_LAYOUT_LABELS: Record<BrandAssetLayout, string> = {
+  "pair-below": "Side by side, upload below",
+  "pair-beside": "Side by side, upload beside",
+  stacked: "Stacked rows",
+};
 export type WlSavePlace = "bottom" | "top";
 export const WL_SAVE_PLACE_LABELS: Record<WlSavePlace, string> = { bottom: "Bottom of section", top: "Section header" };
 /** Height cap under a fixed logo width. */
@@ -614,12 +625,30 @@ export const SUB_HEADER_LOGO_LABELS: Record<SubHeaderLogo, string> = {
  * at once, no crop, no dark versions, no guidelines, no checks. Agencies
  * on the legacy nav already have logos of every shape (wordmarks, favicons,
  * stacked), so phase 1 must keep those working while new uploads work too.
- * Full is phase 2: crop, light/dark, guidelines, and checks.
+ * Upload modal (Dec 2, 2026, default) is phase 2, "crop decides": every
+ * agency logo upload opens the crop modal, which holds the guidelines and
+ * Logo check; the page shows neither. Light only, no dark versions. A square
+ * upload to the full logo can go to the sidebar icon instead.
+ * Full: crop, light/dark, guidelines, and checks, all on the page.
  */
-export type BrandingPhase = "simple" | "full";
+export type BrandingPhase = "simple" | "modal" | "full";
 export const BRANDING_PHASE_LABELS: Record<BrandingPhase, string> = {
   simple: "Simple (phase 1)",
-  full: "Full (phase 2)",
+  modal: "Upload modal (phase 2)",
+  full: "Full (all features)",
+};
+
+/**
+ * Where the crop modal shows Logo check in the Upload modal version
+ * (Dec 2, 2026). The checks are phrased as the guidelines, so there is no
+ * separate guidelines list: a side panel beside the crop (default), a list
+ * below it, or an info popover. ("accordion" = below the crop.)
+ */
+export type ModalGuides = "accordion" | "side" | "popover";
+export const MODAL_GUIDES_LABELS: Record<ModalGuides, string> = {
+  accordion: "Below the logo",
+  side: "Side panel",
+  popover: "Info popover",
 };
 /** Agency full logo in the sidebar header: left or centred (Dec 1, 2026). */
 export type AgencyLogoAlign = "left" | "center";
@@ -627,9 +656,25 @@ export type AgencyLogoAlign = "left" | "center";
 export const AGENCY_LOGO_HEIGHTS = [24, 28, 32, 36, 40, 48] as const;
 export type AgencyLogoHeight = (typeof AGENCY_LOGO_HEIGHTS)[number];
 
-/** Phase 1 switches the phase-2 logo features off without losing their settings. */
+/**
+ * Simple and Upload modal switch the page-level logo features off without
+ * losing their settings. Upload modal forces crop on: the modal shows its
+ * own guidelines and checks.
+ */
 export function effectiveBrandingProto(p: BrandingProto): BrandingProto {
-  if (p.brandingPhase !== "simple") return p;
+  if (p.brandingPhase === "full") return p;
+  if (p.brandingPhase === "modal") {
+    return {
+      ...p,
+      logoCrop: true,
+      darkLogosAgency: false,
+      darkLogosSub: false,
+      logoGuides: false,
+      logoChecks: false,
+      logoCheckBg: false,
+      logoAutoFix: false,
+    };
+  }
   return {
     ...p,
     logoCrop: false,
@@ -829,6 +874,12 @@ export interface BrandingProto {
   wlSavePlace: WlSavePlace;
   checkGuide: CheckGuide;
   assetFrame: AssetFrame;
+  /** See BrandAssetLayout. */
+  brandAssetLayout: BrandAssetLayout;
+  /** Ideal size line: equal-width roomy empty tiles (default), inside the slot-sized tile, or under the description (Dec 2, 2026). */
+  specPlace: "box" | "tile" | "text";
+  /** Sidebar avatar row: controls below the title (default) or beside it (Dec 2, 2026). */
+  avatarPlace: "below" | "beside";
   /** Sub-account avatar initials + colour on Business profile (Nov 27, 2026). Off: hidden. */
   subAvatarEdit: boolean;
   /** Onboarding Back button: in the footer, left (default), or the header (Nov 27, 2026). */
@@ -839,8 +890,13 @@ export interface BrandingProto {
   darkLogosSub: boolean;
   /** Crop step on upload: Upload opens a crop modal; no drag and drop on the row. */
   logoCrop: boolean;
-  /** Simple (phase 1, default) or Full (phase 2). See BrandingPhase. */
+  /** Simple (phase 1), Upload modal (phase 2, default), or Full. See BrandingPhase. */
   brandingPhase: BrandingPhase;
+  /** Upload modal only: where the crop modal shows guidelines (Dec 2, 2026). See ModalGuides. */
+  modalGuides: ModalGuides;
+  /** Upload modal: a delete button on the logo in the crop modal. Off: Cancel does that job (Dec 2, 2026). */
+  cropDelete: boolean;
+  /** Agency logo in the sidebar header: left (default) or centred. */
   agencyLogoAlign: AgencyLogoAlign;
   /** Sidebar avatar editor (initials + background) in White label and onboarding. On by default. */
   sidebarAvatar: boolean;
@@ -857,8 +913,9 @@ export interface BrandingProto {
    */
   railInitialsForSquare: boolean;
   /**
-   * Agency or sub-account NAME in the sidebar header (Dec 1, 2026). Auto
-   * (default): centred when an agency logo is applied, left when not.
+   * Agency or sub-account NAME in the sidebar header (Dec 1, 2026). Left
+   * (default), centred, or auto: centred when an agency logo is applied,
+   * left when not.
    */
   headerNameAlign: AgencyLogoAlign | "auto";
   agencyLogoHeight: AgencyLogoHeight;
@@ -868,6 +925,8 @@ export interface BrandingProto {
    * tall logos get a taller row. Off by default.
    */
   logoAutoFix: boolean;
+  /** Custom theme tab beside Themes (Dec 2, 2026). Off: presets only, no tabs. Picking a branding version resets it (Simple off, Upload modal and Full on). */
+  customTheme: boolean;
   /** Where "We adjusted your logo" shows. See FixNotePlacement. */
   fixNotePlacement: FixNotePlacement;
   /** How it looks. See FixNoteStyle. */
@@ -958,19 +1017,25 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   wlSavePlace: "bottom",
   checkGuide: "button",
   assetFrame: "dividers",
+  brandAssetLayout: "pair-below",
+  specPlace: "box",
+  avatarPlace: "below",
   subAvatarEdit: false,
   onboardingBack: "footer",
   darkLogosAgency: true,
   darkLogosSub: false,
   logoCrop: true,
-  brandingPhase: "simple",
-  agencyLogoAlign: "center",
+  brandingPhase: "modal",
+  modalGuides: "side",
+  cropDelete: false,
+  agencyLogoAlign: "left",
   sidebarAvatar: true,
   centerOn: "row",
   railInitialsForSquare: true,
-  headerNameAlign: "auto",
+  headerNameAlign: "left",
   agencyLogoHeight: 28,
   logoAutoFix: false,
+  customTheme: false,
   fixNotePlacement: "row",
   fixNoteStyle: "callout",
   fixBadge: true,

@@ -822,11 +822,15 @@ import {
   WL_NAV_LABELS,
   CHECK_GUIDE_LABELS,
   BRANDING_PHASE_LABELS,
+  MODAL_GUIDES_LABELS,
+  type ModalGuides,
   AGENCY_LOGO_HEIGHTS,
   type BrandingPhase,
   type AgencyLogoAlign,
   type AgencyLogoHeight,
   ASSET_FRAME_LABELS,
+  BRAND_ASSET_LAYOUT_LABELS,
+  type BrandAssetLayout,
   type AssetFrame,
   type CheckGuide,
   WL_SAVE_PLACE_LABELS,
@@ -4393,20 +4397,51 @@ function BrandingSection({
       </Note>
       <Segmented
         label="Branding version"
-        options={["simple", "full"] as const}
+        options={["simple", "modal", "full"] as const}
         value={proto.brandingPhase}
-        onChange={(v: BrandingPhase) => setProto({ brandingPhase: v })}
+        onChange={(v: BrandingPhase) => setProto({ brandingPhase: v, customTheme: v !== "simple" })}
         format={(v) => BRANDING_PHASE_LABELS[v]}
-        keywords={`branding version simple full phase 1 phase 2 logo upload auto save crop dark guidelines checks legacy ${kw}`}
+        keywords={`branding version simple upload modal full phase 1 phase 2 logo upload auto save crop dark guidelines checks legacy ${kw}`}
       />
       <Note>
         {proto.brandingPhase === "simple"
           ? "Simple: an upload saves at once. No crop, no dark versions, no guidelines, no checks. Existing logos of any shape keep working. The switches for those apply only in Full."
-          : "Full: crop on upload, light and dark versions, guidelines, and Logo check, per the switches below."}
+          : proto.brandingPhase === "modal"
+            ? "Upload modal: every upload opens crop. Logo check, phrased as the guidelines, sits in the modal. Square logos get a choice: sidebar icon or logo. Saves on Save logo."
+            : "Full: crop on upload, light and dark versions, guidelines, and Logo check, per the switches below."}
+      </Note>
+      {proto.brandingPhase === "modal" && (
+        <Segmented
+          label="Logo check in the modal"
+          options={["side", "accordion", "popover"] as const}
+          value={proto.modalGuides}
+          onChange={(v: ModalGuides) => setProto({ modalGuides: v })}
+          format={(v) => MODAL_GUIDES_LABELS[v]}
+          keywords={`guidelines logo check in the modal crop modal upload below side panel info popover logo guides ${kw}`}
+        />
+      )}
+      {proto.brandingPhase === "modal" && (
+        <Toggle
+          label="Delete button in the upload modal"
+          checked={proto.cropDelete}
+          onChange={(cropDelete) => setProto({ cropDelete })}
+          keywords={`delete remove trash button crop upload modal logo replace ${kw}`}
+        />
+      )}
+      <Toggle
+        label="Custom theme tab"
+        checked={proto.customTheme}
+        onChange={(customTheme) => setProto({ customTheme })}
+        keywords={`custom theme tab themes presets brand color fine-tune theme code simple full phase ${kw}`}
+      />
+      <Note>
+        {proto.customTheme
+          ? "On: Themes and Custom theme tabs. Default in Upload modal and Full when picked."
+          : "Off: presets only, no tabs. Default in Simple."}
       </Note>
       <Segmented
         label="Agency logo alignment"
-        options={["center", "left"] as const}
+        options={["left", "center"] as const}
         value={proto.agencyLogoAlign}
         onChange={(v: AgencyLogoAlign) => setProto({ agencyLogoAlign: v })}
         format={(v) => (v === "center" ? "Center" : "Left")}
@@ -4427,13 +4462,13 @@ function BrandingSection({
       </Note>
       <Segmented
         label="Agency and sub-account name alignment"
-        options={["auto", "center", "left"] as const}
+        options={["left", "center", "auto"] as const}
         value={proto.headerNameAlign}
         onChange={(v: AgencyLogoAlign | "auto") => setProto({ headerNameAlign: v })}
         format={(v) => (v === "auto" ? "Auto" : v === "center" ? "Center" : "Left")}
         keywords={`name alignment agency name sub-account name center centre left sidebar header ${kw}`}
       />
-      <Note>Auto: centred when an agency logo is applied, left when not. The logo and the name align separately.</Note>
+      <Note>Left by default. Auto: centred when an agency logo is applied, left when not. The logo and the name align separately.</Note>
       <Segmented
         label="Agency logo height"
         options={AGENCY_LOGO_HEIGHTS.map(String) as unknown as readonly ["24", "28", "32", "36", "40", "48"]}
@@ -4516,6 +4551,30 @@ function BrandingSection({
           ? "On: Business profile shows Avatar initials and background."
           : "Off: Business profile hides the avatar initials and background."}
       </Note>
+      <Segmented
+        label="Logo and icon layout"
+        options={["pair-below", "pair-beside", "stacked"] as const}
+        value={proto.brandAssetLayout}
+        onChange={(v: BrandAssetLayout) => setProto({ brandAssetLayout: v })}
+        format={(v) => BRAND_ASSET_LAYOUT_LABELS[v]}
+        keywords={`full logo sidebar icon side by side two columns upload below beside stacked rows layout brand section white label ${kw}`}
+      />
+      <Segmented
+        label="Sidebar avatar layout"
+        options={["below", "beside"] as const}
+        value={proto.avatarPlace}
+        onChange={(v: "below" | "beside") => setProto({ avatarPlace: v })}
+        format={(v) => (v === "below" ? "Controls below" : "Controls beside")}
+        keywords={`sidebar avatar initials background layout below beside stacked white label ${kw}`}
+      />
+      <Segmented
+        label="Ideal size line"
+        options={["box", "tile", "text"] as const}
+        value={proto.specPlace}
+        onChange={(v: "box" | "tile" | "text") => setProto({ specPlace: v })}
+        format={(v) => (v === "box" ? "Equal-width tiles" : v === "tile" ? "In the upload tile" : "Under the description")}
+        keywords={`ideal size spec dimensions max mb upload tile click to upload description full logo sidebar icon ${kw}`}
+      />
       <Segmented
         label="Brand asset layout"
         options={["dividers", "cards"] as const}
@@ -6289,6 +6348,7 @@ export function TuningPanel() {
     setL3Arrange,
     setAddMenuShape,
     agencySearch,
+    agencyRecentTab,
     agencyNavMark,
     setAgencyNavMark,
     navOnPlane,
@@ -6318,6 +6378,7 @@ export function TuningPanel() {
     setAdminAccent,
     setPlaneGround,
     setAgencySearch,
+    setAgencyRecentTab,
     aiMark,
     setAiMark,
     aiButtonStyle,
@@ -10093,6 +10154,18 @@ export function TuningPanel() {
             {agencySearch
               ? "The agency gets the same merged pill a sub-account has."
               : "Ask AI only. Thirteen buckets and a client list that already has its own search field — the pill had no corpus to add."}
+          </Note>
+
+          <Toggle
+            label="Agency: Recently visited tab"
+            checked={agencyRecentTab}
+            onChange={setAgencyRecentTab}
+            keywords="agency all products recently visited recents tab history panel l2"
+          />
+          <Note>
+            {agencyRecentTab
+              ? "The agency’s All products panel has two tabs: Recently visited and All products."
+              : "Off: All products opens straight on the agency’s products, with no tabs."}
           </Note>
 
           {/*

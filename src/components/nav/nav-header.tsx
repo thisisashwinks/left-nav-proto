@@ -143,13 +143,13 @@ export function NavHeader({
   const wordmark = agencyFallback ?? (logoSrc || subShows === "name" ? undefined : account.wordmarkSrc);
   /*
    * Agency logo alignment (proto agencyLogoAlign, Dec 1, 2026): with a full
-   * logo in the row, centre it (default) or keep it left, in the agency and
+   * logo in the row, keep it left (default) or centre it, in the agency and
    * every sub-account.
    */
   const bProto = useBrandingOptional()?.proto;
-  const logoAlign = bProto?.agencyLogoAlign ?? "center";
+  const logoAlign = bProto?.agencyLogoAlign ?? "left";
   // Auto: a name is centred under an agency logo, left on its own.
-  const nameSetting = bProto?.headerNameAlign ?? "auto";
+  const nameSetting = bProto?.headerNameAlign ?? "left";
   const nameAlign = nameSetting === "auto" ? (wordmark ? "center" : "left") : nameSetting;
   // Logo over name (a sub-account): the stack aligns each line itself.
   const stacked =

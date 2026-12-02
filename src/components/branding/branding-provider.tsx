@@ -74,8 +74,9 @@ export interface BrandingContextValue {
    * Opens Agency settings › Company on a tab ("White label" or "Branding"),
    * optionally scrolled to an element id. The shell registers the navigator.
    */
-  openCompany: (tab: string, anchorId?: string) => void;
-  registerOpenCompany: (fn: ((tab: string, anchorId?: string) => void) | null) => void;
+  /** `direct`: switch to the agency without the "Switch to agency?" prompt (Dec 2, 2026). */
+  openCompany: (tab: string, anchorId?: string, direct?: boolean) => void;
+  registerOpenCompany: (fn: ((tab: string, anchorId?: string, direct?: boolean) => void) | null) => void;
 
   /**
    * Preview-only appearance. Null = follow the app's own light/dark. The
@@ -123,7 +124,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const [previewMode, setPreviewMode] = React.useState<Mode | null>(null);
   const [panelOpen, setPanelOpen] = React.useState(false);
   const openSettingsRef = React.useRef<(() => void) | null>(null);
-  const openCompanyRef = React.useRef<((tab: string, anchorId?: string) => void) | null>(null);
+  const openCompanyRef = React.useRef<((tab: string, anchorId?: string, direct?: boolean) => void) | null>(null);
   const [themeModalOpen, setThemeModalOpen] = React.useState(false);
   const [onboardingOpen, setOnboardingOpen] = React.useState(false);
 
@@ -179,7 +180,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       setThemeModalOpen,
       onboardingOpen,
       setOnboardingOpen,
-      openCompany: (tab, anchorId) => openCompanyRef.current?.(tab, anchorId),
+      openCompany: (tab, anchorId, direct) => openCompanyRef.current?.(tab, anchorId, direct),
       registerOpenCompany: (fn) => {
         openCompanyRef.current = fn;
       },

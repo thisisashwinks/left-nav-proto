@@ -1,5 +1,7 @@
 "use client";
 
+import { logoTraits } from "@/lib/logo-traits";
+import { looksSame } from "./logo-crop-assist";
 import { useNavTemplates } from "@/components/nav/nav-templates";
 import { scrollToSection } from "@/lib/scroll-to-section";
 import { addLeaveGuard } from "@/components/branding/customize-panel";
@@ -158,7 +160,9 @@ export function WhiteLabelIdealTab({
    * carries fills Brand name — which, saved, renames the agency and its
    * initials avatar.
    */
-  const autoSave = wlProto?.brandingPhase === "simple";
+  // Simple and Upload modal (Dec 2, 2026): an upload saves at once — in
+  // Upload modal, on the crop modal's Save logo. Only Full drafts logos.
+  const autoSave = wlProto?.brandingPhase !== "full";
   // Toasts go through the nav's notifier, which every page shows.
   const notify = useNavTemplates().notify;
   const [logoDraft, setLogoDraft] = React.useState<{ wordmark?: string | null; icon?: string | null }>({});
@@ -212,6 +216,22 @@ export function WhiteLabelIdealTab({
       setLogoDraft((d) => ({ ...d, icon: src }));
     };
     img.src = src;
+  };
+
+  /*
+   * Upload modal (Dec 2, 2026): a square or tall file uploaded as the full
+   * logo can go to the sidebar icon instead. The full logo is cleared so the
+   * header shows the icon and the agency name.
+   */
+  const useAsIcon = (src: string) => {
+    setIconError(null);
+    if (autoSave) {
+      brand.set(agency.id, "logoSrc", src);
+      brand.clear(agency.id, "wordmarkSrc");
+    } else {
+      setLogoDraft((d) => ({ ...d, icon: src, wordmark: null }));
+    }
+    notify("Sidebar icon saved. Your agency name shows in the header.");
   };
 
   /** What Save does for the Brand card: logos to the store, name to the agency. */
@@ -363,6 +383,60 @@ export function WhiteLabelIdealTab({
       Add brand
     </button>
   );
+  // Logo and icon layout (Dec 2, 2026): side by side by default, Sidebar avatar under both.
+  const layout = wlProto?.brandAssetLayout ?? "pair-below";
+  const pair = layout !== "stacked";
+  const placeTile: "below" | "beside" | undefined = layout === "pair-below" ? "below" : layout === "pair-beside" ? "beside" : undefined;
+  // Sidebar avatar: title over the avatar and its controls (default) or beside them (Dec 2, 2026).
+  /*
+   * Same square logo in both slots (Dec 2, 2026): the header shows it, the
+   * rail shows initials instead of repeating it — so the avatar stays live.
+   */
+  const iconIsLogo = useSameSquare(shownIcon, shownWordmark);
+  const avatarOff = Boolean(shownIcon) && !iconIsLogo;
+  const avatarStacked = wlProto?.avatarPlace !== "beside";
+  const avatarBlock = (
+              wlProto?.sidebarAvatar === false ? null : /*
+                Sidebar avatar, inside the icon's card (Nov 26, 2026): title,
+                then the avatar, then initials and colour. Stays visible once
+                an icon is uploaded, dimmed and inert, so it is clear what
+                comes back if the icon is removed.
+              */
+              <div
+                aria-disabled={avatarOff ? true : undefined}
+                className={cn(
+                  avatarStacked
+                    ? "flex flex-col gap-y-[12px]"
+                    : "flex flex-col gap-y-[12px] @[620px]:flex-row @[620px]:items-center @[620px]:gap-x-[32px]",
+                  avatarOff && "pointer-events-none opacity-50 select-none",
+                )}
+              >
+                <div className={cn("flex min-w-0 flex-col gap-[2px]", !avatarStacked && "@[620px]:max-w-[400px] @[620px]:flex-1")}>
+                  <span className="text-[14px] leading-[20px] font-semibold text-pg-heading">Sidebar avatar</span>
+                  <p className="text-[13px] leading-[18px] text-pg-muted">
+                    {iconIsLogo
+                      ? "Shown in the rail, since your sidebar icon is the same as your logo."
+                      : shownIcon
+                        ? "Not shown while you have an icon uploaded."
+                        : "Shown as your sidebar icon until you upload one."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-[16px] @[620px]:shrink-0">
+                  <AccountLogo logo={avatarLogo} size={40} radius={10} />
+                  <AvatarEditor
+                    initials={shownInitials}
+                    onInitials={setInitialsDraft}
+                    onResetInitials={() => setInitialsDraft(null)}
+                    color={avatarTileNow?.color ?? "#475467"}
+                    logoColors={logoColors}
+                    style={avatarStyle}
+                    onColor={(c) =>
+                      brand.setAvatar(agency.id, { ...avatarTile(c, avatarStyle), color: c, custom: true })
+                    }
+                  />
+                </div>
+              </div>
+  );
   const navItems = [
     { id: "wl-brand", label: "Brand" },
     ...(themeSlot ? [{ id: "wl-theme", label: "Theme" }] : []),
@@ -478,7 +552,10 @@ export function WhiteLabelIdealTab({
         */}
         <div
           className={cn(
-            // Each asset is its own card now (Nov 26, 2026): stacked, no rules.
+            // Side by side (Dec 2, 2026, default): Full logo | Sidebar icon, avatar under both.
+            pair
+              ? cn("grid grid-cols-1 gap-[24px] lg:grid-cols-2", wlProto?.assetFrame !== "cards" && "border-b border-pg-border pb-[20px]")
+              : // Each asset is its own card now (Nov 26, 2026): stacked, no rules.
             wlProto?.assetFrame === "cards"
               ? "flex flex-col gap-[16px]"
               : // Dividers: between the assets, and one under them before the brand fields.
@@ -490,9 +567,12 @@ export function WhiteLabelIdealTab({
             hint="Your primary logo, displayed in emails and the classic sidebar."
             spec="Ideal: 540 × 84 px, 3:1 to 6:1 · Max 2.5 MB"
             aspect="wide"
+            {...(placeTile ? { place: placeTile } : {})}
             darkFor={{ accountId: agency.id, kind: "wordmark" }}
               guide
             {...(shownWordmark ? { src: shownWordmark } : {})}
+            {...(shownIcon ? { otherSrc: shownIcon } : {})}
+            onUseAsIcon={(src) => useAsIcon(src)}
             onPick={(src, fileName) => void pickWordmark(src, fileName)}
             onRemove={() =>
               autoSave ? brand.clear(agency.id, "wordmarkSrc") : setLogoDraft((d) => ({ ...d, wordmark: null }))
@@ -501,11 +581,13 @@ export function WhiteLabelIdealTab({
 
           <BrandAssetRow
             label="Sidebar icon"
-            hint="A compact version of your logo, shown in the new sidebar and as your browser tab’s favicon."
+            hint="A compact version, shown in the new sidebar and as your browser tab’s favicon."
             spec="Square · Min 128 × 128 px · Max 2.5 MB"
             aspect="square"
+            {...(placeTile ? { place: placeTile } : {})}
             darkFor={{ accountId: agency.id, kind: "logo" }}
             {...(shownIcon ? { src: shownIcon } : {})}
+            {...(shownWordmark ? { otherSrc: shownWordmark } : {})}
             fallback={{ ...agency.logo, initials: shownInitials }}
             {...(iconError ? { error: iconError } : {})}
             onPick={(src) => pickIcon(src)}
@@ -514,44 +596,15 @@ export function WhiteLabelIdealTab({
               if (autoSave) brand.clear(agency.id, "logoSrc");
               else setLogoDraft((d) => ({ ...d, icon: null }));
             }}
-            footer={
-              wlProto?.sidebarAvatar === false ? null : /*
-                Sidebar avatar, inside the icon's card (Nov 26, 2026): title,
-                then the avatar, then initials and colour. Stays visible once
-                an icon is uploaded, dimmed and inert, so it is clear what
-                comes back if the icon is removed.
-              */
-              <div
-                aria-disabled={shownIcon ? true : undefined}
-                className={cn(
-                  "flex flex-col gap-y-[12px] @[620px]:flex-row @[620px]:items-center @[620px]:gap-x-[32px]",
-                  shownIcon && "pointer-events-none opacity-50 select-none",
-                )}
-              >
-                <div className="flex min-w-0 flex-col gap-[2px] @[620px]:max-w-[400px] @[620px]:flex-1">
-                  <span className="text-[14px] leading-[20px] font-semibold text-pg-heading">Sidebar avatar</span>
-                  <p className="text-[13px] leading-[18px] text-pg-muted">
-                    {shownIcon ? "Not shown while you have an icon uploaded." : "Shown as your sidebar icon until you upload one."}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-[16px] @[620px]:shrink-0">
-                  <AccountLogo logo={avatarLogo} size={40} radius={10} />
-                  <AvatarEditor
-                    initials={shownInitials}
-                    onInitials={setInitialsDraft}
-                    onResetInitials={() => setInitialsDraft(null)}
-                    color={avatarTileNow?.color ?? "#475467"}
-                    logoColors={logoColors}
-                    style={avatarStyle}
-                    onColor={(c) =>
-                      brand.setAvatar(agency.id, { ...avatarTile(c, avatarStyle), color: c, custom: true })
-                    }
-                  />
-                </div>
-              </div>
-            }
+            {...(pair ? {} : { footer: avatarBlock })}
           />
         </div>
+
+        {pair && avatarBlock ? (
+          <div className={cn("@container", wlProto?.assetFrame === "cards" ? "rounded-[10px] px-[16px] py-[14px] shadow-[inset_0_0_0_1px_var(--pg-border)]" : "border-b border-pg-border pb-[20px]")}>
+            {avatarBlock}
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap gap-[16px]">
           <Field
@@ -1305,4 +1358,22 @@ function SectionNav({
       ))}
     </nav>
   );
+}
+
+/** Both images present, the full logo square or tall, and the two look the same. */
+function useSameSquare(icon: string | undefined, wordmark: string | undefined): boolean {
+  const [res, setRes] = React.useState<{ key: string; ok: boolean } | null>(null);
+  const key = `${icon ?? ""}|${wordmark ?? ""}`;
+  React.useEffect(() => {
+    if (!icon || !wordmark) return;
+    let live = true;
+    void Promise.all([logoTraits(wordmark), looksSame(icon, wordmark)]).then(
+      ([t, same]) => live && setRes({ key, ok: Boolean(t && t.height > 0 && t.width / t.height < 1.4 && same) }),
+      () => live && setRes({ key, ok: false }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [icon, wordmark, key]);
+  return Boolean(icon && wordmark && res?.key === key && res.ok);
 }

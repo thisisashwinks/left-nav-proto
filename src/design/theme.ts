@@ -8121,6 +8121,11 @@ export interface ThemeState {
   /** Whether the agency's entry pill carries search. See AGENCY_SEARCH_DEFAULT. */
   agencySearch: boolean;
   /**
+   * Agency All products panel: offer the Recently visited tab (Ashwin, Dec 2).
+   * Off by default: the panel is All products alone, with no tab strip.
+   */
+  agencyRecentTab: boolean;
+  /**
    * Whether the agency nav header repeats the rail's logo. Agency scope only.
    * See AGENCY_NAV_MARK_DEFAULT.
    */
@@ -9461,6 +9466,7 @@ export const DEFAULT_THEME: ThemeState = {
   // Nested, so nobody has to classify what they want before looking for it.
   addMenuShape: "deep",
   agencySearch: AGENCY_SEARCH_DEFAULT,
+  agencyRecentTab: false,
   agencyNavMark: AGENCY_NAV_MARK_DEFAULT,
   subAccountNavMark: SUB_ACCOUNT_NAV_MARK_DEFAULT,
   headerAgencyMark: HEADER_AGENCY_PLATE_DEFAULT ? "above" : "off",

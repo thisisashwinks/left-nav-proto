@@ -153,9 +153,11 @@ export const agencyBuckets: AgencyBucket[] = [
   },
   {
     id: "agency-ai-suite",
-    label: "AI Suite",
+    // "AI", not "AI Suite", with Ask AI as its first row (Ashwin, Dec 2).
+    label: "AI",
     icon: Sparkles,
     children: [
+      child("agency-ask-ai", "Ask AI", Sparkles, "Ask a question or hand off a task."),
       child("agency-ai-overviews", "Overviews", ChartPie, "What the AI is doing across your accounts."),
     ],
   },
@@ -527,10 +529,9 @@ export function agencyEntriesFor(o: AgencyOverrides = {}): NavEntry[] {
  * The same five concepts, pointed at the places that exist.
  */
 export const agencyPinnedSeed: string[] = [
-  // Four, for the same reason the sub-account seeds are four: five is the cap,
-  // and an agency opening at it cannot try the gesture at all.
-  "agency-prospecting",
-  "agency-account-snapshot",
+  // Ask AI, SaaS configurator, and Agency Dashboard (Ashwin, Dec 2). Under
+  // the cap of five, so pinning one more is still possible.
+  "agency-ask-ai",
   "agency-saas-configurator",
-  "agency-dash-summary",
+  "agency-dashboard",
 ];

@@ -1668,11 +1668,13 @@ export function ThemePicker({
   segregate = false,
 }: ThemeFieldProps & { columns?: number; segregate?: boolean }) {
   const field = { value, onChange, disabled };
-  const [tab, setTab] = React.useState<ThemeTab>(value.presetId ? "themes" : "custom");
+  const [tabState, setTab] = React.useState<ThemeTab>(value.presetId ? "themes" : "custom");
   const suggested = useLogoThemeSuggestions();
+  const customOn = useBranding().proto.customTheme;
+  const tab: ThemeTab = customOn ? tabState : "themes";
   return (
     <div className="flex flex-col gap-[12px]">
-      <Tabs label="Theme" tabs={THEME_TABS} value={tab} onChange={setTab} />
+      {customOn ? <Tabs label="Theme" tabs={THEME_TABS} value={tab} onChange={setTab} /> : null}
       {tab === "themes" ? (
         <PresetGrid {...field} columns={columns} suggested={suggested} segregate={segregate} />
       ) : (
@@ -1794,13 +1796,15 @@ function ThemeEditorBody({
   const minimal = useMinimalThemes();
   const extended = useExtendedThemes();
   const field = { value, onChange, disabled };
-  const [tab, setTab] = React.useState<ThemeTab>(value.presetId ? "themes" : "custom");
+  const [tabState, setTab] = React.useState<ThemeTab>(value.presetId ? "themes" : "custom");
+  const customOn = useBranding().proto.customTheme;
+  const tab: ThemeTab = customOn ? tabState : "themes";
   return (
     <div className={cn("flex flex-col", compact ? "gap-[20px]" : "gap-[24px]")}>
       {/* No color mode or window gradient in any theme set (Nov 25, 2026). */}
       <Section compact={compact} title="Theme">
         <div className="flex flex-col gap-[12px]">
-          <Tabs label="Theme" tabs={THEME_TABS} value={tab} onChange={setTab} />
+          {customOn ? <Tabs label="Theme" tabs={THEME_TABS} value={tab} onChange={setTab} /> : null}
           {tab === "themes" ? (
             <PresetGrid
               {...field}

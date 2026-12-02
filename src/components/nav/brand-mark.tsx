@@ -1,3 +1,4 @@
+import { LogoFlag } from "@/components/nav/logo-flag";
 import * as React from "react";
 import { AccountLogo } from "@/components/accounts/account-logo";
 import { cn } from "@/lib/utils";
@@ -85,11 +86,14 @@ export function Wordmark({
   alt,
   maxWidth,
   className,
+  flag = false,
 }: {
   src: string;
   alt: string;
   maxWidth?: number;
   className?: string;
+  /** The agency's logo: show the logo quality flag to agency users (Dec 2, 2026). */
+  flag?: boolean;
 }) {
   const [aspect, setAspect] = React.useState<number | null>(null);
   const fixes = useLogoFixes(src);
@@ -147,6 +151,7 @@ export function Wordmark({
       ref={ref}
       className={cn(
         "inline-flex min-w-0 shrink items-center",
+        flag && "relative",
         fix.plate && "rounded-[6px] px-[8px] py-[3px]",
         fix.box && "overflow-hidden rounded-[6px] shadow-[0_0_0_1px_rgba(16,24,40,0.14)]",
       )}
@@ -162,6 +167,7 @@ export function Wordmark({
         style={{ height, maxWidth: cap }}
         className={cn("w-auto object-contain object-left", className)}
       />
+      {flag ? <LogoFlag src={src} /> : null}
     </span>
   );
 }
@@ -321,7 +327,7 @@ export function useSubHeaderShows(account: Account): SubHeaderShows {
  * name or name over logo, 6px apart — or side by side, where the name
  * truncates and the full name shows on hover (proto subHeaderLayout).
  */
-export function WordmarkWithName({ src, name, alt }: { src: string; name: string; alt?: string }) {
+export function WordmarkWithName({ src, name, alt, flag = false }: { src: string; name: string; alt?: string; flag?: boolean }) {
   const proto = useBrandingOptional()?.proto;
   const layout = proto?.subHeaderLayout ?? "logo-top";
   /*
@@ -386,8 +392,8 @@ export function WordmarkWithName({ src, name, alt }: { src: string; name: string
           cn("justify-start pl-[calc(var(--t-nav-px,8px)-2px)]", first && "pr-[34px]"),
     );
   const logoLine = (
-    <span data-logo-line="" className={lineCls(proto?.agencyLogoAlign ?? "center", layout !== "name-top")}>
-      <Wordmark src={src} alt={name} />
+    <span data-logo-line="" className={lineCls(proto?.agencyLogoAlign ?? "left", layout !== "name-top")}>
+      <Wordmark src={src} alt={name} flag={flag} />
     </span>
   );
   const nameLine = <span className={lineCls(proto?.headerNameAlign === "left" ? "left" : "center", layout === "name-top")}>{label}</span>;
@@ -431,7 +437,7 @@ export function BrandMark({
       );
   }
   if (agencyFallback && !markAccount) {
-    return <WordmarkWithName src={agencyFallback} name={account.name} alt={alt} />;
+    return <WordmarkWithName src={agencyFallback} name={account.name} alt={alt} flag />;
   }
 
   // The agency's full logo replaces its NAME, with or without the square
@@ -443,7 +449,7 @@ export function BrandMark({
     !markAccount &&
     (withMark || account.id === "agency" || account.wordmarkUploaded)
   ) {
-    if (subShows === "both") return <WordmarkWithName src={wordmark} name={account.name} alt={alt} />;
+    if (subShows === "both") return <WordmarkWithName src={wordmark} name={account.name} alt={alt} flag={account.id === "agency"} />;
     return (
       <span className="flex min-w-0 items-center" title={alt}>
         {/*
@@ -452,7 +458,7 @@ export function BrandMark({
           width follow is what keeps a tall logo and a wide one the same
           visual weight in the row.
         */}
-        <Wordmark src={wordmark} alt={account.name} />
+        <Wordmark src={wordmark} alt={account.name} flag={account.id === "agency"} />
       </span>
     );
   }

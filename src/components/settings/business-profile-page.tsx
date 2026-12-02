@@ -52,7 +52,8 @@ export function BusinessProfilePage({ account }: { account: Account }) {
    * sidebar shows the uploaded full logo in place of its name.
    */
   const seedName = SEED_ACCOUNTS.find((a) => a.id === account.id)?.name ?? account.name;
-  const autoSave = proto.brandingPhase === "simple";
+  // Simple and Upload modal (Dec 2, 2026): an upload saves at once. Only Full drafts logos.
+  const autoSave = proto.brandingPhase !== "full";
   const [logoDraft, setLogoDraft] = React.useState<{ wordmark?: string | null; icon?: string | null }>({});
   const [iconError, setIconError] = React.useState<string | null>(null);
   const [friendly, setFriendly] = React.useState(account.name);
@@ -136,6 +137,15 @@ export function BusinessProfilePage({ account }: { account: Account }) {
     };
     img.src = src;
   };
+  // Upload modal (Dec 2, 2026): a square full logo goes to the sidebar icon instead.
+  const useAsIcon = (src: string) => {
+    setIconError(null);
+    if (autoSave) {
+      set(account.id, "logoSrc", src);
+      clear(account.id, "wordmarkSrc");
+    } else setLogoDraft((d) => ({ ...d, icon: src, wordmark: null }));
+    templates.notify("Sidebar icon saved. Your business name shows in the header.");
+  };
   const commit = async () => {
     const wordmark = logoDraft.wordmark;
     if (wordmark !== undefined) {
@@ -214,6 +224,8 @@ export function BusinessProfilePage({ account }: { account: Account }) {
             owner="sub"
               guide
               {...(shownWordmark ? { src: shownWordmark } : {})}
+              {...(shownIcon ? { otherSrc: shownIcon } : {})}
+              onUseAsIcon={(src) => useAsIcon(src)}
               onPick={(src, fileName) => void pickWordmark(src, fileName)}
               onRemove={() =>
                 autoSave ? clear(account.id, "wordmarkSrc") : setLogoDraft((d) => ({ ...d, wordmark: null }))
@@ -225,12 +237,13 @@ export function BusinessProfilePage({ account }: { account: Account }) {
 
             <BrandAssetRow
               label="Sidebar icon"
-              hint="A compact version of your logo, shown in the new sidebar and as your browser tab’s favicon."
+              hint="A compact version, shown in the new sidebar and as your browser tab’s favicon."
               spec="Square · Min 128 × 128 px · Max 2.5 MB"
               aspect="square"
             darkFor={{ accountId: account.id, kind: "logo" }}
               owner="sub"
               {...(shownIcon ? { src: shownIcon } : {})}
+              {...(shownWordmark ? { otherSrc: shownWordmark } : {})}
               fallback={{ ...account.logo, initials: avatarInitials, from: avatarColor, to: avatarColor, brandTile: true }}
               {...(iconError ? { error: iconError } : {})}
               onPick={(src) => pickIcon(src)}

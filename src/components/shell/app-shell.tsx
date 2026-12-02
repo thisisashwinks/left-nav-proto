@@ -3085,13 +3085,20 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * White label section or the Branding tab. Same two roads as above.
    */
   const { registerOpenCompany } = useBranding();
-  const openCompanyRef = React.useRef<(tab: string, anchorId?: string) => void>(() => {});
+  const openCompanyRef = React.useRef<(tab: string, anchorId?: string, direct?: boolean) => void>(() => {});
   React.useEffect(() => {
-    openCompanyRef.current = (tab, anchorId) => {
+    openCompanyRef.current = (tab, anchorId, direct) => {
       if (accounts.scope === "agency") {
         requestCompanyTab(tab, anchorId);
         setManageAccountId(null);
         setSelectedId("agency-company");
+        return;
+      }
+      // The logo flag's "Review logo" goes straight there (Dec 2, 2026).
+      if (direct) {
+        requestCompanyTab(tab, anchorId);
+        pendingPlace.current = "agency-company";
+        accounts.switchToAgency();
         return;
       }
       // From a sub-account, ask before switching scope (Ashwin, Nov 20).
@@ -3103,7 +3110,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
     };
   });
   React.useEffect(() => {
-    registerOpenCompany((tab, anchorId) => openCompanyRef.current(tab, anchorId));
+    registerOpenCompany((tab, anchorId, direct) => openCompanyRef.current(tab, anchorId, direct));
     return () => registerOpenCompany(null);
   }, [registerOpenCompany]);
 
@@ -4686,7 +4693,8 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
               >
               {pending ? (
                 <CanvasSkeleton />
-              ) : canvasPage?.productId === PROPOSED_ASK_AI_ID ? (
+              ) : canvasPage?.productId === PROPOSED_ASK_AI_ID ||
+                (agencyScope && selectedId === "agency-ask-ai") ? (
                 /*
                  * The assistant as a destination.
                  *

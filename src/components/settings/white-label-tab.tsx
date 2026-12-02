@@ -228,7 +228,7 @@ export function WhiteLabelTab({
 
             <BrandAssetRow
               label="Sidebar icon"
-              hint="A compact version of your logo, shown in the new sidebar and as your browser tab’s favicon."
+              hint="A compact version, shown in the new sidebar and as your browser tab’s favicon."
               spec="Square · Min 128 × 128 px · Max 2.5 MB"
               aspect="square"
             darkFor={{ accountId: agency.id, kind: "logo" }}

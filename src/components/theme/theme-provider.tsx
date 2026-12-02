@@ -279,6 +279,7 @@ export type AccountTheme = Partial<
     | "entryLayout"
     | "getAppPlacement"
     | "agencySearch"
+    | "agencyRecentTab"
     | "flyoutTrigger"
     | "l3Disclosure"
     | "l2ClickAction"
@@ -339,6 +340,7 @@ interface ThemeContextValue extends ThemeState {
   setHeaderEntrySide: (side: HeaderEntrySide) => void;
   setGetAppPlacement: (placement: GetAppPlacement) => void;
   setAgencySearch: (enabled: boolean) => void;
+  setAgencyRecentTab: (enabled: boolean) => void;
   setAgencyNavMark: (shown: boolean) => void;
   setSubAccountNavMark: (v: boolean) => void;
   setHeaderAgencyMark: (v: HeaderAgencyMark) => void;
@@ -855,6 +857,8 @@ export function ThemeProvider({
         setState((s) => ({ ...s, getAppPlacement })),
       setAgencySearch: (agencySearch) =>
         setState((s) => ({ ...s, agencySearch })),
+      setAgencyRecentTab: (agencyRecentTab) =>
+        setState((s) => ({ ...s, agencyRecentTab })),
       setAgencyNavMark: (agencyNavMark) =>
         setState((s) => ({ ...s, agencyNavMark })),
       setSubAccountNavMark: (subAccountNavMark) =>

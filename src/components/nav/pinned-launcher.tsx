@@ -174,6 +174,7 @@ export function PinnedLauncher({
     getAppPlacement,
     navArrangement,
     treeRecentsAllProducts,
+    agencyRecentTab: agencyTabs,
   } = useTheme().effective;
   /* What the companion-apps row is called right now. See APPS_ROW_LABELS. */
   const appsRowName = useGetAppNavLabel();
@@ -1006,8 +1007,15 @@ export function PinnedLauncher({
    * list you came for is the second section down. The All products heading is
    * still inside, naming the part of the panel it is actually about.
    */
+  /*
+   * The agency panel's Recently visited tab is opt-in (proto agencyRecentTab,
+   * Dec 2, 2026). Off, the panel is All products alone: no tab strip, and
+   * the body is always the directory half.
+   */
   const panelTitle =
-    variant === "directory"
+    agencyScope && mergedPanel && !agencyTabs
+      ? "All products"
+      : variant === "directory"
       ? // Named for the row that opens it, as the merged half is.
         "All products"
       : mergedPanel
@@ -1597,8 +1605,8 @@ export function PinnedLauncher({
               rebuilt here: one switcher, drawn in two bodies, so the two
               cannot drift in style or in which tab is live.
             */
-            tab={tab}
-            tabStrip={tabStrip("mt-[2px]")}
+            tab={agencyTabs ? tab : "directory"}
+            tabStrip={agencyTabs ? tabStrip("mt-[2px]") : null}
             branches={agencyBranches}
             looseIds={agencyLooseIds}
             theme={theme}
