@@ -7,6 +7,7 @@ import { addLeaveGuard } from "@/components/branding/customize-panel";
 import { Modal } from "@/components/page/modal";
 import { brandInitials, logoName, trimLogo } from "@/lib/logo-trim";
 import { AvatarPreviewEditor } from "./avatar-preview-editor";
+import { LegacyLogoField } from "./legacy-logo-field";
 import { SingleLogoField } from "./single-logo-field";
 import { useAgencyLogoColors } from "@/components/branding/branding-controls";
 import { avatarTile } from "@/design/branding";
@@ -99,7 +100,9 @@ export function WhiteLabelIdealTab({
   // Tabs (Nov 26, 2026): the menu shows one section at a time.
   const tabs = navMode === "tabs";
   const [activeSec, setActiveSec] = React.useState("wl-brand");
-  const off = (id: string) => tabs && activeSec !== id;
+  // Grouped menu (proto wlMenu, Dec 3, 2026): Advanced sits inside Theming, so it shows with that tab.
+  const grouped = wlProto?.wlMenu === "grouped";
+  const off = (id: string) => tabs && activeSec !== (grouped && id === "wl-advanced" ? "wl-theme" : id);
   // A request to open a section (Customize theme, the side menu) also picks its tab.
   React.useEffect(() => {
     if (!tabs) return;
@@ -358,8 +361,14 @@ export function WhiteLabelIdealTab({
             <AccordionSection
               key={`${part}-acc`}
               id={`wl-${part}`}
-              title={part === "theme" ? "Theme" : "Advanced"}
-              sub={part === "theme" ? "Sidebar colors for every sub-account." : "Font, text size, colors, and corners."}
+              title={part === "theme" ? (grouped ? "Theming" : "Theme") : "Advanced"}
+              sub={
+                part === "theme"
+                  ? grouped
+                    ? "Sidebar colors for the new navigation, on every sub-account."
+                    : "Sidebar colors for every sub-account."
+                  : "Font, gradient, text size, corners, and item colors."
+              }
               defaultOpen={part === "theme" || tabs}
               {...(saveTop && save ? { save } : {})}
             >
@@ -564,119 +573,9 @@ export function WhiteLabelIdealTab({
                 </button>
               )
             : undefined;
-  const navItems = [
-    { id: "wl-brand", label: "Brand" },
-    ...(themeSlot ? [{ id: "wl-theme", label: "Theme" }] : []),
-    ...(themeSlot && advancedOn ? [{ id: "wl-advanced", label: "Advanced" }] : []),
-    { id: "wl-domains", label: "Domains" },
-    { id: "wl-policies", label: "Policies" },
-    { id: "wl-code", label: "Custom code" },
-  ];
-
-  return (
-    <div
-      className={cn(
-        "flex w-full flex-col",
-        /*
-          The 96px exists to let the sticky SaveBar float over the last
-          section instead of resting on it — so it is only owed while that
-          bar is on screen, and the bar renders only when something is
-          pending. Unconditional, it left a blank sixth of a screen under
-          the tab at rest, which is what Ashwin photographed: nothing below
-          the Theme cards but scroll. Ashwin, Oct 28.
-          
-          The per-section Saves do not need it. They sit in the flow under
-          their own editor and cover nothing.
-        */
-        !cards && pending > 0 ? "pb-[96px]" : "pb-[16px]",
-        cards && "gap-[20px]",
-      )}
-    >
-      {cards && noticeOn ? (
-        <div className="flex gap-[12px] rounded-[8px] bg-brand-soft p-[16px] shadow-[inset_0_0_0_1px_var(--hr-primary-200)]">
-          <Info size={18} aria-hidden="true" className="mt-[1px] shrink-0 text-brand" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[14px] leading-[20px] font-semibold text-brand">
-              You can now create and manage multiple white label brands
-            </p>
-            <p className="mt-[4px] text-[13px] leading-[18px] text-brand">
-              Create up to 2 white label brands, and assign them to SaaS plans
-              and sub-accounts.
-            </p>
-            <button
-              type="button"
-              className="motion-tap mt-[8px] text-[13px] leading-[18px] font-medium text-brand hover:underline"
-            >
-              Learn more →
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNoticeOn(false)}
-            aria-label="Dismiss"
-            className="motion-tap grid size-[24px] shrink-0 place-items-center rounded-[6px] text-brand hover:bg-[var(--hr-primary-100)]"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
-
-      {/* Accordions: "Add brand" sits in the Brand header instead (Nov 26, 2026). */}
-      {acc ? null : (
-      <header
-        className={cn(
-          "flex items-center justify-between gap-[16px]",
-          cards ? "-mb-[8px] pt-[4px]" : "pt-[8px] pb-[20px]",
-        )}
-      >
-        {/* No "White label" title: the tab above already says it (Nov 26, 2026). */}
-        <span aria-hidden="true" />
-        {addBrand}
-      </header>
-      )}
-
-      <div className={cn(navOn && "flex items-start gap-[24px]")}>
-      {navOn ? <SectionNav items={navItems} tabs={tabs} active={activeSec} onSelect={setActiveSec} /> : null}
-      <div className={cn("flex min-w-0 flex-1 flex-col", (cards || acc) && (acc ? "gap-[12px]" : "gap-[20px]"))}>
-      <Group
-        id="wl-brand"
-        key={`brand-${sectionsMode}`}
-        off={off("wl-brand")}
-        saveTop={saveTop}
-        accordion={acc}
-        defaultOpen
-        action={addBrand}
-        title="Brand"
-        sub="What your clients think they are using."
-        cards={cards}
-        save={brandSave}
-      >
-        {/*
-          The same two rows Business profile draws, from the same component.
-          Ashwin, Nov 6.
-          
-          The wide logo here was a dead placeholder — a box with "1:1" in it
-          and a Replace that did nothing — sitting next to a square mark that
-          was fully wired. Two assets, one real. Both are real now and both
-          write to the brand store, so what the agency uploads here is what
-          the nav draws.
-        */}
-        {/*
-          Side by side on the agency's full-width page. Ashwin, Nov 6.
-        
-          Stacked, each row spans the whole tab — so the preview sits at the
-          far left and its own Upload and Remove end up most of a screen away
-          at the far right, with nothing in between. The buttons stop reading
-          as belonging to the asset beside them.
-        
-          Two columns put each asset's controls back within reach of its
-          preview, and the pair reads as one decision taken twice rather than
-          two stacked settings. One column under `lg`, where half a tab is no
-          longer wide enough to hold the row without wrapping.
-        
-          The sub-account's Business profile stays stacked: that card shares
-          its page with a second column already, so it is never full width.
-        */}
+  /* Pieces shared by the current menu and the grouped one (Dec 3, 2026). */
+  const logosNode = (
+    <>
         {wlProto?.logoFields === "one" ? (
           <div className="border-b border-pg-border pb-[20px]">
             <SingleLogoField
@@ -751,13 +650,19 @@ export function WhiteLabelIdealTab({
           />
         </div>
         )}
-
+    </>
+  );
+  const avatarNode = (
+    <>
         {pair && avatarBlock && wlProto?.logoFields !== "one" ? (
           <div className={cn("@container", wlProto?.assetFrame === "cards" ? "rounded-[10px] px-[16px] py-[14px] shadow-[inset_0_0_0_1px_var(--pg-border)]" : "border-b border-pg-border pb-[20px]")}>
             {avatarBlock}
           </div>
         ) : null}
-
+    </>
+  );
+  const brandFieldsNode = (
+    <>
         <div className="flex flex-wrap gap-[16px]">
           <Field
             label="Brand name"
@@ -776,15 +681,10 @@ export function WhiteLabelIdealTab({
             onChange={(v) => set("brandPhone", v)}
           />
         </div>
-      </Group>
-
-      {themeSlot ? (
-        <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>
-          {themedSlot}
-        </div>
-      ) : null}
-
-      <Group title="Domains" sub="Where your platform lives." cards={cards} key={`domains-${sectionsMode}-${tabs}`} id="wl-domains" off={off("wl-domains")} saveTop={saveTop} defaultOpen={tabs} accordion={acc} collapsed={collapse}>
+    </>
+  );
+  const domainsBody = (
+    <>
         <div className="flex flex-col gap-[4px]">
           <span className="text-[13px] leading-[18px] text-pg-text">
             White label domain
@@ -829,15 +729,10 @@ export function WhiteLabelIdealTab({
             </button>
           </div>
         </div>
-      </Group>
-
-      <Group
-        title="Policies"
-        sub="Linked from your sign-up and footer."
-        cards={cards}
-        key={`policies-${sectionsMode}-${tabs}`} id="wl-policies" off={off("wl-policies")} saveTop={saveTop} defaultOpen={tabs} accordion={acc} collapsed={collapse}
-        save={policySave}
-      >
+    </>
+  );
+  const policiesBody = (
+    <>
         {/* Stacked in a card, as production has them; paired in the flat form. */}
         <div className={cn("flex gap-[16px]", cards ? "flex-col" : "flex-wrap")}>
           <Field
@@ -851,6 +746,334 @@ export function WhiteLabelIdealTab({
             onChange={(v) => set("terms", v)}
           />
         </div>
+    </>
+  );
+  const newCodeBlocks = (
+    <>
+            <CodeBlock
+              label="Custom CSS"
+              sub="Customize the platform with CSS"
+              value={newCss}
+              onChange={setNewCss}
+              action={
+                <SectionSave
+                  what="new CSS"
+                  dirty={newCss !== code.newCss}
+                  onSave={() => code.setNewCss(newCss)}
+                  onCancel={() => setNewCss(code.newCss)}
+                />
+              }
+            />
+            <CodeBlock
+              label="Custom JS"
+              sub="Customize the platform with JS"
+              value={newJs}
+              onChange={setNewJs}
+              action={
+                <SectionSave
+                  what="new JS"
+                  dirty={newJs !== code.newJs}
+                  onSave={() => code.setNewJs(newJs)}
+                  onCancel={() => setNewJs(code.newJs)}
+                />
+              }
+            />
+    </>
+  );
+  const legacyCodeBlocks = (
+    <>
+            <CodeBlock
+              label="Custom CSS"
+              sub="Customize the platform with CSS"
+              value={oldCss}
+              onChange={setOldCss}
+              action={
+                <SectionSave
+                  what="legacy CSS"
+                  dirty={oldCss !== code.css}
+                  onSave={() => code.setCss(oldCss)}
+                  onCancel={() => setOldCss(code.css)}
+                />
+              }
+            />
+            <CodeBlock
+              label="Custom JS"
+              sub="Customize the platform with JS"
+              value={oldJs}
+              onChange={setOldJs}
+              action={
+                <SectionSave
+                  what="legacy JS"
+                  dirty={oldJs !== code.js}
+                  onSave={() => code.setJs(oldJs)}
+                  onCancel={() => setOldJs(code.js)}
+                />
+              }
+            />
+    </>
+  );
+  const legacyThemeRow = (
+    <>
+            {/* The same two columns the editors above take, so the block
+                reads as one list of settings rather than two shapes. */}
+            <div className="flex flex-col gap-[12px] sm:flex-row sm:gap-[24px]">
+              <div className="flex shrink-0 flex-col gap-[2px] sm:w-[220px]">
+                <span className="text-[13px] leading-[18px] font-medium text-pg-text">
+                  Theme
+                </span>
+                <span className="text-[13px] leading-[18px] text-pg-muted">
+                  How the sidebar is painted
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-[12px]">
+                <ThemeChoice value={theme} onChange={setTheme} />
+                <div className="flex justify-end">
+                  <SectionSave
+                    what="legacy theme"
+                    dirty={theme !== navTheme}
+                    onSave={() => setNavTheme(theme)}
+                    onCancel={() => setTheme(navTheme)}
+                  />
+                </div>
+              </div>
+            </div>
+    </>
+  );
+  const groupedNav: NavEntry[] = [
+    { heading: "New navigation" },
+    { id: "wl-brand", label: "Branding" },
+    ...(themeSlot ? [{ id: "wl-theme", label: "Theming" }] : []),
+    { id: "wl-code-new", label: "Custom CSS and JS" },
+    { divider: true },
+    { id: "wl-details", label: "Brand details" },
+    { id: "wl-policies", label: "Policies" },
+    { id: "wl-domains", label: "Domains" },
+    { divider: true },
+    { heading: "Legacy navigation" },
+    { id: "wl-legacy-brand", label: "Branding" },
+    { id: "wl-legacy-theme", label: "Theming" },
+    { id: "wl-legacy-code", label: "Custom CSS and JS" },
+  ];
+  // Branding saves only the logos; Brand details saves name, email, and phone.
+  const logoSave = {
+    dirty: logosDirty,
+    onCancel: cancelBrand,
+    onSave: () => {
+      commitBrand();
+      notify("Logo saved.");
+    },
+  };
+  const detailsSave = {
+    dirty: brandKeys.dirty,
+    onCancel: brandKeys.onCancel,
+    onSave: () => {
+      commitBrand();
+      brandKeys.onSave();
+      notify("Brand details saved.");
+    },
+  };
+  const codeWarning = (
+    <div className="flex gap-[8px] rounded-[8px] bg-[var(--hr-warning-50)] px-[12px] py-[10px] shadow-[inset_0_0_0_1px_var(--hr-warning-200)]">
+      <TriangleAlert size={16} aria-hidden="true" className="mt-[1px] shrink-0 text-[var(--hr-warning-600)]" />
+      <p className="text-[13px] leading-[18px] text-pg-text">
+        Custom CSS and JS can break or conflict with new features as we release them. Use them only when you need to, and check your pages after each update.
+      </p>
+    </div>
+  );
+  const gp = { cards, saveTop, accordion: acc, collapsed: collapse, defaultOpen: tabs };
+  const groupedBody = (
+    <>
+      <GroupEyebrow label="New navigation" count={newCount} first />
+      <Group
+        id="wl-brand"
+        key={`g-brand-${sectionsMode}`}
+        off={off("wl-brand")}
+        saveTop={saveTop}
+        accordion={acc}
+        defaultOpen
+        cards={cards}
+        title="Branding"
+        sub="Your logos and initials in the new navigation's sidebar."
+        save={logoSave}
+      >
+        {logosNode}
+        {avatarNode}
+      </Group>
+      {themeSlot ? (
+        <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>{themedSlot}</div>
+      ) : null}
+      <Group key={`g-code-new-${sectionsMode}-${tabs}`} {...gp} id="wl-code-new" off={off("wl-code-new")} title="Custom CSS and JS" sub="Runs on the new navigation only.">
+        {codeWarning}
+        {newCodeBlocks}
+      </Group>
+
+      <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
+      <Group key={`g-details-${sectionsMode}-${tabs}`} {...gp} id="wl-details" off={off("wl-details")} title="Brand details" sub="Your brand name and contact details, on both navigations." save={detailsSave}>
+        {brandFieldsNode}
+      </Group>
+      <Group key={`g-policies-${sectionsMode}-${tabs}`} {...gp} id="wl-policies" off={off("wl-policies")} title="Policies" sub="Linked from your sign-up and footer." save={policySave}>
+        {policiesBody}
+      </Group>
+      <Group key={`g-domains-${sectionsMode}-${tabs}`} {...gp} id="wl-domains" off={off("wl-domains")} title="Domains" sub="Where your platform lives.">
+        {domainsBody}
+      </Group>
+
+      <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
+      <GroupEyebrow label="Legacy navigation" count={oldCount} />
+      <Group key={`g-lbrand-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-brand" off={off("wl-legacy-brand")} title="Branding" sub="The logo in the legacy navigation's sidebar.">
+        <LegacyLogoField onSaved={notify} />
+      </Group>
+      <Group key={`g-ltheme-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-theme" off={off("wl-legacy-theme")} title="Theming" sub="A light or dark sidebar for the legacy navigation.">
+        <ThemeChoice value={theme} onChange={setTheme} />
+        <div className="flex justify-end">
+          <SectionSave what="legacy theme" dirty={theme !== navTheme} onSave={() => setNavTheme(theme)} onCancel={() => setTheme(navTheme)} />
+        </div>
+      </Group>
+      <Group key={`g-lcode-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-code" off={off("wl-legacy-code")} title="Custom CSS and JS" sub="Runs on the legacy navigation only.">
+        {codeWarning}
+        {legacyCodeBlocks}
+      </Group>
+    </>
+  );
+  const navItems: NavEntry[] = grouped ? groupedNav : [
+    { id: "wl-brand", label: "Brand" },
+    ...(themeSlot ? [{ id: "wl-theme", label: "Theme" }] : []),
+    ...(themeSlot && advancedOn ? [{ id: "wl-advanced", label: "Advanced" }] : []),
+    { id: "wl-domains", label: "Domains" },
+    { id: "wl-policies", label: "Policies" },
+    { id: "wl-code", label: "Custom code" },
+  ];
+
+  return (
+    <div
+      className={cn(
+        "flex w-full flex-col",
+        /*
+          The 96px exists to let the sticky SaveBar float over the last
+          section instead of resting on it — so it is only owed while that
+          bar is on screen, and the bar renders only when something is
+          pending. Unconditional, it left a blank sixth of a screen under
+          the tab at rest, which is what Ashwin photographed: nothing below
+          the Theme cards but scroll. Ashwin, Oct 28.
+          
+          The per-section Saves do not need it. They sit in the flow under
+          their own editor and cover nothing.
+        */
+        !cards && pending > 0 ? "pb-[96px]" : "pb-[16px]",
+        cards && "gap-[20px]",
+      )}
+    >
+      {cards && noticeOn ? (
+        <div className="flex gap-[12px] rounded-[8px] bg-brand-soft p-[16px] shadow-[inset_0_0_0_1px_var(--hr-primary-200)]">
+          <Info size={18} aria-hidden="true" className="mt-[1px] shrink-0 text-brand" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] leading-[20px] font-semibold text-brand">
+              You can now create and manage multiple white label brands
+            </p>
+            <p className="mt-[4px] text-[13px] leading-[18px] text-brand">
+              Create up to 2 white label brands, and assign them to SaaS plans
+              and sub-accounts.
+            </p>
+            <button
+              type="button"
+              className="motion-tap mt-[8px] text-[13px] leading-[18px] font-medium text-brand hover:underline"
+            >
+              Learn more →
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNoticeOn(false)}
+            aria-label="Dismiss"
+            className="motion-tap grid size-[24px] shrink-0 place-items-center rounded-[6px] text-brand hover:bg-[var(--hr-primary-100)]"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Accordions: "Add brand" sits in the Brand header instead (Nov 26, 2026). */}
+      {acc ? null : (
+      <header
+        className={cn(
+          "flex items-center justify-between gap-[16px]",
+          cards ? "-mb-[8px] pt-[4px]" : "pt-[8px] pb-[20px]",
+        )}
+      >
+        {/* No "White label" title: the tab above already says it (Nov 26, 2026). */}
+        <span aria-hidden="true" />
+        {addBrand}
+      </header>
+      )}
+
+      <div className={cn(navOn && "flex items-start gap-[24px]")}>
+      {navOn ? <SectionNav items={navItems} tabs={tabs} active={activeSec} onSelect={setActiveSec} /> : null}
+      <div className={cn("flex min-w-0 flex-1 flex-col", (cards || acc) && (acc ? "gap-[12px]" : "gap-[20px]"))}>
+      {grouped ? groupedBody : (<>
+      <Group
+        id="wl-brand"
+        key={`brand-${sectionsMode}`}
+        off={off("wl-brand")}
+        saveTop={saveTop}
+        accordion={acc}
+        defaultOpen
+        action={addBrand}
+        title="Brand"
+        sub="What your clients think they are using."
+        cards={cards}
+        save={brandSave}
+      >
+        {/*
+          The same two rows Business profile draws, from the same component.
+          Ashwin, Nov 6.
+          
+          The wide logo here was a dead placeholder — a box with "1:1" in it
+          and a Replace that did nothing — sitting next to a square mark that
+          was fully wired. Two assets, one real. Both are real now and both
+          write to the brand store, so what the agency uploads here is what
+          the nav draws.
+        */}
+        {/*
+          Side by side on the agency's full-width page. Ashwin, Nov 6.
+        
+          Stacked, each row spans the whole tab — so the preview sits at the
+          far left and its own Upload and Remove end up most of a screen away
+          at the far right, with nothing in between. The buttons stop reading
+          as belonging to the asset beside them.
+        
+          Two columns put each asset's controls back within reach of its
+          preview, and the pair reads as one decision taken twice rather than
+          two stacked settings. One column under `lg`, where half a tab is no
+          longer wide enough to hold the row without wrapping.
+        
+          The sub-account's Business profile stays stacked: that card shares
+          its page with a second column already, so it is never full width.
+        */}
+        {logosNode}
+
+        {avatarNode}
+
+        {brandFieldsNode}
+      </Group>
+
+      {themeSlot ? (
+        <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>
+          {themedSlot}
+        </div>
+      ) : null}
+
+      <Group title="Domains" sub="Where your platform lives." cards={cards} key={`domains-${sectionsMode}-${tabs}`} id="wl-domains" off={off("wl-domains")} saveTop={saveTop} defaultOpen={tabs} accordion={acc} collapsed={collapse}>
+        {domainsBody}
+      </Group>
+
+      <Group
+        title="Policies"
+        sub="Linked from your sign-up and footer."
+        cards={cards}
+        key={`policies-${sectionsMode}-${tabs}`} id="wl-policies" off={off("wl-policies")} saveTop={saveTop} defaultOpen={tabs} accordion={acc} collapsed={collapse}
+        save={policySave}
+      >
+        {policiesBody}
       </Group>
 
       {/*
@@ -901,94 +1124,19 @@ export function WhiteLabelIdealTab({
         */}
         {newCount > 0 ? (
           <NavBlock name="New navigation (released Oct 2027)" count={newCount} flat={cards}>
-            <CodeBlock
-              label="Custom CSS"
-              sub="Customize the platform with CSS"
-              value={newCss}
-              onChange={setNewCss}
-              action={
-                <SectionSave
-                  what="new CSS"
-                  dirty={newCss !== code.newCss}
-                  onSave={() => code.setNewCss(newCss)}
-                  onCancel={() => setNewCss(code.newCss)}
-                />
-              }
-            />
-            <CodeBlock
-              label="Custom JS"
-              sub="Customize the platform with JS"
-              value={newJs}
-              onChange={setNewJs}
-              action={
-                <SectionSave
-                  what="new JS"
-                  dirty={newJs !== code.newJs}
-                  onSave={() => code.setNewJs(newJs)}
-                  onCancel={() => setNewJs(code.newJs)}
-                />
-              }
-            />
+            {newCodeBlocks}
           </NavBlock>
         ) : null}
         {oldCount > 0 ? (
           <NavBlock name="Legacy navigation (before Oct 2027)" count={oldCount} flat={cards}>
-            <CodeBlock
-              label="Custom CSS"
-              sub="Customize the platform with CSS"
-              value={oldCss}
-              onChange={setOldCss}
-              action={
-                <SectionSave
-                  what="legacy CSS"
-                  dirty={oldCss !== code.css}
-                  onSave={() => code.setCss(oldCss)}
-                  onCancel={() => setOldCss(code.css)}
-                />
-              }
-            />
-            <CodeBlock
-              label="Custom JS"
-              sub="Customize the platform with JS"
-              value={oldJs}
-              onChange={setOldJs}
-              action={
-                <SectionSave
-                  what="legacy JS"
-                  dirty={oldJs !== code.js}
-                  onSave={() => code.setJs(oldJs)}
-                  onCancel={() => setOldJs(code.js)}
-                />
-              }
-            />
-            {/* The same two columns the editors above take, so the block
-                reads as one list of settings rather than two shapes. */}
-            <div className="flex flex-col gap-[12px] sm:flex-row sm:gap-[24px]">
-              <div className="flex shrink-0 flex-col gap-[2px] sm:w-[220px]">
-                <span className="text-[13px] leading-[18px] font-medium text-pg-text">
-                  Theme
-                </span>
-                <span className="text-[13px] leading-[18px] text-pg-muted">
-                  How the sidebar is painted
-                </span>
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-[12px]">
-                <ThemeChoice value={theme} onChange={setTheme} />
-                <div className="flex justify-end">
-                  <SectionSave
-                    what="legacy theme"
-                    dirty={theme !== navTheme}
-                    onSave={() => setNavTheme(theme)}
-                    onCancel={() => setTheme(navTheme)}
-                  />
-                </div>
-              </div>
-            </div>
+            {legacyCodeBlocks}
+            {legacyThemeRow}
           </NavBlock>
         ) : null}
         </div>
         ) : null}
       </Group>
+      </>)}
       </div>
       </div>
 
@@ -1451,18 +1599,36 @@ function SaveFooter({ save }: { save: { dirty: boolean; onCancel: () => void; on
  * click to scroll there (and open it, when sections are accordions). The
  * item for the section in view is highlighted.
  */
+/** The sidebar's "Pinned" label (nav-section-label.tsx): 11px semibold, 0.4px tracking, subtle ink. */
+const SECTION_LABEL = "text-[11px] leading-[13px] font-semibold tracking-[0.4px] text-nav-fg-subtle uppercase";
+
+type NavEntry = { id: string; label: string } | { heading: string } | { divider: true };
+
+/** A group's label in the content column, grouped menu only (Dec 3, 2026). */
+function GroupEyebrow({ label, count, first = false }: { label: string; count: number; first?: boolean }) {
+  return (
+    <div className={cn("flex items-baseline justify-between gap-[12px] px-[2px]", first ? "pb-[2px]" : "pt-[12px] pb-[2px]")}>
+      <span className={SECTION_LABEL}>{label}</span>
+      <span className="text-[12px] leading-[16px] text-pg-muted">
+        {count} sub-account{count === 1 ? "" : "s"}
+      </span>
+    </div>
+  );
+}
+
 function SectionNav({
-  items,
+  items: entries,
   tabs = false,
   active: tabActive,
   onSelect,
 }: {
-  items: { id: string; label: string }[];
+  items: NavEntry[];
   /** Tabs: the item picks the one section shown; no scrolling. */
   tabs?: boolean;
   active?: string;
   onSelect?: (id: string) => void;
 }) {
+  const items = entries.filter((e): e is { id: string; label: string } => "id" in e);
   const [scrollActive, setActive] = React.useState(items[0]?.id ?? "");
   const active = tabs ? (tabActive ?? "") : scrollActive;
   const ids = items.map((i) => i.id).join(",");
@@ -1492,7 +1658,14 @@ function SectionNav({
   };
   return (
     <nav aria-label="White label sections" className="sticky top-[16px] hidden w-[176px] shrink-0 flex-col gap-[2px] lg:flex">
-      {items.map((i) => (
+      {entries.map((i, n) =>
+        "divider" in i ? (
+          <span key={`d${n}`} aria-hidden="true" className="mx-[12px] my-[8px] h-px bg-pg-border" />
+        ) : "heading" in i ? (
+          <span key={`h${n}`} className={cn(SECTION_LABEL, "px-[12px] pt-[6px] pb-[6px]")}>
+            {i.heading}
+          </span>
+        ) : (
         <button
           key={i.id}
           type="button"
@@ -1507,7 +1680,8 @@ function SectionNav({
         >
           {i.label}
         </button>
-      ))}
+        ),
+      )}
     </nav>
   );
 }

@@ -4248,13 +4248,23 @@ function BrandingSection({
       />
       <Note>
         {proto.themeSet === "minimal"
-          ? "Up to 8 light themes: 2 from the agency\u2019s logo, the rest curated. No light, dark, or system mode, no font, and no window gradient. Custom theme stays. Onboarding lists the logo themes on their own."
+          ? "Up to 8 light themes (with \u201cThemes from logo\u201d on, up to 3 come from the logo). No light, dark, or system mode, no font, and no window gradient."
           : proto.themeSet === "full"
             ? "All 17 themes, light, dark, and system mode, fonts, and the window gradient."
             : proto.themeSet === "extended"
               ? "Everything in Full, plus sidebar font size, corner radius, text color, and icon color."
-              : "Minimal, plus an Advanced options button that opens everything in Full and Extended."}
+              : "Minimal, plus Advanced options: font, window gradient, text size, corners, and item colors for default, hover, and selected."}
       </Note>
+      {proto.themeSet === "advanced" ? (
+        <Segmented
+          label="Advanced options layout"
+          options={["tabs", "stacked"] as const}
+          value={proto.advancedLayout}
+          onChange={(v: "tabs" | "stacked") => setProto({ advancedLayout: v })}
+          format={(v) => (v === "tabs" ? "Basic and Item colors tabs" : "All stacked")}
+          keywords={`advanced options layout basic more extra item colors hover selected tabs stacked ${kw}`}
+        />
+      ) : null}
       {proto.themeSet === "advanced" ? (
         <Segmented
           label="Advanced options open"
@@ -4373,6 +4383,28 @@ function BrandingSection({
             : "No menu."}
       </Note>
       <Segmented
+        label="White label menu"
+        options={["flat", "grouped"] as const}
+        value={proto.wlMenu}
+        onChange={(v: "flat" | "grouped") => setProto({ wlMenu: v })}
+        format={(v) => (v === "flat" ? "Current" : "By navigation")}
+        keywords={`white label menu grouped new navigation legacy navigation branding theming custom css js policies domains brand details ${kw}`}
+      />
+      <Note>
+        {proto.wlMenu === "grouped"
+          ? "New navigation (Branding, Theming, Custom CSS and JS), then Brand details, Policies, and Domains, then Legacy navigation (Branding, Theming, Custom CSS and JS)."
+          : "The current single list."}
+      </Note>
+      <Segmented
+        label="Legacy navigation logo (demo)"
+        options={["none", "wide", "square"] as const}
+        value={proto.legacyLogo}
+        onChange={(v: "none" | "wide" | "square") => setProto({ legacyLogo: v })}
+        format={(v) => (v === "none" ? "None" : v === "wide" ? "Wide" : "Square")}
+        keywords={`legacy navigation logo existing prior copy auto populate ${kw}`}
+      />
+      <Note>The logo the agency already has on the legacy navigation. It&apos;s copied once into the new navigation&apos;s Branding when that has no rectangle logo; after that they&apos;re separate.</Note>
+      <Segmented
         label="White label save buttons"
         options={["bottom", "top"] as const}
         value={proto.wlSavePlace}
@@ -4438,6 +4470,17 @@ function BrandingSection({
         {proto.customTheme
           ? "On: Themes and Custom theme tabs. Default in Upload modal and Full when picked."
           : "Off: presets only, no tabs. Default in Simple."}
+      </Note>
+      <Toggle
+        label="Themes from logo"
+        checked={proto.themeFromLogo}
+        onChange={(themeFromLogo) => setProto({ themeFromLogo })}
+        keywords={`themes from logo suggested recommended coupled decoupled logo colors multicolor rainbow ${kw}`}
+      />
+      <Note>
+        {proto.themeFromLogo
+          ? "Coupled: up to 3 themes from the logo lead the list. Black, white, or gray logos get none; logos with many colors get a neutral sidebar with the main color for the selected item."
+          : "Decoupled (default): 8 default themes, nothing from the logo."}
       </Note>
       <Segmented
         label="Agency logo alignment"
@@ -4619,6 +4662,14 @@ function BrandingSection({
           v === "inline" ? "Type in avatar" : v === "pencil" ? "Edit icon" : v === "preview" ? "All in preview" : "Input field"
         }
         keywords={`avatar initials edit type inline pencil edit icon preview background color input field ${kw}`}
+      />
+      <Segmented
+        label="Settings row warning"
+        options={["dot", "icon"] as const}
+        value={proto.settingsFlagMark}
+        onChange={(v: "dot" | "icon") => setProto({ settingsFlagMark: v })}
+        format={(v) => (v === "dot" ? "Dot" : "Warning icon")}
+        keywords={`settings row warning dot icon logo square small agency sidebar ${kw}`}
       />
       <Segmented
         label="Logo warning mark"

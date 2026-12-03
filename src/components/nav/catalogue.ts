@@ -702,7 +702,8 @@ export function productsInJob(jobId: string): CatalogueProduct[] {
  * to try the gesture the nav is largely about.
  */
 export const DEFAULT_PINNED = [
-  "conversations",
+  // Contacts, Opportunities, Calendars (Ashwin, Dec 3, 2026): phase 1's set.
   "contacts",
   "opportunities",
+  "calendars",
 ];

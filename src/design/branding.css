@@ -454,3 +454,32 @@
   --nav-fg: var(--brx-fg) !important;
   --nav-fg-muted: color-mix(in oklab, var(--brx-fg) 78%, transparent) !important;
 }
+
+/* ─── Item colors by state (Dec 3, 2026) ─────────────────────────────────────
+   Advanced › Item colors: hover and selected background, text, and icon for
+   sidebar rows ([data-nav-row]). Each is set only when chosen; the variables
+   are redeclared on the row, so its label and icon pick them up. */
+:root[data-brx-hover-bg] [data-nav-row]:not([aria-current="page"]):hover {
+  background-color: var(--brx-hover-bg) !important;
+}
+:root[data-brx-hover-fg] [data-nav-row]:not([aria-current="page"]):hover {
+  --nav-fg: var(--brx-hover-fg) !important;
+  --nav-fg-muted: var(--brx-hover-fg) !important;
+  color: var(--brx-hover-fg) !important;
+}
+:root[data-brx-hover-icon] [data-nav-row]:not([aria-current="page"]):hover {
+  --nav-icon: var(--brx-hover-icon) !important;
+}
+:root[data-brx-sel-bg] [data-nav-row][aria-current="page"] {
+  background-color: var(--brx-sel-bg) !important;
+}
+:root[data-brx-sel-fg] [data-nav-row][aria-current="page"] {
+  --nav-fg: var(--brx-sel-fg) !important;
+  --nav-fg-muted: var(--brx-sel-fg) !important;
+  --nav-sel-fg: var(--brx-sel-fg) !important;
+  --nav-sel-fg-muted: var(--brx-sel-fg) !important;
+  color: var(--brx-sel-fg) !important;
+}
+:root[data-brx-sel-icon] [data-nav-row][aria-current="page"] {
+  --nav-icon: var(--brx-sel-icon) !important;
+}

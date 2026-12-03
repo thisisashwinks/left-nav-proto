@@ -21,7 +21,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Monitor, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
-import { useBranding } from "@/components/branding/branding-provider";
+import { useBranding, useBrandingOptional } from "@/components/branding/branding-provider";
 import { useModeFor } from "@/components/branding/branding-applier";
 import { useTheme } from "@/components/theme/theme-provider";
 import {
@@ -59,12 +59,13 @@ import {
 } from "@/design/branding";
 import { cn } from "@/lib/utils";
 import { useBrand } from "@/components/accounts/brand-store";
-import { logoColors } from "@/lib/logo-colors";
+import { logoColors, logoPalette, type LogoPalette } from "@/lib/logo-colors";
 import { cssColorToRgb } from "@/lib/logo-traits";
 import {
   EXTRA_FONT_SIZES,
   EXTRA_RADII,
-  logoLightThemes,
+  logoSuggestionThemes,
+  logoThemeCase,
   minimalPresets,
   type ThemeExtras,
   type ThemeSet,
@@ -324,9 +325,43 @@ const NO_COLORS: string[] = [];
  * the minimal theme set only the light ones (Nov 24, 2026).
  */
 export function useLogoThemeSuggestions(): BrandingPreset[] {
-  const colors = useAgencyLogoColors();
-  // Light themes only, in every theme set (Nov 25, 2026).
-  return React.useMemo(() => logoLightThemes(colors), [colors]);
+  const on = useBrandingOptional()?.proto.themeFromLogo ?? false;
+  const palette = useAgencyLogoPalette(on);
+  // Decoupled (default, Dec 3, 2026): no suggestions, just the 8 themes.
+  return React.useMemo(() => (on ? logoSuggestionThemes(palette) : []), [on, palette]);
+}
+
+/** The agency logo's palette with colour shares, or null (Dec 3, 2026). Only read while `on`. */
+export function useAgencyLogoPalette(on = true): LogoPalette | null {
+  const { uploads } = useBrand();
+  const src = on ? (uploads.agency?.wordmarkSrc ?? uploads.agency?.logoSrc) : undefined;
+  const [p, setP] = React.useState<{ src: string; palette: LogoPalette } | null>(null);
+  React.useEffect(() => {
+    if (!src) return;
+    let live = true;
+    void logoPalette(src).then((palette) => live && setP({ src, palette }));
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return src && p?.src === src ? p.palette : null;
+}
+
+/** One line under the themes saying what the logo gave (Dec 3, 2026), or null. */
+export function LogoThemeNote() {
+  const on = useBrandingOptional()?.proto.themeFromLogo ?? false;
+  const palette = useAgencyLogoPalette(on);
+  if (!on) return null;
+  const kind = logoThemeCase(palette);
+  const text =
+    kind === "none"
+      ? "Upload a logo to get themes in its colors."
+      : kind === "neutral-logo"
+        ? "Your logo is black, white, or gray, so there are no logo themes. Pick any theme below."
+        : kind === "many"
+          ? "Your logo has many colors, so its theme keeps the sidebar neutral and uses the main color for the selected item."
+          : null;
+  return text ? <p className="text-[13px] leading-[18px] text-pg-muted">{text}</p> : null;
 }
 
 /**
@@ -396,7 +431,7 @@ export function AdvancedAccordion({
         <SlidersHorizontal size={16} aria-hidden="true" className="shrink-0 text-pg-muted" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[14px] leading-[20px] font-medium text-pg-heading">Advanced options</span>
-          <span className="text-[13px] leading-[18px] text-pg-muted">Font, text size, colors, and corners</span>
+          <span className="text-[13px] leading-[18px] text-pg-muted">Font, gradient, text size, corners, and item colors</span>
         </span>
         <ChevronDown
           size={16}
@@ -528,6 +563,264 @@ export function ExtendedThemeFields({ value, onChange, disabled }: ThemeFieldPro
     </div>
     </div>
   );
+}
+
+/**
+ * Advanced options, Basic and More (Dec 3, 2026, Ashwin). Basic: font,
+ * window gradient, text size, and corners. More: the sidebar item's colors
+ * in each state — default, hover, and selected — for background, text, and
+ * icon, with a live preview. proto advancedLayout: "tabs" (default) shows
+ * one at a time; "stacked" shows both, one after the other.
+ */
+export function AdvancedThemeFields({
+  value,
+  onChange,
+  disabled,
+  fontHint,
+}: ThemeFieldProps & { fontHint?: string }) {
+  const layout = useBrandingOptional()?.proto.advancedLayout ?? "tabs";
+  const [tab, setTab] = React.useState<"basic" | "more">("basic");
+  const field = { value, onChange, disabled };
+  const basic = <AdvancedBasic {...field} {...(fontHint ? { fontHint } : {})} />;
+  const more = <ItemStateColors {...field} />;
+  if (layout === "stacked") {
+    return (
+      <div className="flex flex-col gap-[20px]">
+        <AdvPart title="Basic" hint="Font, gradient, text size, and corners.">
+          {basic}
+        </AdvPart>
+        <div className="border-t border-pg-border pt-[20px]">
+          <AdvPart title="Item colors" hint="Sidebar items at rest, on hover, and when selected.">
+            {more}
+          </AdvPart>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-[16px]">
+      <Tabs
+        label="Advanced options"
+        tabs={[
+          { id: "basic", label: "Basic" },
+          { id: "more", label: "Item colors" },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "basic" ? basic : more}
+    </div>
+  );
+}
+
+function AdvPart({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-[12px]">
+      <div className="flex flex-col gap-[2px]">
+        <h4 className="text-[14px] leading-[20px] font-semibold text-pg-heading">{title}</h4>
+        <p className="text-[13px] leading-[18px] text-pg-muted">{hint}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function useExtras(value: BrandingTheme, onChange: (t: BrandingTheme) => void) {
+  const x = value.extras ?? {};
+  const set = (patch: Partial<ThemeExtras>) => {
+    const next: ThemeExtras = { ...x, ...patch };
+    for (const k of Object.keys(next) as (keyof ThemeExtras)[]) if (next[k] === undefined) delete next[k];
+    onChange({ ...value, extras: next, presetId: value.presetId });
+  };
+  return { x, set };
+}
+
+function AdvancedBasic({ value, onChange, disabled, fontHint }: ThemeFieldProps & { fontHint?: string }) {
+  const { x, set } = useExtras(value, onChange);
+  // One row (Dec 3, 2026): fixed-width controls, gradient as a plain switch — no card.
+  return (
+    <div className="flex flex-col gap-[8px]">
+      <div className="flex flex-wrap items-end gap-x-[16px] gap-y-[16px]">
+        <div className="flex w-[240px] flex-col gap-[4px]">
+          <FieldLabel>Font</FieldLabel>
+          <FontField value={value} onChange={onChange} {...(disabled !== undefined ? { disabled } : {})} bare />
+        </div>
+        <div className="w-[140px]">
+          <ExtraSelect
+            id="adv-font-size"
+            label="Text size"
+            value={x.fontSize}
+            options={EXTRA_FONT_SIZES}
+            onChange={(fontSize) => set({ fontSize })}
+            disabled={disabled}
+          />
+        </div>
+        <div className="w-[140px]">
+          <ExtraSelect
+            id="adv-radius"
+            label="Corner radius"
+            value={x.radius}
+            options={EXTRA_RADII}
+            onChange={(radius) => set({ radius })}
+            disabled={disabled}
+          />
+        </div>
+        <div className="flex flex-col gap-[4px]">
+          <FieldLabel>Window gradient</FieldLabel>
+          <div className="flex h-[36px] items-center">
+            <Switch
+              label="Window gradient"
+              checked={value.gradient}
+              {...(disabled !== undefined ? { disabled } : {})}
+              onChange={(gradient) => onChange({ ...value, gradient })}
+            />
+          </div>
+        </div>
+      </div>
+      {fontHint ? <p className="text-[13px] leading-[18px] text-pg-muted">{fontHint}</p> : null}
+    </div>
+  );
+}
+
+type StateKey = "default" | "hover" | "selected";
+const STATE_ROWS: { id: StateKey; label: string }[] = [
+  { id: "default", label: "Default" },
+  { id: "hover", label: "Hover" },
+  { id: "selected", label: "Selected" },
+];
+const STATE_FIELDS: Record<StateKey, { bg?: keyof ThemeExtras; text: keyof ThemeExtras; icon: keyof ThemeExtras }> = {
+  default: { text: "textColor", icon: "iconColor" },
+  hover: { bg: "hoverBg", text: "hoverText", icon: "hoverIcon" },
+  selected: { bg: "selectedBg", text: "selectedText", icon: "selectedIcon" },
+};
+
+/** Sidebar item colors per state (Dec 3, 2026): a grid of hex fields. The sidebar itself is the preview. */
+function ItemStateColors({ value, onChange, disabled }: ThemeFieldProps) {
+  const { x, set } = useExtras(value, onChange);
+  const d = useNavStateDefaults();
+  const def = (k: keyof ThemeExtras): string | null => d[k] ?? null;
+  const val = (k: keyof ThemeExtras) => (x[k] as string | undefined) ?? def(k);
+  const cell = (state: StateKey, part: "bg" | "text" | "icon") => {
+    const k = STATE_FIELDS[state][part];
+    if (!k) {
+      return (
+        <span className="flex h-[36px] items-center text-[13px] leading-[18px] text-pg-muted">From theme</span>
+      );
+    }
+    const id = `adv-${state}-${part}`;
+    const label = `${state === "default" ? "Default" : state === "hover" ? "Hover" : "Selected"} ${part === "bg" ? "background" : part}`;
+    return (
+      <HexField
+        id={id}
+        label={label}
+        value={val(k)}
+        onChange={(hex) => set({ [k]: hex && hex !== def(k) ? hex : undefined } as Partial<ThemeExtras>)}
+        // Clear only on a changed color; a default has nothing to clear.
+        optional={x[k] !== undefined}
+        placeholder="Default"
+        disabled={disabled}
+      />
+    );
+  };
+  const any = STATE_ROWS.some((r) => Object.values(STATE_FIELDS[r.id]).some((k) => k && x[k] !== undefined));
+  return (
+    <div className="@container flex flex-col gap-[12px]">
+      <div>
+        <div className="min-w-0">
+          {/* Header row, wide only: the columns' names. */}
+          <div className="hidden grid-cols-[72px_repeat(3,minmax(0,1fr))] gap-x-[12px] pb-[6px] @[520px]:grid">
+            <span />
+            {["Background", "Text", "Icon"].map((h) => (
+              <span key={h} className="text-[13px] leading-[18px] font-medium text-pg-text">
+                {h}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-col gap-[12px]">
+            {STATE_ROWS.map((r) => (
+              <div
+                key={r.id}
+                role="group"
+                aria-label={`${r.label} colors`}
+                className="grid grid-cols-1 gap-[8px] @[520px]:grid-cols-[72px_repeat(3,minmax(0,1fr))] @[520px]:items-center @[520px]:gap-x-[12px]"
+              >
+                <span className="text-[14px] leading-[20px] font-medium text-pg-heading">{r.label}</span>
+                {cell(r.id, "bg")}
+                {cell(r.id, "text")}
+                {cell(r.id, "icon")}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {any ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() =>
+            set({
+              textColor: undefined,
+              iconColor: undefined,
+              hoverBg: undefined,
+              hoverText: undefined,
+              hoverIcon: undefined,
+              selectedBg: undefined,
+              selectedText: undefined,
+              selectedIcon: undefined,
+            })
+          }
+          className="motion-tap self-start text-[13px] leading-[18px] font-medium text-[var(--hr-primary-600)] hover:underline"
+        >
+          Reset item colors
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * What each state's colors are right now, before any override (Dec 3,
+ * 2026): read off the sidebar by painting a probe with its variables, so
+ * a theme's colors show as the fields' starting values.
+ */
+function useNavStateDefaults(): Partial<Record<keyof ThemeExtras, string>> {
+  const [d, setD] = React.useState<Partial<Record<keyof ThemeExtras, string>>>({});
+  const live = useBrandingOptional()?.live;
+  React.useEffect(() => {
+    const host = document.querySelector("[data-nav-column]");
+    if (!host) return;
+    const root = document.documentElement;
+    const flags = ["brxFg", "brxIcon", "brxHoverBg", "brxHoverFg", "brxHoverIcon", "brxSelBg", "brxSelFg", "brxSelIcon"] as const;
+    const had = flags.filter((f) => root.dataset[f] !== undefined);
+    for (const f of had) delete root.dataset[f];
+    const probe = document.createElement("span");
+    probe.style.position = "absolute";
+    probe.style.visibility = "hidden";
+    host.appendChild(probe);
+    const read = (css: string) => {
+      probe.style.color = "";
+      probe.style.color = css;
+      const rgb = cssColorToRgb(getComputedStyle(probe).color.trim());
+      return rgb ? "#" + rgb.map((n) => n.toString(16).padStart(2, "0")).join("") : undefined;
+    };
+    const text = read("var(--nav-fg)");
+    const icon = read("var(--nav-fg-muted)");
+    const selText = read("var(--nav-sel-fg, var(--nav-fg))");
+    const out = {
+      textColor: text,
+      iconColor: icon,
+      hoverBg: read("var(--nav-hover)"),
+      hoverText: text,
+      hoverIcon: text,
+      selectedBg: read("var(--nav-selected)"),
+      selectedText: selText,
+      selectedIcon: selText,
+    };
+    probe.remove();
+    for (const f of had) root.dataset[f] = "";
+    setD(out);
+  }, [live]);
+  return d;
 }
 
 /**
@@ -1676,7 +1969,10 @@ export function ThemePicker({
     <div className="flex flex-col gap-[12px]">
       {customOn ? <Tabs label="Theme" tabs={THEME_TABS} value={tab} onChange={setTab} /> : null}
       {tab === "themes" ? (
-        <PresetGrid {...field} columns={columns} suggested={suggested} segregate={segregate} />
+        <>
+          <PresetGrid {...field} columns={columns} suggested={suggested} segregate={segregate} />
+          <LogoThemeNote />
+        </>
       ) : (
         <CustomThemeFields {...field} />
       )}
@@ -1798,6 +2094,7 @@ function ThemeEditorBody({
   const field = { value, onChange, disabled };
   const [tabState, setTab] = React.useState<ThemeTab>(value.presetId ? "themes" : "custom");
   const customOn = useBranding().proto.customTheme;
+  const advancedSet = useBranding().proto.themeSet === "advanced";
   const tab: ThemeTab = customOn ? tabState : "themes";
   return (
     <div className={cn("flex flex-col", compact ? "gap-[20px]" : "gap-[24px]")}>
@@ -1820,11 +2117,10 @@ function ThemeEditorBody({
       {button}
       {accordion ? (
         <AdvancedAccordion open={accordion.open} onToggle={accordion.toggle}>
-          <FontField {...field} />
-          <Section compact title="Extended" hint="Fine-tune the sidebar's text, icons, and corners.">
-            <ExtendedThemeFields {...field} />
-          </Section>
+          <AdvancedThemeFields {...field} />
         </AdvancedAccordion>
+      ) : advancedSet && extended ? (
+        <AdvancedThemeFields {...field} />
       ) : (
         <>
           {minimal ? null : <FontField {...field} />}

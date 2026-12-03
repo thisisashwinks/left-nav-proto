@@ -529,9 +529,7 @@ export function agencyEntriesFor(o: AgencyOverrides = {}): NavEntry[] {
  * The same five concepts, pointed at the places that exist.
  */
 export const agencyPinnedSeed: string[] = [
-  // Ask AI, SaaS configurator, and Agency Dashboard (Ashwin, Dec 2). Under
-  // the cap of five, so pinning one more is still possible.
+  // Ask AI and SaaS configurator (Ashwin, Dec 3, 2026): phase 1's set.
   "agency-ask-ai",
   "agency-saas-configurator",
-  "agency-dashboard",
 ];

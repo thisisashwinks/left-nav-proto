@@ -24,6 +24,7 @@ import {
   type SurfaceTokens,
 } from "@/design/branding";
 import { useBranding, useBrandingOptional } from "./branding-provider";
+import { useLegacyLogoCopy } from "@/components/settings/legacy-brand-store";
 
 /**
  * Paints the live branding onto the real app chrome (Nov 18).
@@ -198,7 +199,9 @@ export function useLiveChrome(): LiveChrome {
   const { activeThemeAccount } = useTheme();
   // Always light, no gradient; Minimal also paints the default font.
   const minimal = proto.themeSet === "minimal";
-  const resolved = (st: typeof live) => minimalTheme(resolveTheme(st, activeThemeAccount), !minimal);
+  // Advanced and Extended offer the window gradient (Dec 3, 2026).
+  const keepGradient = proto.themeSet === "advanced" || proto.themeSet === "extended";
+  const resolved = (st: typeof live) => minimalTheme(resolveTheme(st, activeThemeAccount), !minimal, keepGradient);
   const mode = useModeFor(resolved(live));
   const { railStep, darkStrength } = proto;
   return React.useMemo(() => {
@@ -214,7 +217,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, minimal]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, minimal, keepGradient]);
 }
 
 /**
@@ -240,7 +243,8 @@ export function useSurfacesDark(): { sidebar: boolean; rail: boolean } {
   const minimal = ctx?.proto.themeSet === "minimal";
   const railStep = ctx?.proto.railStep ?? "step";
   const darkStrength = ctx?.proto.darkStrength ?? "deep";
-  const theme = live ? minimalTheme(resolveTheme(live, activeThemeAccount), !minimal) : null;
+  const keepGradient = ctx?.proto.themeSet === "advanced" || ctx?.proto.themeSet === "extended";
+  const theme = live ? minimalTheme(resolveTheme(live, activeThemeAccount), !minimal, keepGradient) : null;
   const mode: Mode = useModeFor(theme);
   return React.useMemo(() => {
     if (!theme || isDefaultTheme(theme)) return { sidebar: mode === "dark", rail: mode === "dark" };
@@ -410,6 +414,8 @@ function useAppModeReach(want: Mode | null) {
 }
 
 export function BrandingApplier(): null {
+  // A legacy-navigation logo is copied into the new navigation once (Dec 3, 2026).
+  useLegacyLogoCopy();
   const { chrome, mode, assets, theme } = useLiveChrome();
   const { proto } = useBranding();
   const written = React.useRef<string[]>([]);
@@ -454,6 +460,9 @@ export function BrandingApplier(): null {
   const extras = proto.themeSet === "extended" || proto.themeSet === "advanced" ? theme.extras : undefined;
   const fontSize = extras?.fontSize, textColor = extras?.textColor;
   const iconColor = extras?.iconColor, radius = extras?.radius;
+  // Hover and selected states (Dec 3, 2026).
+  const hoverBg = extras?.hoverBg, hoverText = extras?.hoverText, hoverIcon = extras?.hoverIcon;
+  const selBg = extras?.selectedBg, selText = extras?.selectedText, selIcon = extras?.selectedIcon;
   React.useEffect(() => {
     const root = document.documentElement;
     const set = (flag: string, prop: string, v: string | undefined) => {
@@ -469,13 +478,30 @@ export function BrandingApplier(): null {
     set("brxFg", "--brx-fg", textColor);
     set("brxIcon", "--brx-icon", iconColor);
     set("brxRadius", "--brx-radius", radius === undefined ? undefined : `${radius}px`);
+    set("brxHoverBg", "--brx-hover-bg", hoverBg);
+    set("brxHoverFg", "--brx-hover-fg", hoverText);
+    set("brxHoverIcon", "--brx-hover-icon", hoverIcon);
+    set("brxSelBg", "--brx-sel-bg", selBg);
+    set("brxSelFg", "--brx-sel-fg", selText);
+    set("brxSelIcon", "--brx-sel-icon", selIcon);
     return () => {
-      for (const [f, prop] of [["brxFont", "--brx-font"], ["brxFg", "--brx-fg"], ["brxIcon", "--brx-icon"], ["brxRadius", "--brx-radius"]] as const) {
+      for (const [f, prop] of [
+        ["brxFont", "--brx-font"],
+        ["brxFg", "--brx-fg"],
+        ["brxIcon", "--brx-icon"],
+        ["brxRadius", "--brx-radius"],
+        ["brxHoverBg", "--brx-hover-bg"],
+        ["brxHoverFg", "--brx-hover-fg"],
+        ["brxHoverIcon", "--brx-hover-icon"],
+        ["brxSelBg", "--brx-sel-bg"],
+        ["brxSelFg", "--brx-sel-fg"],
+        ["brxSelIcon", "--brx-sel-icon"],
+      ] as const) {
         delete root.dataset[f];
         root.style.removeProperty(prop);
       }
     };
-  }, [fontSize, textColor, iconColor, radius]);
+  }, [fontSize, textColor, iconColor, radius, hoverBg, hoverText, hoverIcon, selBg, selText, selIcon]);
 
   // Border round uploaded sidebar icons (proto iconEdge, Nov 25, 2026).
   const iconEdge = proto.iconEdge;

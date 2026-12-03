@@ -33,6 +33,7 @@ import {
   ThemeEditor,
   ThemePicker,
   ExtendedThemeFields,
+  AdvancedThemeFields,
   AdvancedOpenProvider,
   AdvancedAccordion,
   themeTier,
@@ -753,15 +754,11 @@ export function BrandingThemeSection({
       </PageSection>
   );
   const advancedNode = (bare: boolean, hideFooter = false) => (
-        <PageSection bare={bare} title="Advanced" sub="Font, text size, colors, and corners for the sidebar.">
+        <PageSection bare={bare} title="Advanced" sub="Font, gradient, text size, corners, and item colors for the sidebar.">
           <AdvancedOpenProvider value={bare || advOpen}>
             <AdvancedWrap bare={bare} open={advOpen} onToggle={() => setAdvOpen((o) => !o)}>
-              <ThemePart label="Font" hint={reach("font")}>
-                <FontField {...field} bare />
-              </ThemePart>
-              <ThemePart label="Extended" hint="Fine-tune the sidebar's text, icons, and corners.">
-                <ExtendedThemeFields {...field} />
-              </ThemePart>
+              {/* Basic and Item colors (Dec 3, 2026). */}
+              <AdvancedThemeFields {...field} fontHint={reach("font")} />
               {door.changed && canEdit && !hideFooter ? (
                 <div className="flex justify-end gap-[12px] border-t border-pg-border pt-[12px]">
                   <button

@@ -728,6 +728,13 @@ export interface ThemeExtras {
   iconColor?: string;
   /** Row corner radius, px. */
   radius?: number;
+  /** Hover and selected states (Dec 3, 2026): row background, text, and icon. */
+  hoverBg?: string;
+  hoverText?: string;
+  hoverIcon?: string;
+  selectedBg?: string;
+  selectedText?: string;
+  selectedIcon?: string;
 }
 export const EXTRA_FONT_SIZES = [13, 14, 15, 16] as const;
 export const EXTRA_RADII = [0, 4, 7, 10, 16] as const;
@@ -897,6 +904,8 @@ export interface BrandingProto {
   logoFields: "two" | "one";
   /** Logo quality flag mark in the sidebar header (Dec 2, 2026): a dot (default) or a triangle. */
   logoFlagMark: "dot" | "triangle";
+  /** The same warning beside the agency sidebar's Settings label (Dec 3, 2026): dot (default) or warning icon. Never dismissed. */
+  settingsFlagMark: "dot" | "icon";
   /** Sidebar avatar row: controls below the title (default) or beside it (Dec 2, 2026). */
   avatarPlace: "below" | "beside";
   /** Sub-account avatar initials + colour on Business profile (Nov 27, 2026). Off: hidden. */
@@ -946,6 +955,23 @@ export interface BrandingProto {
    * tall logos get a taller row. Off by default.
    */
   logoAutoFix: boolean;
+  /**
+   * Themes from the logo (Dec 3, 2026). Off (default): theming is decoupled —
+   * 8 default themes, no suggestions. On: up to 3 themes built from the
+   * logo's main colors lead the list.
+   */
+  themeFromLogo: boolean;
+  /**
+   * White label menu (Dec 3, 2026): "grouped" (option) — New navigation
+   * (Branding, Theming, Custom CSS and JS), then Brand details, Policies,
+   * Domains, then Legacy navigation (Branding, Theming, Custom CSS and JS).
+   * "flat" (default) is the current single list.
+   */
+  wlMenu: "grouped" | "flat";
+  /** Advanced theme options (Dec 3, 2026): Basic and More tabs (default), or everything stacked. */
+  advancedLayout: "tabs" | "stacked";
+  /** Demo: the logo the agency already had on the legacy navigation (Dec 3, 2026). */
+  legacyLogo: "none" | "wide" | "square";
   /** Custom theme tab beside Themes (Dec 2, 2026). Off: presets only, no tabs. Picking a branding version resets it (Simple off, Upload modal and Full on). */
   customTheme: boolean;
   /** Where "We adjusted your logo" shows. See FixNotePlacement. */
@@ -1025,6 +1051,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   agencyIconShape: "square",
   subIconShape: "circle",
   iconEdge: "gray-50",
+  // Minimal by default; Advanced is a prototype option (Dec 3, 2026).
   themeSet: "minimal",
   advancedOpens: "inline",
   resetControl: "toggle",
@@ -1043,6 +1070,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   squareChoice: "beside",
   avatarEdit: "pencil",
   logoFlagMark: "dot",
+  settingsFlagMark: "dot",
   logoFields: "two",
   squareCallout: "none",
   failBorder: "inside",
@@ -1064,6 +1092,10 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   headerInset: 0,
   logoAutoFix: false,
   customTheme: false,
+  themeFromLogo: false,
+  wlMenu: "flat", // Current menu stays the default (Dec 3, 2026); grouped is the option.
+  advancedLayout: "tabs",
+  legacyLogo: "none",
   fixNotePlacement: "row",
   fixNoteStyle: "callout",
   fixBadge: true,
@@ -1600,6 +1632,88 @@ export function logoLightThemes(colors: readonly string[]): BrandingPreset[] {
   return [light, soft];
 }
 
+/**
+ * Themes from the logo, when theming is coupled to it (proto themeFromLogo,
+ * Dec 3, 2026). The rules, for any number of colours:
+ *
+ *  - White, black, and grays never drive a theme: a black-and-white logo
+ *    gets no logo themes, just the 8 defaults.
+ *  - Near colours fold into one, so anti-aliasing and shading don't count.
+ *  - 1–3 main colours: one light theme per colour that covers at least 15%
+ *    of the logo's coloured area, biggest first. A thin accent stripe
+ *    doesn't get a theme of its own.
+ *  - Many colours (4 or more distinct ones, none covering 40%): a rainbow
+ *    tint would clash with the logo, so the sidebar stays neutral and only
+ *    the main colour is used, for the selected item — "Logo · Neutral" —
+ *    plus a light tint of that main colour.
+ *
+ * Never more than 3, so the 8-theme grid keeps at least 5 defaults.
+ */
+export interface LogoThemeInput {
+  colors: readonly string[];
+  shares: readonly number[];
+  hues: number;
+  neutral: boolean;
+}
+export type LogoThemeCase = "none" | "neutral-logo" | "few" | "many";
+export function logoThemeCase(p: LogoThemeInput | null): LogoThemeCase {
+  if (!p) return "none";
+  if (p.neutral || !p.colors.length) return "neutral-logo";
+  if (p.hues >= 4 && (p.shares[0] ?? 0) < 0.4) return "many";
+  return "few";
+}
+const HUE_NAMES: [number, string][] = [
+  [15, "Red"], [40, "Orange"], [65, "Yellow"], [150, "Green"], [190, "Teal"],
+  [250, "Blue"], [285, "Indigo"], [320, "Purple"], [345, "Pink"], [360, "Red"],
+];
+export function hueName(hex: string): string {
+  const [h, s, l] = toHsl(hex);
+  if (s < 12) return l > 50 ? "Gray" : "Charcoal";
+  return HUE_NAMES.find(([max]) => h < max)?.[1] ?? "Red";
+}
+function tintTheme(id: string, label: string, color: string): BrandingPreset {
+  const [h, s0] = toHsl(color);
+  const s = Math.min(Math.max(s0, 35), 80);
+  const deep = (l: number) => fromHsl(h, Math.min(Math.max(s, 30), 75), l);
+  return {
+    id,
+    label,
+    brand: color,
+    accent: deep(38),
+    chrome: "brand",
+    fine: presetFine([fromHsl(h, Math.min(s, 65), 94), deep(38), ""], [fromHsl(h, Math.min(s, 40), 12), fromHsl(h, s, 72), ""]),
+  };
+}
+export function logoSuggestionThemes(p: LogoThemeInput | null): BrandingPreset[] {
+  const kind = logoThemeCase(p);
+  if (!p || kind === "none" || kind === "neutral-logo") return [];
+  const main = p.colors[0]!;
+  if (kind === "many") {
+    const [h, s0] = toHsl(main);
+    const s = Math.min(Math.max(s0, 35), 75);
+    return [
+      {
+        id: "logo-neutral",
+        label: "Logo · Neutral",
+        brand: main,
+        accent: fromHsl(h, s, 38),
+        chrome: "brand",
+        fine: presetFine([fromHsl(h, 6, 97), fromHsl(h, s, 38), ""], [fromHsl(h, 8, 12), fromHsl(h, s, 72), ""]),
+      },
+      tintTheme("logo-1", `Logo · ${hueName(main)}`, main),
+    ];
+  }
+  // Two shades of one hue (a light and a dark purple) make the same tint: one theme.
+  const picked: string[] = [];
+  for (const [i, c] of p.colors.entries()) {
+    if (i > 0 && (p.shares[i] ?? 0) < 0.15) continue;
+    const h = toHsl(c)[0];
+    if (picked.some((q) => Math.min(Math.abs(toHsl(q)[0] - h), 360 - Math.abs(toHsl(q)[0] - h)) < 30)) continue;
+    picked.push(c);
+  }
+  return picked.slice(0, 3).map((c, i) => tintTheme(`logo-${i + 1}`, `Logo · ${hueName(c)}`, c));
+}
+
 /** The minimal set: logo themes first, then curated light presets, 8 at most. */
 export function minimalPresets(logo: readonly BrandingPreset[]): BrandingPreset[] {
   const curated = MINIMAL_PRESET_IDS.map((id) => BRANDING_PRESETS.find((p) => p.id === id)!).filter(Boolean);
@@ -1614,10 +1728,12 @@ export function minimalPresets(logo: readonly BrandingPreset[]): BrandingPreset[
  * theme set offers color mode or the window gradient any more. Minimal also
  * drops the font; Full, Extended, and Advanced keep it.
  */
-export function minimalTheme(t: BrandingTheme, keepFont = false): BrandingTheme {
+export function minimalTheme(t: BrandingTheme, keepFont = false, keepGradient = false): BrandingTheme {
   const font = keepFont ? t.font : DEFAULT_FONT_ID;
-  if (t.appearance === "light" && !t.gradient && t.font === font) return t;
-  return { ...t, appearance: "light", gradient: false, font };
+  // Advanced options offer the window gradient again (Dec 3, 2026).
+  const gradient = keepGradient ? t.gradient : false;
+  if (t.appearance === "light" && t.gradient === gradient && t.font === font) return t;
+  return { ...t, appearance: "light", gradient, font };
 }
 
 /** The initials avatar's tile from one colour: flat, or a short diagonal. */

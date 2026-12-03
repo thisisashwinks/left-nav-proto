@@ -754,7 +754,7 @@ export function navProfileFor(
       pinned:
         pinned.length > 0
           ? pinned
-          : (seed.pinned ?? DEFAULT_PINNED).filter((id) => enabled.has(id)),
+          : DEFAULT_PINNED.filter((id) => enabled.has(id)),
     };
   }
 
@@ -763,7 +763,8 @@ export function navProfileFor(
     enabledProducts,
     grouping: seed.groups ? "custom" : (seed.grouping ?? DEFAULT_LAYOUT.grouping),
     customGroups,
-    pinned: (seed.pinned ?? DEFAULT_PINNED).filter((id) => enabled.has(id)),
+    // Every account starts on the phase 1 set (Dec 3, 2026); the seeds' own pins are kept for reference only.
+    pinned: DEFAULT_PINNED.filter((id) => enabled.has(id)),
     // Account scope, not agency: these are renames one client asked for, and
     // the nav has to show them as overrides that can be reset.
     accountProductLabels: keep(seed.productLabels),
@@ -816,7 +817,8 @@ export function freshStart(layout: NavLayoutState): NavLayoutState {
  * an account provisioned on the other catalogue calls these by other names,
  * and a pin naming an id it does not own is a row the nav cannot draw.
  */
-const STARTER_PINS = ["contacts", "calendars", "conversations"];
+// The phase 1 set (Dec 3, 2026): Contacts, Opportunities, Calendars, as DEFAULT_PINNED.
+const STARTER_PINS = DEFAULT_PINNED;
 
 /**
  * A first login that starts with three pins instead of none.

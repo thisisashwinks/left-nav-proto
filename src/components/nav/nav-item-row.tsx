@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsLogoFlag } from "@/components/nav/logo-flag";
 import * as React from "react";
 import {
   ChevronDown,
@@ -474,7 +475,8 @@ export function NavItemRow({
       ref={labelRef}
       className={cn(
         "truncate text-[length:var(--t-nav-font,14px)] leading-[normal]",
-        item.hasFlyout || item.expandable ? "flex-1" : "whitespace-nowrap",
+        // Agency Settings: the wrapper takes flex-1 instead, so the logo warning hugs the text (Dec 3, 2026).
+        (item.hasFlyout || item.expandable) && item.id !== "agency-settings" ? "flex-1" : "whitespace-nowrap",
         item.ai ? "text-nav-ai-fg" : "text-nav-fg",
         /*
          * Faded, not struck through.
@@ -505,7 +507,9 @@ export function NavItemRow({
     Only when there is a dot — otherwise the extra box is layout for nothing,
     on every row in the nav.
   */
-  const labelled = dotted ? (
+  // Agency Settings: the logo warning right after the label (Dec 3, 2026), the same way the dot sits.
+  const logoWarn = item.id === "agency-settings" ? <SettingsLogoFlag /> : null;
+  const labelled = dotted || logoWarn ? (
     <span
       className={cn(
         "flex min-w-0 items-center gap-[6px]",
@@ -513,7 +517,8 @@ export function NavItemRow({
       )}
     >
       {label}
-      <NewDot className={cn(off && "opacity-40")} />
+      {dotted ? <NewDot className={cn(off && "opacity-40")} /> : null}
+      {logoWarn}
     </span>
   ) : (
     label
@@ -729,6 +734,8 @@ export function NavItemRow({
       <button
         ref={rowHostRef}
         type="button"
+        // Advanced item colors (Dec 3, 2026) target rows by this. See branding.css.
+        data-nav-row=""
         /*
           A row below another row has no tile in the bar — the strip only
           ever drew L1 — so it leaves whole, glyph and all, and keeps its
