@@ -349,8 +349,9 @@
 :root[data-branding="on"] [data-page-column]:not([data-shell-joined]) > [data-header-theme] {
   box-shadow:
     0 calc(-1 * var(--shell-canvas-gap)) 0 0 var(--brd-topbar-bg),
-    calc(-1 * var(--shell-canvas-gap)) 0 0 0 var(--brd-topbar-bg),
-    calc(-1 * var(--shell-canvas-gap)) calc(-1 * var(--shell-canvas-gap)) 0 0 var(--brd-topbar-bg);
+    /* Dec 4, 2026: the gap beside the sidebar takes the sidebar's colour, so the top bar's stays in the top bar. */
+    calc(-1 * var(--shell-canvas-gap)) 0 0 0 var(--brd-sidebar-bg),
+    calc(-1 * var(--shell-canvas-gap)) calc(-1 * var(--shell-canvas-gap)) 0 0 var(--brd-sidebar-bg);
 }
 
 /* The same gap runs down the canvas's left edge (and round its other sides)
@@ -359,7 +360,8 @@
    canvas sits in the frame's colour all the way round. The window gradient
    overrides this with its own sheet. */
 :root[data-branding="on"] [data-page-column]:not([data-shell-joined]) {
-  background-color: var(--brd-topbar-bg);
+  /* The sidebar's colour, not the top bar's (Dec 4, 2026): a top bar colour stays strictly in the top bar. */
+  background-color: var(--brd-sidebar-bg);
 }
 
 /* ─── Tooltips ─────────────────────────────────────────────────────────── */

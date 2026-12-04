@@ -211,7 +211,8 @@ function HexField({
       <div className="flex items-center gap-[8px]">
         <label
           className={cn(
-            "relative size-[36px] shrink-0 overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]",
+            // A border that still shows on a white swatch (Dec 4, 2026).
+            "relative size-[36px] shrink-0 overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)]",
             disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
             !value && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
           )}
@@ -1623,7 +1624,7 @@ function useFineColors({ value, onChange }: ThemeFieldProps) {
   };
   const fineWith = (k: FineKey, hex: string) => ({ ...value.fine, [mode]: { ...value.fine?.[mode], [k]: hex } });
   const setFine = (k: FineKey, hex: string) => onChange({ ...value, presetId: null, fine: fineWith(k, hex) });
-  return { mode, shown, setFine, fineWith };
+  return { mode, shown, setFine, fineWith, derived: d };
 }
 
 export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps) {
@@ -1730,7 +1731,7 @@ function readableOn(hex: string): string {
 export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldProps & { variant: "one" | "grid" | "finetune" }) {
   const uid = React.useId();
   const { proto } = useBranding();
-  const { mode, shown, setFine, fineWith } = useFineColors({ value, onChange });
+  const { mode, shown, setFine, fineWith, derived } = useFineColors({ value, onChange });
   const [open, setOpen] = React.useState(false);
   const x = value.extras ?? {};
   // What the sidebar actually paints right now, for cells with an item override (Selected background).
@@ -1788,9 +1789,23 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       </div>
     </div>
   );
-  const pointer = (to: string) => (
-    <span className="flex h-[36px] items-center text-[13px] leading-[18px] text-pg-muted">Same as {to}</span>
-  );
+  /*
+   * A cell that is another field's color (Dec 4, 2026): its swatch and hex,
+   * read-only, labelled with where to change it — "Same as brand color"
+   * alone read as an unexplained note.
+   */
+  const pointer = (to: string) => {
+    const hex = to === "brand color" ? shown.sidebar : to === "accent" ? shown.accent : shown.sidebar;
+    return (
+      <span className="flex h-[36px] min-w-0 items-center gap-[8px]" title={`Change it with the ${to}`}>
+        <span aria-hidden="true" className="size-[36px] shrink-0 rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)]" style={{ background: hex }} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate font-mono text-[13px] leading-[18px] text-pg-heading uppercase">{hex}</span>
+          <span className="truncate text-[12px] leading-[16px] text-pg-muted">Uses the {to}</span>
+        </span>
+      </span>
+    );
+  };
   const fineCell = (k: "sidebar" | "accent" | "rail" | "topbar", label: string, extraKey?: keyof ThemeExtras) => (
     <HexField
       id={`${uid}-cell-${k}`}
@@ -1822,7 +1837,16 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       }}
     />
   );
-  const fromTheme = <span className="flex h-[36px] items-center text-[13px] leading-[18px] text-pg-muted">From theme</span>;
+  /** A color that adjusts itself (Dec 4, 2026): its swatch and hex, read-only, instead of "From theme". */
+  const auto = (hex: string, note = "Adjusts to stay readable") => (
+    <span className="flex h-[36px] min-w-0 items-center gap-[8px]">
+      <span aria-hidden="true" className="size-[36px] shrink-0 rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)]" style={{ background: hex }} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-mono text-[13px] leading-[18px] text-pg-heading uppercase">{hex}</span>
+        <span className="truncate text-[12px] leading-[16px] text-pg-muted">{note}</span>
+      </span>
+    </span>
+  );
   const topbarCell = fineCell("topbar", "Top bar background");
   const together = topField ? null : (
     <label className={cn("flex items-center gap-[8px] text-[14px] leading-[20px] text-pg-heading", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
@@ -1897,7 +1921,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
               part === "bg" && state === "default"
                 ? pointer(asSidebar ? "brand color" : "Sidebar")
                 : part === "bg" && state === "selected"
-                  ? pointer("Accent")
+                  ? pointer("accent")
                   : undefined
             }
           />
@@ -1924,8 +1948,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       }
       extraRows={[
         // Rail is a row of the grid (Dec 4, 2026), like Top bar.
-        { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background"), fromTheme, fromTheme] as [React.ReactNode, React.ReactNode, React.ReactNode] },
-        ...(topField ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, fromTheme, fromTheme] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
+        { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background"), auto(derived.rail.fg), auto(derived.rail.muted)] as [React.ReactNode, React.ReactNode, React.ReactNode] },
+        ...(topField ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, auto(derived.topbar.fg), auto(derived.topbar.muted)] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
       ]}
     />
   );
