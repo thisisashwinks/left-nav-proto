@@ -435,6 +435,7 @@ export function BrandingApplier(): null {
     }
     const vars = cssVarsFor(chrome);
     if (chrome.gradient) vars["--brd-gradient"] = chrome.gradient;
+    if (chrome.gradientX) vars["--brd-gradient-x"] = chrome.gradientX;
     if (font && font.id !== "inter") vars["--brd-font"] = font.stack;
     const keys = Object.keys(vars);
     for (const k of written.current) if (!(k in vars)) root.style.removeProperty(k);

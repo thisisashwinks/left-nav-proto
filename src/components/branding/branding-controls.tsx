@@ -1733,6 +1733,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const { mode, shown, setFine, fineWith } = useFineColors({ value, onChange });
   const [open, setOpen] = React.useState(false);
   const x = value.extras ?? {};
+  // What the sidebar actually paints right now, for cells with an item override (Selected background).
+  const live = useNavStateDefaults();
   /*
    * Dec 4, 2026: the brand color IS the sidebar's background (proto
    * brandColorRole "sidebar", default) — what people expect when they change
@@ -1793,7 +1795,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
     <HexField
       id={`${uid}-cell-${k}`}
       label={label}
-      value={(extraKey ? (x[extraKey] as string | undefined) : undefined) ?? shown[k]}
+      value={(extraKey ? ((x[extraKey] as string | undefined) ?? live[extraKey]) : undefined) ?? shown[k]}
       disabled={disabled}
       onChange={(hex) => {
         if (!hex) return;

@@ -1,4 +1,4 @@
-import { Bell, Info, Phone, Rocket, type LucideIcon } from "lucide-react";
+import { Bell, CircleHelp, Phone, Rocket, type LucideIcon } from "lucide-react";
 
 export interface HeaderTab {
   id: string;
@@ -53,7 +53,7 @@ export const headerConfig: HeaderConfig = {
     { id: "call", label: "Call", tone: "call", icon: Phone },
     { id: "launch", label: "What's shipping", tone: "plain", icon: Rocket },
     { id: "alerts", label: "Notifications", tone: "plain", icon: Bell, dot: true },
-    { id: "help", label: "Help", tone: "plain", icon: Info },
+    { id: "help", label: "Help", tone: "plain", icon: CircleHelp },
   ],
   avatarInitials: "AK",
   userName: "Ashwin K S",

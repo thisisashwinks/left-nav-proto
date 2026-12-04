@@ -403,6 +403,14 @@
   background-image: var(--brd-gradient) !important;
   background-attachment: fixed !important;
 }
+/* The top bar (Dec 4, 2026): its own straight left-to-right run, from the
+   theme colour at its left edge to the same deeper shade the sidebar ends
+   on, at its far right. Painted on the bar's own box, not the window. */
+/* Doubled attributes: the shared sheet rule above has a higher-specificity :is(). */
+:root[data-branding="on"][data-branding-gradient="on"][data-branding-gradient="on"] [data-page-column] > [data-header-theme][data-header-theme] {
+  background-image: var(--brd-gradient-x, var(--brd-gradient)) !important;
+  background-attachment: scroll !important;
+}
 /* The plane itself carries the gradient now, so the solid gap fill between
    sidebar and top bar would cut a flat band through it. */
 :root[data-branding="on"][data-branding-gradient="on"] [data-page-column]:not([data-shell-joined]) > [data-header-theme] {

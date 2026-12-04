@@ -1300,6 +1300,8 @@ export interface DerivedChrome {
   issues: ContrastIssue[];
   /** CSS gradient for the whole frame, or null when the theme has none. */
   gradient: string | null;
+  /** The top bar's half of the gradient: left to right (Dec 4, 2026). */
+  gradientX: string | null;
 }
 
 export interface DeriveOptions {
@@ -1415,8 +1417,8 @@ export function deriveChrome(
     const acc = contrast(accent, t.bg);
     if (acc < 3) issues.push({ surface: k, what: "accent", ratio: acc, min: 3 });
   }
-  const gradient = theme.gradient ? windowGradient(sidebarBg, accent) : null;
-  return { mode, accent, rail, sidebar, topbar, issues, gradient };
+  const g = theme.gradient ? windowGradient(sidebarBg, accent) : null;
+  return { mode, accent, rail, sidebar, topbar, issues, gradient: g?.y ?? null, gradientX: g?.x ?? null };
 }
 
 /**
@@ -1442,35 +1444,31 @@ export function deriveChrome(
  * sidebar brightens only up to L45; a light one stays at L84 or above), so
  * text, hover, and selected keep their contrast.
  */
-export function windowGradient(bg: string, accent: string): string {
+export function windowGradient(bg: string, accent: string): { y: string; x: string } {
   /*
-   * Reworked Dec 4, 2026, to Ashwin's read of Slack: the theme's own colour
-   * stays the field, and the sidebar's bottom-left and top-right corners
-   * deepen by just 1–2 tonal steps (think blue-100 → blue-300), blended in
-   * soft pools, with a few degrees of hue drift for life. Same theme, richer
-   * corners — light themes visibly too.
-   *
-   * The sheet is pinned to the viewport (`fixed`), so the pools are placed in
-   * window coordinates: the sidebar column ends near x = 320px.
+   * Redone Dec 4, 2026, to Ashwin's spec (third pass): two STRAIGHT linear
+   * gradients sharing one pair of colours — no diagonal, no pools.
+   *  y  sidebar, rail, and the frame: the theme colour at the top, a deeper
+   *     shade at the bottom.
+   *  x  top bar: the theme colour at its left, the same deeper shade at its
+   *     far right (by the action icons).
+   * "Deeper" is 1–2 tonal steps (think blue-100 → blue-300), with a few
+   * degrees of hue drift; near-grey sidebars borrow the accent's hue so
+   * white and grey themes still visibly shift.
    */
   const [h0, s0, l] = toHsl(bg);
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const light = isLightSurface(bg);
-  // A near-grey sidebar (Default, white) borrows the accent's hue, softly, so its shade isn't just grey.
   const [ah, as] = toHsl(accent);
   const grey = s0 < 10;
   const hue = (grey ? ah : h0) + 6;
   const sat = grey ? clamp(as * 0.45, 18, 45) : clamp(s0 + (light ? 12 : 8), 0, 90);
-  // 1–2 steps deeper: about 14 points on a light sidebar (still light enough for dark ink),
-  // about 8 on a dark one (never down to muddy black).
   const deepL = light ? clamp(l - 14, 58, 100) : clamp(l - 8, 7, 100);
   const deep = fromHsl(((hue % 360) + 360) % 360, sat, deepL);
-  const pool = (at: string, size: string) => `radial-gradient(${size} at ${at}, ${deep} 0%, transparent 100%)`;
-  return [
-    pool("0% 100%", "ellipse 520px 70vh"),
-    pool("320px 0%", "ellipse 420px 55vh"),
-    `linear-gradient(${bg}, ${bg})`,
-  ].join(", ");
+  return {
+    y: `linear-gradient(to bottom, ${bg} 0%, ${deep} 100%)`,
+    x: `linear-gradient(to right, ${bg} 0%, ${deep} 100%)`,
+  };
 }
 
 /** "system" → the device's answer. */
