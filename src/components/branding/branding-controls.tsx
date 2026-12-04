@@ -1612,10 +1612,12 @@ function ThemeCodeField({ value, onChange, disabled }: ThemeFieldProps) {
 function useFineColors({ value, onChange }: ThemeFieldProps) {
   const { proto } = useBranding();
   const mode = useModeFor(value);
-  const d = React.useMemo(
-    () => deriveChrome(value, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength }),
-    [value, mode, proto.railStep, proto.darkStrength],
-  );
+  const d = React.useMemo(() => {
+    // Without hand-set rail and top bar ink, so `derived` holds the readable defaults.
+    const { railText: _a, railIcon: _b, topbarText: _c, topbarIcon: _d, ...extras } = value.extras ?? {};
+    void [_a, _b, _c, _d];
+    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength });
+  }, [value, mode, proto.railStep, proto.darkStrength]);
   const shown: Record<FineKey, string> = {
     sidebar: d.sidebar.bg,
     accent: d.accent,
@@ -1773,22 +1775,22 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
         label="Brand"
         value={asSidebar ? shown.sidebar : value.brand}
         disabled={disabled}
-        onChange={(hex) => {
+        onChange={(hex) => hex && setBrand(hex)}
+      />
+      </div>
+    </div>
+  );
+  function setBrand(hex: string) {
           // A new brand color re-derives everything: drop fine-tuned colors and item overrides.
-          if (!hex) return;
           // Keep font size and corners; only the item colors re-derive.
-          const { textColor: _a, iconColor: _b, hoverBg: _c, hoverText: _d, hoverIcon: _e, selectedBg: _f, selectedText: _g, selectedIcon: _h, ...keep } = x;
-          void [_a, _b, _c, _d, _e, _f, _g, _h];
+          const { textColor: _a, iconColor: _b, hoverBg: _c, hoverText: _d, hoverIcon: _e, selectedBg: _f, selectedText: _g, selectedIcon: _h, railText: _i, railIcon: _j, topbarText: _k, topbarIcon: _l, ...keep } = x;
+          void [_a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l];
           // The selected item needs to stand off the sidebar: a shade lighter on dark, darker on light.
           const accent = shadeOff(hex);
           // A new brand color starts the top bar on it too (its own row can change it after).
           const fine = asSidebar ? { [mode]: { sidebar: hex, accent, ...(matched || topField ? { topbar: hex } : {}) } } : {};
           onChange({ ...value, brand: hex, accent: null, fine, extras: keep, chrome: { style: "brand" }, presetId: null });
-        }}
-      />
-      </div>
-    </div>
-  );
+  }
   /*
    * A cell that is another field's color (Dec 4, 2026): its swatch and hex,
    * read-only, labelled with where to change it — "Same as brand color"
@@ -1837,15 +1839,25 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       }}
     />
   );
-  /** A color that adjusts itself (Dec 4, 2026): its swatch and hex, read-only, instead of "From theme". */
-  const auto = (hex: string, note = "Adjusts to stay readable") => (
-    <span className="flex h-[36px] min-w-0 items-center gap-[8px]">
-      <span aria-hidden="true" className="size-[36px] shrink-0 rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)]" style={{ background: hex }} />
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate font-mono text-[13px] leading-[18px] text-pg-heading uppercase">{hex}</span>
-        <span className="truncate text-[12px] leading-[16px] text-pg-muted">{note}</span>
-      </span>
-    </span>
+  /*
+   * Rail and top bar text and icon (Dec 4, 2026): they adjust to stay
+   * readable by default, and can be set by hand; clearing one goes back to
+   * the readable default.
+   */
+  const auto = (k: "railText" | "railIcon" | "topbarText" | "topbarIcon", readable: string, label: string) => (
+    <HexField
+      id={`${uid}-auto-${k}`}
+      label={label}
+      value={(x[k] as string | undefined) ?? readable}
+      optional={x[k] !== undefined}
+      disabled={disabled}
+      onChange={(hex) => {
+        const next = { ...x };
+        if (hex && hex.toLowerCase() !== readable.toLowerCase()) next[k] = hex;
+        else delete next[k];
+        onChange({ ...value, presetId: null, extras: next });
+      }}
+    />
   );
   const topbarCell = fineCell("topbar", "Top bar background");
   const together = topField ? null : (
@@ -1940,7 +1952,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       cellFor={(state, part) =>
         part === "bg" && state === "default"
           ? asSidebar
-            ? pointer("brand color")
+            ? // Editable here too (Dec 4, 2026): it is the brand color, so it changes it — and only it; the other rows keep their colors.
+              <HexField id={`${uid}-cell-default-bg`} label="Default background" value={shown.sidebar} disabled={disabled} onChange={(hex) => hex && onChange({ ...value, brand: hex, presetId: null, fine: withSidebar(hex) })} />
             : fineCell("sidebar", "Sidebar background")
           : part === "bg" && state === "selected"
             ? fineCell("accent", "Selected background", "selectedBg")
@@ -1948,8 +1961,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       }
       extraRows={[
         // Rail is a row of the grid (Dec 4, 2026), like Top bar.
-        { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background"), auto(derived.rail.fg), auto(derived.rail.muted)] as [React.ReactNode, React.ReactNode, React.ReactNode] },
-        ...(topField ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, auto(derived.topbar.fg), auto(derived.topbar.muted)] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
+        { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background"), auto("railText", derived.rail.fg, "Rail text"), auto("railIcon", derived.rail.muted, "Rail icon")] as [React.ReactNode, React.ReactNode, React.ReactNode] },
+        ...(topField ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, auto("topbarText", derived.topbar.fg, "Top bar text"), auto("topbarIcon", derived.topbar.muted, "Top bar icon")] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
       ]}
     />
   );

@@ -288,6 +288,7 @@
   --hdr-entry-border: var(--brd-topbar-entry-border) !important;
   --hdr-fg: var(--brd-topbar-fg) !important;
   --hdr-fg-muted: var(--brd-topbar-muted) !important;
+  --hdr-crumb-fg: var(--brd-topbar-crumb) !important;
   --hdr-chip-bg: var(--brd-topbar-hover) !important;
   --hdr-crumb-leaf-bg: var(--brd-topbar-raise) !important;
   --hdr-icon-neutral-bg: var(--brd-topbar-active) !important;

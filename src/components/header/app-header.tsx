@@ -1401,7 +1401,7 @@ function CrumbWord({
   */
   const base = cn(
     "flex min-w-0 items-center gap-[5px] truncate px-[5px] leading-[normal] whitespace-nowrap",
-    last ? "text-hdr-fg" : "text-hdr-fg-muted",
+    last ? "text-hdr-fg" : "text-[var(--hdr-crumb-fg,var(--hdr-fg-muted))]",
     // Painted rather than merely bold, so the page below can stop printing its
     // own title. The padding is pulled back out of the row with a negative
     // margin on the vertical axis only: a chip that grew the 48px bar's
@@ -1547,7 +1547,7 @@ function CrumbMenu({
   };
   const labelClass = cn(
     "truncate leading-[normal] whitespace-nowrap",
-    last ? "text-hdr-fg" : "text-hdr-fg-muted",
+    last ? "text-hdr-fg" : "text-[var(--hdr-crumb-fg,var(--hdr-fg-muted))]",
   );
   /*
    * One box for the word, whether it is a link or a label.
@@ -1569,7 +1569,7 @@ function CrumbMenu({
         aria-hidden="true"
         className={cn(
           "shrink-0 opacity-80",
-          last ? "text-hdr-fg" : "text-hdr-fg-muted",
+          last ? "text-hdr-fg" : "text-[var(--hdr-crumb-fg,var(--hdr-fg-muted))]",
         )}
       />
     ) : null;

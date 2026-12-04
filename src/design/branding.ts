@@ -735,6 +735,11 @@ export interface ThemeExtras {
   selectedBg?: string;
   selectedText?: string;
   selectedIcon?: string;
+  /** Rail and top bar text and icon (Dec 4, 2026): set automatically to stay readable unless set here. */
+  railText?: string;
+  railIcon?: string;
+  topbarText?: string;
+  topbarIcon?: string;
 }
 export const EXTRA_FONT_SIZES = [13, 14, 15, 16] as const;
 export const EXTRA_RADII = [0, 4, 7, 10, 16] as const;
@@ -1260,6 +1265,8 @@ export function brandRamp(hex: string): { step: number; hex: string }[] {
 /* ---------------------------------------------------------------------- */
 
 export interface SurfaceTokens {
+  /** Hand-set text colour (Dec 4, 2026), when there is one: also drives inactive breadcrumbs and Ask AI. */
+  ink?: string;
   bg: string;
   fg: string;
   muted: string;
@@ -1404,9 +1411,13 @@ export function deriveChrome(
     railBg = pick("rail") ?? bgOf("rail");
   }
 
-  const rail = tokensFor(railBg, accent, mode);
+  // Hand-set text and icon colours win over the readable defaults (Dec 4, 2026).
+  const ex = theme.extras ?? {};
+  const own = (t: SurfaceTokens, text?: string, icon?: string): SurfaceTokens =>
+    text || icon ? { ...t, ...(text ? { fg: text, ink: text } : {}), ...(icon ? { muted: icon, subtle: icon } : {}) } : t;
+  const rail = own(tokensFor(railBg, accent, mode), ex.railText, ex.railIcon);
   const sidebar = tokensFor(sidebarBg, accent, mode);
-  const topbar = tokensFor(topbarBg, accent, mode);
+  const topbar = own(tokensFor(topbarBg, accent, mode), ex.topbarText, ex.topbarIcon);
 
   const issues: ContrastIssue[] = [];
   for (const [k, t] of [["rail", rail], ["sidebar", sidebar], ["topbar", topbar]] as const) {

@@ -81,6 +81,7 @@ export const PALETTE_KEYS = [
   "highlight",
   "ai-icon",
   "ai-fg",
+  "crumb",
 ] as const;
 type PaletteKey = (typeof PALETTE_KEYS)[number];
 
@@ -113,7 +114,8 @@ function palette(t: SurfaceTokens, fly: boolean): Record<PaletteKey, string> {
     "key-bg": light ? WHITE : t.active,
     scrollbar: mix(t.fg, bg, 0.22),
     "scrollbar-hover": mix(t.fg, bg, 0.34),
-    "entry-border": mix(t.fg, bg, 0.2),
+    // A hand-set text colour carries to field borders (Ask AI) too (Dec 4, 2026).
+    "entry-border": t.ink ? mix(t.ink, bg, 0.5) : mix(t.fg, bg, 0.2),
     soft: mix(t.indicator, bg, light ? 0.12 : 0.22),
     "soft-2": mix(t.indicator, bg, light ? 0.22 : 0.32),
     strong: light ? mix(t.indicator, INK, 0.8) : mix(t.indicator, WHITE, 0.7),
@@ -124,7 +126,9 @@ function palette(t: SurfaceTokens, fly: boolean): Record<PaletteKey, string> {
     highlight: light ? "#fef0c7" : "#7a2e0e",
     // Ask AI keeps its purple; only the lightness follows the surface.
     "ai-icon": light ? "#9333ea" : "#cb76ff",
-    "ai-fg": light ? "#7e22ce" : "#e39fff",
+    "ai-fg": t.ink ?? (light ? "#7e22ce" : "#e39fff"),
+    // Inactive breadcrumbs: the muted ink, or the hand-set text colour a step softer.
+    crumb: t.ink ? mix(t.ink, bg, 0.78) : t.muted,
   };
 }
 
