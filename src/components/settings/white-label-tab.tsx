@@ -15,6 +15,8 @@ import { CodeEditorField } from "./code-editor-field";
 import { cn } from "@/lib/utils";
 import { Section, Field } from "./white-label-parts";
 import { WhiteLabelSplit } from "./white-label-split";
+import { BrandBar } from "./brand-bar";
+import { activeBrand, setActiveDetails, useBrands } from "./brands-store";
 import { WhiteLabelClassic } from "./white-label-classic";
 import { WhiteLabelIdealCode } from "./white-label-ideal";
 import { WhiteLabelIdealTab } from "./white-label-ideal-tab";
@@ -38,7 +40,20 @@ import { WhiteLabelIdealTab } from "./white-label-ideal-tab";
  * because production has only one navigation.
  */
 
-export function WhiteLabelTab({
+/** Remounted per brand (Dec 4, 2026), so every field starts from the brand being edited. */
+export function WhiteLabelTab(props: { agency: Account; themeSlot?: React.ReactNode }) {
+  const { activeId } = useBrands();
+  const { whiteLabelApproach } = useTheme();
+  const labs = useLabs();
+  const { proto } = useBranding();
+  // The By navigation page keys its own body, under its brand bar; keying here would remount the bar mid-switch.
+  if (whiteLabelApproach === "idealAll" && !(!labs.agencyOn && proto.labsOffPage === "original")) {
+    return <WhiteLabelIdealTab {...props} />;
+  }
+  return <WhiteLabelTabBody key={activeId} {...props} />;
+}
+
+function WhiteLabelTabBody({
   agency,
   themeSlot = null,
 }: {
@@ -50,33 +65,37 @@ export function WhiteLabelTab({
   const labs = useLabs();
   const code = useCustomCode();
   const brand = useBrand();
-  const { openSettings: openBranding } = useBranding();
+  const { openSettings: openBranding, proto } = useBranding();
 
   const [bannerOn, setBannerOn] = React.useState(true);
 
   // Brand identity — one card, production's three fields.
-  const [brandName, setBrandName] = React.useState(agency.name);
-  const [brandEmail, setBrandEmail] = React.useState(
-    "korada.chowhan@gohighlevel.com",
-  );
-  const [brandPhone, setBrandPhone] = React.useState("+1 775 980 2006");
-  const [brandSaved, setBrandSaved] = React.useState({
-    brandName: agency.name,
-    brandEmail: "korada.chowhan@gohighlevel.com",
-    brandPhone: "+1 775 980 2006",
+  // The brand being edited seeds these (Dec 4, 2026).
+  const details = activeBrand(useBrands()).details;
+  const [brandName, setBrandName] = React.useState(details.brandName);
+  const [brandEmail, setBrandEmail] = React.useState(details.brandEmail);
+  const [brandPhone, setBrandPhone] = React.useState(details.brandPhone);
+  const [brandSaved, setBrandSavedRaw] = React.useState({
+    brandName: details.brandName,
+    brandEmail: details.brandEmail,
+    brandPhone: details.brandPhone,
   });
+  const setBrandSaved = (v: typeof brandSaved) => {
+    setBrandSavedRaw(v);
+    setActiveDetails(v);
+  };
   const brandDirty =
     brandName !== brandSaved.brandName ||
     brandEmail !== brandSaved.brandEmail ||
     brandPhone !== brandSaved.brandPhone;
 
-  const [privacy, setPrivacy] = React.useState(
-    "http://www.freeprivacypolicy.com/live/cb4fec29-c7b0-4bd1-90d7-4e3aa62b657c",
-  );
-  const [terms, setTerms] = React.useState(
-    "http://www.freeprivacypolicy.com/live/cb4fec29-c7b0-4bd1-90d7-4e3aa62b657c",
-  );
-  const [policySaved, setPolicySaved] = React.useState({ privacy, terms });
+  const [privacy, setPrivacy] = React.useState(details.privacy);
+  const [terms, setTerms] = React.useState(details.terms);
+  const [policySaved, setPolicySavedRaw] = React.useState({ privacy, terms });
+  const setPolicySaved = (v: typeof policySaved) => {
+    setPolicySavedRaw(v);
+    setActiveDetails(v);
+  };
   const policyDirty =
     privacy !== policySaved.privacy || terms !== policySaved.terms;
 
@@ -87,7 +106,14 @@ export function WhiteLabelTab({
    * returns before any of production's chrome is drawn. Every other approach
    * swaps only the custom-code half, which is what keeps them comparable.
    */
-  if (whiteLabelApproach === "idealAll") {
+  /*
+   * New navigation off in Labs, proto labsOffPage "original" (Dec 4, 2026):
+   * the original White label page — logos, domains, policies, custom code
+   * with its "run on the new navigation" switch, and the legacy theme. No
+   * new navigation theme: the agency isn't on it.
+   */
+  const original = !labs.agencyOn && proto.labsOffPage === "original";
+  if (whiteLabelApproach === "idealAll" && !original) {
     return <WhiteLabelIdealTab agency={agency} themeSlot={themeSlot} />;
   }
 
@@ -126,16 +152,8 @@ export function WhiteLabelTab({
         <h2 className="text-[16px] leading-[22px] font-semibold text-pg-heading">
           White Label
         </h2>
-        <button
-          type="button"
-          className="motion-tap flex h-[36px] items-center gap-[6px] rounded-[8px] bg-brand px-[12px] text-[14px] font-medium text-white opacity-60"
-          // Static: the banner promises two brands and the second one is a
-          // whole flow. Ashwin scoped this to the first brand only.
-          disabled
-        >
-          <Plus size={16} aria-hidden="true" />
-          Add new brand
-        </button>
+        {/* Multiple brands (Dec 4, 2026): the same brand bar as the By navigation page. */}
+        <BrandBar />
       </div>
 
       {/*
@@ -256,7 +274,7 @@ export function WhiteLabelTab({
         </div>
       </Section>
 
-      {themeSlot}
+      {original ? null : themeSlot}
 
       <Section title="Domains" sub="Update your domains and URLs">
         <div className="flex flex-col gap-[16px]">
@@ -337,13 +355,14 @@ export function WhiteLabelTab({
         disagrees about them — swapping the whole page would make the
         comparison harder to read, not easier.
       */}
-      {whiteLabelApproach === "split" ? (
+      {original ? null : whiteLabelApproach === "split" ? (
         <WhiteLabelSplit agency={agency} />
       ) : whiteLabelApproach === "classic" ? (
         <WhiteLabelClassic />
       ) : whiteLabelApproach === "ideal" ? (
         <WhiteLabelIdealCode />
-      ) : (
+      ) : null}
+      {original || !["split", "classic", "ideal"].includes(whiteLabelApproach) ? (
         <>
           <CustomCodeSafe
             code={code}
@@ -360,7 +379,7 @@ export function WhiteLabelTab({
             legacyCount={onOldNav.length}
           />
         </>
-      )}
+      ) : null}
 
     </div>
   );

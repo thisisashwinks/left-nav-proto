@@ -1017,6 +1017,14 @@ function NavStructureSection({
     setRecentsMode,
     recentsReach,
     setRecentsReach,
+    pinLimit,
+    setPinLimit,
+    panelPinnedTab,
+    setPanelPinnedTab,
+    pinPeek,
+    setPinPeek,
+    panelPinnedSection,
+    setPanelPinnedSection,
     launchpadCardGap,
     setLaunchpadCardGap,
     launchpadCard,
@@ -3716,6 +3724,59 @@ function NavStructureSection({
             : "Recents gone: no history block, no Recently visited tab, no recent rows. Pins are the only shortcut the product has."}
       </Note>
 
+      <Segmented
+        label="Max pins"
+        keywords="all products pin limit cap pinned max scroll 5 10 ten five"
+        options={["10", "5"] as const}
+        value={String(pinLimit) as "5" | "10"}
+        onChange={(v) => setPinLimit(v === "5" ? 5 : 10)}
+      />
+      <Note>
+        {pinLimit === 10
+          ? "Up to 10 pins. The sidebar’s Pinned block stays 5 rows tall and scrolls for the rest, with the scrollbar showing only on hover."
+          : "Up to 5 pins, all always visible. No scroll."}
+      </Note>
+
+      <Toggle
+        label="Pinned: peek the 6th row"
+        checked={pinPeek}
+        onChange={setPinPeek}
+        disabled={pinLimit === 5}
+        keywords="all products pinned peek half sixth row scroll hint"
+      />
+      <Note>
+        {pinPeek
+          ? "Past 5 pins, half of the 6th row shows, so the block reads as scrollable."
+          : "Off: the block cuts off at exactly 5 rows. Applies with Max pins at 10."}
+      </Note>
+
+      <Toggle
+        label="All products: Pinned tab"
+        checked={panelPinnedTab}
+        onChange={setPanelPinnedTab}
+        keywords="all products panel pinned tab tabs l2 open"
+      />
+      <Note>
+        {panelPinnedTab
+          ? "All products has 2 tabs, Pinned and All products, and opens on All products."
+          : "Off: no tabs."}
+      </Note>
+
+      <Toggle
+        label="All products: Pinned section"
+        checked={panelPinnedSection}
+        onChange={setPanelPinnedSection}
+        disabled={panelPinnedTab}
+        keywords="all products panel pinned section above catalogue"
+      />
+      <Note>
+        {panelPinnedTab
+          ? "Not used while the Pinned tab is on."
+          : panelPinnedSection
+            ? "Pins sit in their own section above All products."
+            : "Off: All products shows the catalogue only. Pins live in the sidebar."}
+      </Note>
+
       <Stepper
         label="Gap under Launchpad card"
         value={launchpadCardGap}
@@ -4384,7 +4445,7 @@ function BrandingSection({
       </Note>
       <Segmented
         label="White label menu"
-        options={["flat", "grouped"] as const}
+        options={["grouped", "flat"] as const}
         value={proto.wlMenu}
         onChange={(v: "flat" | "grouped") => setProto({ wlMenu: v })}
         format={(v) => (v === "flat" ? "Current" : "By navigation")}
@@ -4392,9 +4453,191 @@ function BrandingSection({
       />
       <Note>
         {proto.wlMenu === "grouped"
-          ? "New navigation (Branding, Theming, Custom CSS and JS), then Brand details, Policies, and Domains, then Legacy navigation (Branding, Theming, Custom CSS and JS)."
+          ? "Brand details, Policies, and Domains, then New navigation, then Legacy navigation."
           : "The current single list."}
       </Note>
+      <Toggle
+        label="Brands have their own look"
+        checked={proto.brandsLinked}
+        onChange={(v: boolean) => setProto({ brandsLinked: v })}
+        keywords={`multiple brands add new brand logos themes custom css js reset linked ${kw}`}
+      />
+      <Note>
+        {proto.brandsLinked
+          ? "Each brand has its own logos, themes, and custom CSS and JS on both navigations. A new brand starts empty."
+          : "Only details, domains, and policies are per brand. Logos, themes, and code are shared."}
+      </Note>
+      <Segmented
+        label="Sidebar shows"
+        options={["edited", "default"] as const}
+        value={proto.brandSidebar}
+        onChange={(v: "edited" | "default") => setProto({ brandSidebar: v })}
+        format={(v) => (v === "edited" ? "Brand being edited" : "Default brand")}
+        keywords={`brand sidebar default edited preview multiple brands ${kw}`}
+      />
+      <Note>
+        {proto.brandSidebar === "edited"
+          ? "Switching brands in White label switches the sidebar too."
+          : "Leaving White label puts the default brand back in the sidebar."}
+      </Note>
+      <Toggle
+        label="Ask brand name and domain first"
+        checked={proto.brandAddModal}
+        onChange={(v: boolean) => setProto({ brandAddModal: v })}
+        keywords={`add new brand modal name domain ${kw}`}
+      />
+      <Segmented
+        label="Brand actions"
+        options={["menu", "dropdown"] as const}
+        value={proto.brandActions ?? "menu"}
+        onChange={(v: "menu" | "dropdown") => setProto({ brandActions: v })}
+        format={(v) => (v === "menu" ? "\u22ee menu" : "In the dropdown")}
+        keywords={`brand actions set as default delete dropdown menu three dots ${kw}`}
+      />
+      <Note>
+        {(proto.brandActions ?? "menu") === "menu"
+          ? "Set as default and Delete sit in a \u22ee menu beside the brand dropdown."
+          : "No \u22ee menu: each brand row in the dropdown has Set as default and a delete icon."}
+      </Note>
+      <Segmented
+        label="New navigation off in Labs"
+        options={["grouped", "original"] as const}
+        value={proto.labsOffPage}
+        onChange={(v: "grouped" | "original") => setProto({ labsOffPage: v })}
+        format={(v) => (v === "grouped" ? "Menu, legacy only" : "Original page")}
+        keywords={`labs new navigation off legacy original page switch apply css js switchyard ${kw}`}
+      />
+      <Note>
+        {proto.labsOffPage === "grouped"
+          ? "Turn the new navigation off in Labs: the menu keeps Brand details, Policies, and Domains, plus Legacy navigation. No New navigation part."
+          : "Turn the new navigation off in Labs: the original White label page, with the switch to run your CSS and JS on the new navigation."}
+      </Note>
+      <Toggle
+        label="Legacy logo section"
+        checked={proto.legacyLogoSection}
+        onChange={(v: boolean) => setProto({ legacyLogoSection: v })}
+        keywords={`legacy logo branding upload remove section labs ${kw}`}
+      />
+      <Note>Shown under Legacy navigation only while the new navigation is off in Labs. With it on, the legacy logo moves into the rectangle logo slot once.</Note>
+      {proto.wlMenu === "grouped" ? (
+        <>
+          <Segmented
+            label="By navigation layout"
+            options={["compact", "full"] as const}
+            value={proto.wlGroupStyle}
+            onChange={(v: "compact" | "full") => setProto({ wlGroupStyle: v })}
+            format={(v) => (v === "compact" ? "Logos, Themes, Advanced" : "Branding, Theming, CSS and JS")}
+            keywords={`by navigation layout compact full logos themes advanced legacy drawer ${kw}`}
+          />
+          <Note>
+            {proto.wlGroupStyle === "compact"
+              ? "New navigation: Logos, Themes, and Advanced (Custom CSS and JS inside Advanced). Legacy navigation is one item at the bottom."
+              : "New navigation: Branding, Theming, and Custom CSS and JS. Legacy navigation lists its 3 items."}
+          </Note>
+          {proto.wlGroupStyle === "compact" ? (
+            <>
+              <Segmented
+                label="Custom theme placement"
+                options={["advanced", "tab"] as const}
+                value={proto.customThemePlace}
+                onChange={(v: "advanced" | "tab") => setProto({ customThemePlace: v })}
+                format={(v) => (v === "advanced" ? "In Advanced" : "Tab beside Themes")}
+                keywords={`custom theme placement advanced tab themes hex colors ${kw}`}
+              />
+              <Note>
+                {proto.customThemePlace === "advanced"
+                  ? "A Custom theme tab inside Advanced, after Basic and Item colors. Needs Theme options set to Advanced; otherwise it sits beside Themes."
+                  : "Themes and Custom theme tabs above the preset grid."}
+              </Note>
+              {proto.customThemePlace === "advanced" ? (
+                <>
+                  <Segmented
+                    label="Custom theme and item colors"
+                    options={["grid", "finetune", "one", "tabs"] as const}
+                    value={proto.colorMerge ?? "grid"}
+                    onChange={(v: "finetune" | "grid" | "one" | "tabs") => setProto({ colorMerge: v })}
+                    format={(v) => (v === "finetune" ? "Brand, then fine-tune" : v === "grid" ? "Brand + one grid" : v === "one" ? "One Colors tab" : "Separate tabs")}
+                    keywords={`merge custom theme item colors brand color fine tune grid colors tab ${kw}`}
+                  />
+                  <Note>
+                    {(proto.colorMerge ?? "grid") === "finetune"
+                      ? "Colors tab: brand color only; \u201cFine-tune colors\u201d opens one grid (Default background is the sidebar, Selected is the accent, plus Rail)."
+                      : (proto.colorMerge ?? "grid") === "grid"
+                        ? "Colors tab: brand color, then one grid where Default background is the sidebar and Selected is the accent. Rail below."
+                        : proto.colorMerge === "one"
+                          ? "Colors tab: brand color, then Sidebar, Accent, and Rail, then the item grid."
+                          : "Item colors and Custom theme stay as separate tabs."}
+                  </Note>
+                </>
+              ) : null}
+              <Segmented
+                label="Brand color sets"
+                options={["sidebar", "seed"] as const}
+                value={proto.brandColorRole ?? "sidebar"}
+                onChange={(v: "sidebar" | "seed") => setProto({ brandColorRole: v })}
+                format={(v) => (v === "sidebar" ? "The sidebar color" : "A base the sidebar follows")}
+                keywords={`brand color sidebar background seed derive colors tab ${kw}`}
+              />
+              <Segmented
+                label="Top bar color"
+                options={["field", "checkbox"] as const}
+                value={proto.topbarControl ?? "field"}
+                onChange={(v: "checkbox" | "field") => setProto({ topbarControl: v })}
+                format={(v) => (v === "checkbox" ? "Matches sidebar checkbox" : "Its own color, like Rail")}
+                keywords={`top bar color matches sidebar checkbox field rail ${kw}`}
+              />
+              <Segmented
+                label="Font choices"
+                options={["full", "short"] as const}
+                value={proto.fontSet ?? "full"}
+                onChange={(v: "full" | "short") => setProto({ fontSet: v })}
+                format={(v) => (v === "full" ? "Every font, by style" : "Short list of 8")}
+                keywords={`font list short full typeface choices basic tab ${kw}`}
+              />
+              <Toggle
+                label="Theme code"
+                checked={proto.themeCode ?? false}
+                onChange={(v: boolean) => setProto({ themeCode: v })}
+                keywords={`theme code copy paste share hex ${kw}`}
+              />
+              <Segmented
+                label="Legacy navigation menu"
+                options={["page", "drawer"] as const}
+                value={proto.legacyMenu}
+                onChange={(v: "drawer" | "page") => setProto({ legacyMenu: v })}
+                format={(v) => (v === "drawer" ? "Expands in place" : "One item")}
+                keywords={`legacy navigation menu drawer expand collapse one item ${kw}`}
+              />
+              <Note>
+                {proto.legacyMenu === "drawer"
+                  ? "Collapsed by default. Click to show Branding, Theming, and Custom CSS and JS."
+                  : "One item that opens all 3 legacy sections together."}
+              </Note>
+              <Segmented
+                label="Advanced placement"
+                options={["themes", "section"] as const}
+                value={proto.advancedIn}
+                onChange={(v: "themes" | "section") => setProto({ advancedIn: v })}
+                format={(v) => (v === "themes" ? "Button inside Themes" : "Own section")}
+                keywords={`advanced placement controls button themes section custom code ${kw}`}
+              />
+              <Note>
+                {proto.advancedIn === "themes"
+                  ? "\u201cAdvanced controls\u201d under the theme grid opens Advanced in place; Apply moves down with it. Custom code is its own section."
+                  : "Advanced is its own section, with Custom CSS and JS inside it."}
+              </Note>
+              {proto.advancedIn === "themes" ? (
+                <Toggle
+                  label="Custom code in menu"
+                  checked={proto.codeInMenu}
+                  onChange={(v: boolean) => setProto({ codeInMenu: v })}
+                  keywords={`custom code menu item css js hide ${kw}`}
+                />
+              ) : null}
+            </>
+          ) : null}
+        </>
+      ) : null}
       <Segmented
         label="Legacy navigation logo (demo)"
         options={["none", "wide", "square"] as const}
@@ -4629,10 +4872,10 @@ function BrandingSection({
       />
       <Segmented
         label="Square logo in rectangle slot"
-        options={["none", "inline", "footer"] as const}
+        options={["simple", "none", "inline", "footer"] as const}
         value={proto.squareCallout}
-        onChange={(v: "none" | "inline" | "footer") => setProto({ squareCallout: v })}
-        format={(v) => (v === "none" ? "Buttons only" : v === "inline" ? "Button in callout" : "Callout and footer")}
+        onChange={(v: "simple" | "none" | "inline" | "footer") => setProto({ squareCallout: v })}
+        format={(v) => (v === "simple" ? "Save logo only" : v === "none" ? "Keep or Use buttons" : v === "inline" ? "Button in callout" : "Callout and footer")}
         keywords={`square logo rectangle slot callout use as square logo keep as rectangle buttons footer upload modal ${kw}`}
       />
       <Segmented

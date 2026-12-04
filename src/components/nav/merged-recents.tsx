@@ -17,13 +17,14 @@ import {
 import { cn } from "@/lib/utils";
 import { MERGED_HEADING_LABELS } from "@/design/theme";
 import { useTheme } from "@/components/theme/theme-provider";
+import { OverlayScrollbar } from "@/components/accounts/overlay-scrollbar";
 import { agencyPlaces } from "./agency-config";
 import { useAgencyLayout } from "./agency-layout";
 import { childById, productById } from "./catalogue";
 import { glyphFor, type NavLayoutState } from "./grouping";
 import { ComposedIcon } from "./composed-icon";
 import { useNavLayout } from "./nav-layout-provider";
-import { PIN_CAP_HINT, PIN_GLYPH, usePinnedInk } from "./pin-button";
+import { PIN_GLYPH, usePinCapHint, usePinnedInk } from "./pin-button";
 import { usePinFeedback, usePinLanded } from "./pin-feedback";
 import { RailTooltip } from "./rail-tooltip";
 import {
@@ -223,7 +224,32 @@ function MergedList({
     mergedRecentFloor,
     mergedExpandedRows,
     recentsReach,
+    pinLimit,
+    pinPeek,
   } = useTheme().effective;
+  /*
+   * Past five pins the run scrolls instead of growing (Ashwin, Dec 4). The
+   * block keeps a five-row height and the rest of the pins sit under it, with
+   * a hover-only overlay bar — so raising the cap to ten costs the sidebar no
+   * height at all. At the 5 cap the run can never overflow; nothing changes.
+   */
+  const scrollPins = pinLimit > PINNED_ROWS_VISIBLE;
+  const pinScrollerRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = pinScrollerRef.current;
+    if (!el) return;
+    const rows = el.querySelectorAll<HTMLElement>("[data-pin-row]");
+    const last = rows[PINNED_ROWS_VISIBLE - 1];
+    // Peek (proto pinPeek): half of the sixth row shows, so the run reads as
+    // scrollable without hovering it. Ashwin, Dec 4.
+    const next = rows[PINNED_ROWS_VISIBLE];
+    el.style.maxHeight =
+      rows.length > PINNED_ROWS_VISIBLE && last
+        ? pinPeek && next
+          ? `${next.offsetTop + next.offsetHeight / 2}px`
+          : `${last.offsetTop + last.offsetHeight}px`
+        : "";
+  });
   /*
    * Pins only, with the history run dropped — see RECENTS_REACHES.
    *
@@ -334,14 +360,21 @@ function MergedList({
   const budget = expanded
     ? Math.max(mergedExpandedRows, mergedVisibleRows)
     : mergedVisibleRows;
+  // Scrolling, the pin run costs the budget at most five rows, however long.
+  const pinSlots = scrollPins
+    ? Math.min(pins.length, PINNED_ROWS_VISIBLE)
+    : pins.length;
   // Expanded, the cap lifts: "show more" that still hides pins is not showing more.
-  const { pinsShown, recentsShown } = allocate({
-    pinCount: pins.length,
+  const { pinsShown: slotsShown, recentsShown } = allocate({
+    pinCount: pinSlots,
     recentCount: recents.length,
     budget,
-    pinCap: expanded ? pins.length : mergedPinCap,
+    pinCap: expanded ? pinSlots : mergedPinCap,
     recentFloor: mergedRecentFloor,
   });
+  const pinsShown =
+    scrollPins && slotsShown === pinSlots ? pins.length : slotsShown;
+  const pinsScroll = scrollPins && pinsShown > PINNED_ROWS_VISIBLE;
 
   const visiblePins = pins.slice(0, pinsShown);
   const visibleRecents = recents.slice(0, recentsShown);
@@ -414,8 +447,24 @@ function MergedList({
       {sublabelled && visiblePins.length > 0 ? (
         <BlockHeading text="Pinned" action={viewAll} />
       ) : null}
-      {/* Each run is one list for assistive tech; `contents` adds no box. */}
-      <div role="list" className="contents">
+      {/*
+        Each run is one list for assistive tech; `contents` adds no box —
+        unless the run is past five pins, when it becomes a five-row scroller
+        with the overlay bar the account switcher uses (hover only, no width).
+      */}
+      <div className={pinsScroll ? "relative" : "contents"}>
+      {pinsScroll ? <OverlayScrollbar scroller={pinScrollerRef} /> : null}
+      <div
+        role="list"
+        {...(pinsScroll
+          ? { ref: pinScrollerRef, "data-overlay-scroll": "" }
+          : {})}
+        className={
+          pinsScroll
+            ? "relative flex flex-col gap-[var(--t-nav-space,2px)] overflow-y-auto overscroll-contain"
+            : "contents"
+        }
+      >
       {visiblePins.map((r, i) => (
         <React.Fragment key={`pin-slot-${r.id}`}>
           {pinSeam?.(i)}
@@ -424,6 +473,7 @@ function MergedList({
       ))}
       {/* The seam that closes the run, so a pin can be dropped last. */}
       {visiblePins.length > 0 ? pinSeam?.(visiblePins.length) : null}
+      </div>
       </div>
 
       {sublabelled && visibleRecents.length > 0 ? (
@@ -988,6 +1038,9 @@ export function agencyRecentPlaceIds(
  * out first hands its unspent rows to the other, so the block is never short of
  * its budget while there are rows left to draw.
  */
+/** Pinned rows the sidebar block shows before the run scrolls. Ashwin, Dec 4. */
+const PINNED_ROWS_VISIBLE = 5;
+
 export function allocate({
   pinCount,
   recentCount,
@@ -1048,6 +1101,7 @@ function MergedItemRow({
 }) {
   const Icon = row.icon;
   const pinnedInk = usePinnedInk();
+  const capHint = usePinCapHint();
   const { announce } = usePinFeedback();
   const shortcuts = usePinShortcuts();
   // Empty for every treatment that does not animate the destination.
@@ -1235,7 +1289,7 @@ function MergedItemRow({
             // Live, not disabled — the hover is where the refusal explains
             // itself. See PinButton for the whole of that reasoning.
             aria-disabled={row.pinBlocked ?? false}
-            title={row.pinned ? "Unpin" : row.pinBlocked ? PIN_CAP_HINT : "Pin"}
+            title={row.pinned ? "Unpin" : row.pinBlocked ? capHint : "Pin"}
             // One name in both states; `aria-pressed` says which one it is in.
             aria-label={`Pin ${row.label}`}
             aria-pressed={row.pinned}
@@ -1412,11 +1466,12 @@ function MaybeCapHint({
   blocked: boolean;
   children: React.ReactNode;
 }) {
+  const capHint = usePinCapHint();
   if (!blocked) return <>{children}</>;
   // Below, not beside: a pill to the right of a pin at the nav's own right edge
   // lands off the surface it belongs to.
   return (
-    <RailTooltip label={PIN_CAP_HINT} placement="below">
+    <RailTooltip label={capHint} placement="below">
       {children}
     </RailTooltip>
   );

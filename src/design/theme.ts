@@ -8126,6 +8126,27 @@ export interface ThemeState {
    */
   agencyRecentTab: boolean;
   /**
+   * How many products a sub-account may pin (Ashwin, Dec 4). 10 by default:
+   * the sidebar's Pinned block still shows 5 rows and scrolls past that, with
+   * the bar appearing only on hover. 5 is the previous hard cap, no scroll.
+   */
+  pinLimit: 5 | 10;
+  /**
+   * All products panel: a Pinned tab next to All products (Ashwin, Dec 4).
+   * Opens on All products. Off: pins sit above the catalogue, no tabs.
+   */
+  panelPinnedTab: boolean;
+  /**
+   * Past five pins, show half of the sixth row so the scroll is discoverable
+   * (Ashwin, Dec 4). Off: exactly five rows.
+   */
+  pinPeek: boolean;
+  /**
+   * All products panel: a Pinned section above the catalogue (Ashwin, Dec 4).
+   * Off by default — the sidebar block already holds every pin.
+   */
+  panelPinnedSection: boolean;
+  /**
    * Whether the agency nav header repeats the rail's logo. Agency scope only.
    * See AGENCY_NAV_MARK_DEFAULT.
    */
@@ -9467,6 +9488,10 @@ export const DEFAULT_THEME: ThemeState = {
   addMenuShape: "deep",
   agencySearch: AGENCY_SEARCH_DEFAULT,
   agencyRecentTab: false,
+  pinLimit: 10,
+  panelPinnedTab: false,
+  pinPeek: false,
+  panelPinnedSection: false,
   agencyNavMark: AGENCY_NAV_MARK_DEFAULT,
   subAccountNavMark: SUB_ACCOUNT_NAV_MARK_DEFAULT,
   headerAgencyMark: HEADER_AGENCY_PLATE_DEFAULT ? "above" : "off",

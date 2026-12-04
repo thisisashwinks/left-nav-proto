@@ -25,7 +25,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Building2, Eye, LayoutTemplate, X } from "lucide-react";
+import { ArrowRight, Building2, ChevronDown, Eye, LayoutTemplate, SlidersHorizontal, X } from "lucide-react";
 import { useBranding } from "@/components/branding/branding-provider";
 import {
   ContrastWarnings,
@@ -617,7 +617,13 @@ export function BrandingThemeSection({
   asTab = false,
   embedded = false,
   frame,
+  advancedInTheme = false,
 }: {
+  /**
+   * White label compact layout (Dec 4, 2026): Advanced sits inside Theme,
+   * under the presets, behind an "Advanced controls" button; Apply follows it down.
+   */
+  advancedInTheme?: boolean;
   asTab?: boolean;
   /** Inside White label, under the logos: no page heading of its own. */
   embedded?: boolean;
@@ -640,7 +646,8 @@ export function BrandingThemeSection({
   const [advOpen, setAdvOpen] = React.useState(false);
   const advanced = proto.themeSet === "advanced";
   const advInline = proto.advancedOpens === "inline";
-  const shownOpen = advInline && advOpen;
+  const inTheme = advancedInTheme && advanced;
+  const shownOpen = (advInline || inTheme) && advOpen;
   const { minimal, extended } = themeTier(proto.themeSet, shownOpen);
   const agencyWide = proto.saveTarget === "agency";
   const [confirming, setConfirming] = React.useState(false);
@@ -739,12 +746,27 @@ export function BrandingThemeSection({
             {isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
           </div>
           {/* Advanced is its own section below Theme now (Nov 26, 2026). */}
-          {minimal || (advanced && advInline) ? null : (<>
+          {inTheme ? (
+            <div className="flex flex-col gap-[16px]">
+              <button
+                type="button"
+                aria-expanded={advOpen}
+                onClick={() => setAdvOpen((o) => !o)}
+                className="motion-tap flex h-[36px] w-fit items-center gap-[6px] rounded-[8px] px-[12px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg"
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" className="text-pg-muted" />
+                Advanced controls
+                <ChevronDown size={16} aria-hidden="true" className={cn("text-pg-muted transition-transform", advOpen && "rotate-180")} />
+              </button>
+              {advOpen ? <AdvancedThemeFields {...field} fontHint={reach("font")} /> : null}
+            </div>
+          ) : null}
+          {minimal || (advanced && (advInline || inTheme)) ? null : (<>
           <ThemePart label="Font" hint={reach("font")}>
             <FontField {...field} bare />
           </ThemePart>
           </>)}
-          {extended && !(advanced && advInline) ? (
+          {extended && !(advanced && (advInline || inTheme)) ? (
             <ThemePart label="Extended" hint="Fine-tune the sidebar's text, icons, and corners.">
               <ExtendedThemeFields {...field} />
             </ThemePart>
@@ -797,7 +819,7 @@ export function BrandingThemeSection({
        * (Nov 26, 2026): font, text size, corners, and nav text and icon
        * colors. Same draft as Theme, so either Apply saves both.
        */}
-      {advanced ? (frame ? frame("advanced", advancedNode, themeSave) : advancedNode(false)) : null}
+      {advanced && !inTheme ? (frame ? frame("advanced", advancedNode, themeSave) : advancedNode(false)) : null}
 
       {confirming ? (
         <Modal

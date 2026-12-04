@@ -175,6 +175,8 @@ export function PinnedLauncher({
     navArrangement,
     treeRecentsAllProducts,
     agencyRecentTab: agencyTabs,
+    panelPinnedTab,
+    panelPinnedSection,
   } = useTheme().effective;
   /* What the companion-apps row is called right now. See APPS_ROW_LABELS. */
   const appsRowName = useGetAppNavLabel();
@@ -390,7 +392,19 @@ export function PinnedLauncher({
    * catalogue and nothing else (Sep 24, Ashwin's call).
    */
   const keptHidden = isBlockHidden(state, "recent");
-  const showKept = variant === "merged" && mergedPanel && !keptHidden;
+  /*
+   * No Pinned section above the catalogue by default (proto
+   * panelPinnedSection, Ashwin, Dec 4): the sidebar's Pinned block already
+   * holds every pin, scrolling past five, so the panel is All products alone.
+   * The Pinned tab variant keeps its tab; the history reaches are untouched.
+   */
+  const dropPins =
+    !panelPinnedSection &&
+    !panelPinnedTab &&
+    recentsReach === "none" &&
+    !agencyScope;
+  const showKept =
+    variant === "merged" && mergedPanel && !keptHidden && !dropPins;
   /*
    * With the tree on, Recents opens ONLY recents.
    *
@@ -434,6 +448,7 @@ export function PinnedLauncher({
     // the catalogue shows whatever `split` says — otherwise the one row left
     // in the nav would open an empty surface.
     keptHidden ||
+    dropPins ||
     (!split && (navArrangement !== "tree" || treeRecentsAllProducts));
   /*
    * One panel, two corpora, a switcher between them.
@@ -471,8 +486,17 @@ export function PinnedLauncher({
    * arrangement — Pinned, then All products, then the tree — and nothing
    * downstream has to know why.
    */
-  const bothHalves = showKept && showCatalogue && !agencyScope && showHistory;
-  const stacked = bothHalves && recentsPanelLayout === "stacked";
+  /*
+   * Pinned | All products, opening on All products (proto panelPinnedTab,
+   * Ashwin, Dec 4). Only where there is no history: the kept half is then
+   * the pins alone, so the left tab is honestly called Pinned.
+   */
+  const pinnedTab =
+    panelPinnedTab && !showHistory && showKept && showCatalogue && !agencyScope;
+  const bothHalves =
+    showKept && showCatalogue && !agencyScope && (showHistory || pinnedTab);
+  const stacked =
+    bothHalves && !pinnedTab && recentsPanelLayout === "stacked";
   const tabbed = bothHalves && !stacked;
   /*
    * Whether the pins are held out of the switcher, or fold into the list.
@@ -483,7 +507,8 @@ export function PinnedLauncher({
    * the pin mark that already distinguishes them — and the divider between the
    * two has nothing left to separate.
    */
-  const pinnedAboveTabs = tabbed && recentsPanelLayout === "pinned-first";
+  const pinnedAboveTabs =
+    tabbed && !pinnedTab && recentsPanelLayout === "pinned-first";
   const {
     panelTabPlace,
     panelTabStyle,
@@ -567,7 +592,7 @@ export function PinnedLauncher({
    * Ashwin, Nov 16.
    */
   const toursOn = useProgressiveTours();
-  const openTab = toursOn ? "directory" : panelOpenTab;
+  const openTab = toursOn || pinnedTab ? "directory" : panelOpenTab;
   const [tab, setTab] = React.useState<"recent" | "directory">(openTab);
   // The tab pattern's wiring: each tab names the body it controls, and the
   // body names the tab that is showing it.
@@ -1013,7 +1038,7 @@ export function PinnedLauncher({
    * the body is always the directory half.
    */
   const panelTitle =
-    agencyScope && mergedPanel && !agencyTabs
+    (agencyScope && mergedPanel && !agencyTabs) || pinnedTab || dropPins
       ? "All products"
       : variant === "directory"
       ? // Named for the row that opens it, as the merged half is.
@@ -1225,7 +1250,9 @@ export function PinnedLauncher({
    * "Search products" over a panel holding pins and history is a promise about
    * a corpus that is one panel away — see `hits`.
    */
-  const recentLabel = PANEL_RECENT_HEADING_LABELS[panelRecentHeading];
+  const recentLabel = pinnedTab
+    ? "Pinned"
+    : PANEL_RECENT_HEADING_LABELS[panelRecentHeading];
   const searchScopeLabel =
     // Tabbed, the only tab with a field is All products — see `searchableTab`.
     tabbed || stacked
@@ -1689,7 +1716,9 @@ export function PinnedLauncher({
                   })
                 ) : (
                   <p className="w-full px-[2px] pt-[6px] pb-[10px] text-[13px] leading-[18px] text-nav-fg-subtle">
-                    Nothing here yet. Products you open show up in this list.
+                    {pinnedTab
+                      ? "Nothing pinned yet. Pin a product to keep it here."
+                      : "Nothing here yet. Products you open show up in this list."}
                   </p>
                 )
               ) : (

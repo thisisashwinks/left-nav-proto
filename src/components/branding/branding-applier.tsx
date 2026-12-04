@@ -24,7 +24,6 @@ import {
   type SurfaceTokens,
 } from "@/design/branding";
 import { useBranding, useBrandingOptional } from "./branding-provider";
-import { useLegacyLogoCopy } from "@/components/settings/legacy-brand-store";
 
 /**
  * Paints the live branding onto the real app chrome (Nov 18).
@@ -414,8 +413,6 @@ function useAppModeReach(want: Mode | null) {
 }
 
 export function BrandingApplier(): null {
-  // A legacy-navigation logo is copied into the new navigation once (Dec 3, 2026).
-  useLegacyLogoCopy();
   const { chrome, mode, assets, theme } = useLiveChrome();
   const { proto } = useBranding();
   const written = React.useRef<string[]>([]);

@@ -221,6 +221,7 @@ import {
 } from "@/components/nav/featured";
 import { FeaturedPanel } from "@/components/nav/featured-panel";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { LegacyLogoCopier } from "@/components/settings/legacy-brand-store";
 
 /*
  * The expanded column's width is no longer a constant here — it comes from the
@@ -503,6 +504,8 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
         Label page, which meant the agency's own stylesheet only existed
         while someone was looking at the screen that edits it.
       */}
+      {/* Inside Labs: the legacy logo moves over once the new navigation is on (Dec 4, 2026). */}
+      <LegacyLogoCopier />
       <CustomCodeProvider>
         {/* The featured-product slot's session state. See FeaturedProvider. */}
         <FeaturedProvider>

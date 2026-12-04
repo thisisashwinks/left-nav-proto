@@ -280,6 +280,10 @@ export type AccountTheme = Partial<
     | "getAppPlacement"
     | "agencySearch"
     | "agencyRecentTab"
+    | "pinLimit"
+    | "panelPinnedTab"
+    | "pinPeek"
+    | "panelPinnedSection"
     | "flyoutTrigger"
     | "l3Disclosure"
     | "l2ClickAction"
@@ -341,6 +345,10 @@ interface ThemeContextValue extends ThemeState {
   setGetAppPlacement: (placement: GetAppPlacement) => void;
   setAgencySearch: (enabled: boolean) => void;
   setAgencyRecentTab: (enabled: boolean) => void;
+  setPinLimit: (limit: 5 | 10) => void;
+  setPanelPinnedTab: (enabled: boolean) => void;
+  setPinPeek: (enabled: boolean) => void;
+  setPanelPinnedSection: (enabled: boolean) => void;
   setAgencyNavMark: (shown: boolean) => void;
   setSubAccountNavMark: (v: boolean) => void;
   setHeaderAgencyMark: (v: HeaderAgencyMark) => void;
@@ -859,6 +867,12 @@ export function ThemeProvider({
         setState((s) => ({ ...s, agencySearch })),
       setAgencyRecentTab: (agencyRecentTab) =>
         setState((s) => ({ ...s, agencyRecentTab })),
+      setPinLimit: (pinLimit) => setState((s) => ({ ...s, pinLimit })),
+      setPanelPinnedTab: (panelPinnedTab) =>
+        setState((s) => ({ ...s, panelPinnedTab })),
+      setPinPeek: (pinPeek) => setState((s) => ({ ...s, pinPeek })),
+      setPanelPinnedSection: (panelPinnedSection) =>
+        setState((s) => ({ ...s, panelPinnedSection })),
       setAgencyNavMark: (agencyNavMark) =>
         setState((s) => ({ ...s, agencyNavMark })),
       setSubAccountNavMark: (subAccountNavMark) =>

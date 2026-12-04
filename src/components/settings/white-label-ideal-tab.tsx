@@ -8,8 +8,10 @@ import { Modal } from "@/components/page/modal";
 import { brandInitials, logoName, trimLogo } from "@/lib/logo-trim";
 import { AvatarPreviewEditor } from "./avatar-preview-editor";
 import { LegacyLogoField } from "./legacy-logo-field";
+import { BrandBar } from "./brand-bar";
+import { activeBrand, setActiveDetails, useBrands } from "./brands-store";
 import { SingleLogoField } from "./single-logo-field";
-import { useAgencyLogoColors } from "@/components/branding/branding-controls";
+import { CustomThemePlace, useAgencyLogoColors } from "@/components/branding/branding-controls";
 import { avatarTile } from "@/design/branding";
 import { AccountLogo } from "@/components/accounts/account-logo";
 
@@ -76,7 +78,26 @@ import { useBrandingOptional } from "@/components/branding/branding-provider";
  * served two navigations, and that is the thing this undoes.
  */
 
-export function WhiteLabelIdealTab({
+/**
+ * Multiple brands (Dec 4, 2026): the page below is remounted per brand so
+ * every field starts from that brand (see brands-store). The brand bar stays
+ * outside it, so a switch never remounts the bar; it's laid over the right
+ * end of the content column's title row, with the side menu running from
+ * the top of the tab.
+ */
+export function WhiteLabelIdealTab(props: { agency: Account; themeSlot?: React.ReactNode }) {
+  const { activeId } = useBrands();
+  return (
+    <div className="relative w-full">
+      <div className="absolute top-0 right-0 z-[5]">
+        <BrandBar />
+      </div>
+      <WhiteLabelIdealBody key={activeId} {...props} />
+    </div>
+  );
+}
+
+function WhiteLabelIdealBody({
   agency,
   themeSlot = null,
 }: {
@@ -99,10 +120,34 @@ export function WhiteLabelIdealTab({
   const navOn = navMode !== "none";
   // Tabs (Nov 26, 2026): the menu shows one section at a time.
   const tabs = navMode === "tabs";
-  const [activeSec, setActiveSec] = React.useState("wl-brand");
   // Grouped menu (proto wlMenu, Dec 3, 2026): Advanced sits inside Theming, so it shows with that tab.
   const grouped = wlProto?.wlMenu === "grouped";
-  const off = (id: string) => tabs && activeSec !== (grouped && id === "wl-advanced" ? "wl-theme" : id);
+  /*
+   * Compact By navigation (Dec 4, 2026, default): New navigation is Logos,
+   * Themes, and Advanced (Custom CSS and JS inside Advanced); Legacy
+   * navigation is one item at the bottom — a drawer, or one page.
+   */
+  const compact = grouped && (wlProto?.wlGroupStyle ?? "compact") === "compact";
+  const legacyPage = compact && wlProto?.legacyMenu === "page";
+  /*
+   * Dec 4, 2026: the New navigation part shows only once the agency turns the
+   * new navigation on in Labs. Advanced sits inside Themes behind a button
+   * (proto advancedIn), and Custom code is its own section (in the menu or not).
+   * Legacy Branding shows only while the new navigation is off.
+   */
+  const newNavOn = useLabs().agencyOn;
+  const advInThemes = compact && (wlProto?.advancedIn ?? "themes") === "themes";
+  const codeInMenu = wlProto?.codeInMenu ?? true;
+  const legacyBrandOn = !newNavOn && (wlProto?.legacyLogoSection ?? true);
+  // Grouped opens on its first item, Brand details (Dec 4, 2026).
+  const [activeSec, setActiveSec] = React.useState(grouped ? "wl-details" : "wl-brand");
+  const sectionOf = (id: string) =>
+    grouped && !compact && id === "wl-advanced"
+      ? "wl-theme"
+      : legacyPage && id.startsWith("wl-legacy-")
+        ? "wl-legacy"
+        : id;
+  const off = (id: string) => tabs && activeSec !== sectionOf(id);
   // A request to open a section (Customize theme, the side menu) also picks its tab.
   React.useEffect(() => {
     if (!tabs) return;
@@ -136,21 +181,27 @@ export function WhiteLabelIdealTab({
    * section-shaped state would have to be reassembled on every save and
    * every cancel, and the count below reads more honestly off one object.
    */
+  // The brand being edited (Dec 4, 2026): its details seed the form, and Save writes them back.
+  const brandDetails = activeBrand(useBrands()).details;
   const initial = React.useMemo(
     () => ({
-      brandName: agency.name,
-      brandEmail: "korada.chowhan@gohighlevel.com",
-      brandPhone: "+1 775 980 2006",
-      privacy:
-        "http://www.freeprivacypolicy.com/live/cb4fec29-c7b0-4bd1-90d7-4e3aa62b657c",
-      terms:
-        "http://www.freeprivacypolicy.com/live/cb4fec29-c7b0-4bd1-90d7-4e3aa62b657c",
+      brandName: brandDetails.brandName,
+      brandEmail: brandDetails.brandEmail,
+      brandPhone: brandDetails.brandPhone,
+      privacy: brandDetails.privacy,
+      terms: brandDetails.terms,
     }),
-    [agency.name],
+    // Seeded once per brand; the page remounts on a switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
   );
 
   const [form, setForm] = React.useState(initial);
   const [saved, setSaved] = React.useState(initial);
+  React.useEffect(() => {
+    if (saved !== initial) setActiveDetails(saved);
+  }, [saved, initial]);
+  const [domain, setDomain] = React.useState(brandDetails.domain);
   const set = (k: keyof typeof initial, v: string) =>
     setForm((f) => ({ ...f, [k]: v }));
 
@@ -355,43 +406,47 @@ export function WhiteLabelIdealTab({
 
   // Theme and Advanced come from the branding section; frame them to match.
   const themedSlot = React.isValidElement(themeSlot)
-    ? React.cloneElement(themeSlot as React.ReactElement<{ frame?: ThemeFrame }>, {
+    ? React.cloneElement(themeSlot as React.ReactElement<{ frame?: ThemeFrame; advancedInTheme?: boolean }>, {
+        advancedInTheme: advInThemes,
         frame: (part, node, save) =>
           off(`wl-${part}`) ? null : acc ? (
             <AccordionSection
               key={`${part}-acc`}
               id={`wl-${part}`}
-              title={part === "theme" ? (grouped ? "Theming" : "Theme") : "Advanced"}
+              title={part === "theme" ? (compact ? "Themes" : grouped ? "Theming" : "Theme") : "Advanced"}
               sub={
                 part === "theme"
                   ? grouped
                     ? "Sidebar colors for the new navigation, on every sub-account."
                     : "Sidebar colors for every sub-account."
-                  : "Font, gradient, text size, corners, and item colors."
+                  : compact
+                    ? advancedSub
+                    : "Font, gradient, text size, corners, and item colors."
               }
               defaultOpen={part === "theme" || tabs}
               {...(saveTop && save ? { save } : {})}
             >
               {node(true, saveTop)}
+              {compact && part === "advanced" ? codeInAdvanced : null}
             </AccordionSection>
           ) : (
-            <div key={part} id={`wl-${part}`} className="scroll-mt-[16px]">
+            <div key={part} id={`wl-${part}`} className="flex scroll-mt-[16px] flex-col gap-[20px]">
               {node(false)}
+              {compact && part === "advanced" ? codeInAdvanced : null}
             </div>
           ),
       })
     : themeSlot;
+  // Compact: the Custom theme editor in Advanced or beside the presets (needs Advanced on to sit there).
+  const customPlace: "tab" | "advanced" | null = compact
+    ? wlProto?.customThemePlace === "advanced" && advancedOn
+      ? "advanced"
+      : "tab"
+    : null;
+  const placedThemeSlot = <CustomThemePlace.Provider value={customPlace}>{themedSlot}</CustomThemePlace.Provider>;
   // Static: the second brand is a whole flow (Ashwin scoped this to one).
-  const addBrand = (
-    <button
-      type="button"
-      disabled
-      className="motion-tap flex h-[36px] shrink-0 items-center gap-[6px] rounded-[8px] px-[12px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] opacity-60"
-    >
-      <Plus size={16} aria-hidden="true" />
-      Add brand
-    </button>
-  );
+  // Add brand lives in the brand bar above the page now (Dec 4, 2026).
+  const addBrand = null;
   // Logo and icon layout (Dec 2, 2026): side by side by default, Sidebar avatar under both.
   const layout = wlProto?.brandAssetLayout ?? "pair-below";
   const pair = layout !== "stacked";
@@ -692,6 +747,11 @@ export function WhiteLabelIdealTab({
           <div className="flex gap-[8px]">
             <input
               placeholder="yourdomain.com"
+              value={domain}
+              onChange={(e) => {
+                setDomain(e.target.value);
+                setActiveDetails({ domain: e.target.value });
+              }}
               className="h-[36px] min-w-0 flex-1 rounded-[8px] bg-pg-surface px-[11px] text-[14px] text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] outline-none placeholder:text-pg-faint"
             />
             <button
@@ -839,20 +899,48 @@ export function WhiteLabelIdealTab({
             </div>
     </>
   );
+  const legacyItems = [
+    ...(legacyBrandOn ? [{ id: "wl-legacy-brand", label: "Branding" }] : []),
+    { id: "wl-legacy-theme", label: "Theming" },
+    { id: "wl-legacy-code", label: "Custom CSS and JS" },
+  ];
+  // Brand details, Policies, and Domains first (Dec 4, 2026): they apply to both navigations.
   const groupedNav: NavEntry[] = [
-    { heading: "New navigation" },
-    { id: "wl-brand", label: "Branding" },
-    ...(themeSlot ? [{ id: "wl-theme", label: "Theming" }] : []),
-    { id: "wl-code-new", label: "Custom CSS and JS" },
-    { divider: true },
     { id: "wl-details", label: "Brand details" },
     { id: "wl-policies", label: "Policies" },
     { id: "wl-domains", label: "Domains" },
     { divider: true },
-    { heading: "Legacy navigation" },
-    { id: "wl-legacy-brand", label: "Branding" },
-    { id: "wl-legacy-theme", label: "Theming" },
-    { id: "wl-legacy-code", label: "Custom CSS and JS" },
+    ...(!newNavOn ? [] : [{ heading: "New navigation" }]),
+    ...(compact
+      ? [
+          ...(!newNavOn
+            ? []
+            : [
+                { id: "wl-brand", label: "Logos" },
+                ...(themeSlot ? [{ id: "wl-theme", label: "Themes" }] : []),
+                ...(advInThemes
+                  ? codeInMenu
+                    ? [{ id: "wl-code-new", label: "Custom code" }]
+                    : []
+                  : [{ id: "wl-advanced", label: "Advanced" }]),
+                { divider: true as const },
+              ]),
+          legacyPage
+            ? { id: "wl-legacy", label: "Legacy navigation" }
+            : { drawer: "Legacy navigation", items: legacyItems },
+        ]
+      : [
+          ...(!newNavOn
+            ? []
+            : [
+                { id: "wl-brand", label: "Branding" },
+                ...(themeSlot ? [{ id: "wl-theme", label: "Theming" }] : []),
+                { id: "wl-code-new", label: "Custom CSS and JS" },
+                { divider: true as const },
+              ]),
+          { heading: "Legacy navigation" },
+          ...legacyItems,
+        ]),
   ];
   // Branding saves only the logos; Brand details saves name, email, and phone.
   const logoSave = {
@@ -881,9 +969,36 @@ export function WhiteLabelIdealTab({
     </div>
   );
   const gp = { cards, saveTop, accordion: acc, collapsed: collapse, defaultOpen: tabs };
+  // Compact: Advanced also holds the new navigation's Custom CSS and JS (Dec 4, 2026).
+  const advancedSub = `Font, gradient, item colors${customPlace === "advanced" ? ", custom theme," : ","} and custom CSS and JS.`;
+  const codeInAdvanced = (
+    // Inside an accordion card, inset like the card's own body.
+    <div className={cn("flex flex-col gap-[12px] border-t border-pg-border pt-[16px]", acc && "px-[16px] pb-[16px]")}>
+      <div className="flex flex-col gap-[2px]">
+        <h4 className="text-[14px] leading-[20px] font-semibold text-pg-heading">Custom CSS and JS</h4>
+        <p className="text-[13px] leading-[18px] text-pg-muted">Runs on the new navigation only.</p>
+      </div>
+      {codeWarning}
+      {newCodeBlocks}
+    </div>
+  );
+  // Open at rest (Dec 4, 2026): Brand details, Policies, Domains, Logos, and Themes.
+  // Collapsed: Advanced, Custom CSS and JS, and everything under Legacy navigation.
   const groupedBody = (
     <>
-      <GroupEyebrow label="New navigation" count={newCount} first />
+      <Group key={`g-details-${sectionsMode}-${tabs}`} {...gp} defaultOpen id="wl-details" off={off("wl-details")} title="Brand details" sub="Your brand name and contact details, on both navigations." save={detailsSave}>
+        {brandFieldsNode}
+      </Group>
+      <Group key={`g-policies-${sectionsMode}-${tabs}`} {...gp} defaultOpen id="wl-policies" off={off("wl-policies")} title="Policies" sub="Linked from your sign-up and footer." save={policySave}>
+        {policiesBody}
+      </Group>
+      <Group key={`g-domains-${sectionsMode}-${tabs}`} {...gp} defaultOpen id="wl-domains" off={off("wl-domains")} title="Domains" sub="Where your platform lives.">
+        {domainsBody}
+      </Group>
+
+      {newNavOn ? (<>
+      <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
+      <GroupEyebrow label="New navigation" count={newCount} />
       <Group
         id="wl-brand"
         key={`g-brand-${sectionsMode}`}
@@ -892,7 +1007,7 @@ export function WhiteLabelIdealTab({
         accordion={acc}
         defaultOpen
         cards={cards}
-        title="Branding"
+        title={compact ? "Logos" : "Branding"}
         sub="Your logos and initials in the new navigation's sidebar."
         save={logoSave}
       >
@@ -900,29 +1015,39 @@ export function WhiteLabelIdealTab({
         {avatarNode}
       </Group>
       {themeSlot ? (
-        <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>{themedSlot}</div>
+        <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>{placedThemeSlot}</div>
       ) : null}
-      <Group key={`g-code-new-${sectionsMode}-${tabs}`} {...gp} id="wl-code-new" off={off("wl-code-new")} title="Custom CSS and JS" sub="Runs on the new navigation only.">
-        {codeWarning}
-        {newCodeBlocks}
-      </Group>
+      {!compact || advInThemes ? (
+        // Its own section (Dec 4, 2026): "Custom code" in the compact layout.
+        <Group
+          key={`g-code-new-${sectionsMode}-${tabs}`}
+          {...gp}
+          id="wl-code-new"
+          off={off("wl-code-new")}
+          title={compact ? "Custom code" : "Custom CSS and JS"}
+          sub={compact ? "CSS and JS for the new navigation only." : "Runs on the new navigation only."}
+        >
+          {codeWarning}
+          {newCodeBlocks}
+        </Group>
+      ) : themeSlot && advancedOn ? null : (
+        // Advanced theme options off: Advanced still holds Custom CSS and JS.
+        <Group key={`g-adv-code-${sectionsMode}-${tabs}`} {...gp} id="wl-advanced" off={off("wl-advanced")} title="Advanced" sub="Custom CSS and JS for the new navigation.">
+          {codeWarning}
+          {newCodeBlocks}
+        </Group>
+      )}
+      </>) : null}
 
-      <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
-      <Group key={`g-details-${sectionsMode}-${tabs}`} {...gp} id="wl-details" off={off("wl-details")} title="Brand details" sub="Your brand name and contact details, on both navigations." save={detailsSave}>
-        {brandFieldsNode}
-      </Group>
-      <Group key={`g-policies-${sectionsMode}-${tabs}`} {...gp} id="wl-policies" off={off("wl-policies")} title="Policies" sub="Linked from your sign-up and footer." save={policySave}>
-        {policiesBody}
-      </Group>
-      <Group key={`g-domains-${sectionsMode}-${tabs}`} {...gp} id="wl-domains" off={off("wl-domains")} title="Domains" sub="Where your platform lives.">
-        {domainsBody}
-      </Group>
-
-      <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
-      <GroupEyebrow label="Legacy navigation" count={oldCount} />
-      <Group key={`g-lbrand-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-brand" off={off("wl-legacy-brand")} title="Branding" sub="The logo in the legacy navigation's sidebar.">
-        <LegacyLogoField onSaved={notify} />
-      </Group>
+      <div id={legacyPage ? "wl-legacy" : undefined} className="flex scroll-mt-[16px] flex-col gap-[inherit]">
+        <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
+        <GroupEyebrow label="Legacy navigation" count={oldCount} />
+      </div>
+      {legacyBrandOn ? (
+        <Group key={`g-lbrand-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-brand" off={off("wl-legacy-brand")} title="Branding" sub="The logo in the legacy navigation's sidebar.">
+          <LegacyLogoField onSaved={notify} />
+        </Group>
+      ) : null}
       <Group key={`g-ltheme-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-theme" off={off("wl-legacy-theme")} title="Theming" sub="A light or dark sidebar for the legacy navigation.">
         <ThemeChoice value={theme} onChange={setTheme} />
         <div className="flex justify-end">
@@ -992,8 +1117,8 @@ export function WhiteLabelIdealTab({
         </div>
       ) : null}
 
-      {/* Accordions: "Add brand" sits in the Brand header instead (Nov 26, 2026). */}
-      {acc ? null : (
+      {/* Accordions: "Add brand" sits in the Brand header instead (Nov 26, 2026). Gone with the brand bar (Dec 4, 2026). */}
+      {acc || !addBrand ? null : (
       <header
         className={cn(
           "flex items-center justify-between gap-[16px]",
@@ -1009,6 +1134,11 @@ export function WhiteLabelIdealTab({
       <div className={cn(navOn && "flex items-start gap-[24px]")}>
       {navOn ? <SectionNav items={navItems} tabs={tabs} active={activeSec} onSelect={setActiveSec} /> : null}
       <div className={cn("flex min-w-0 flex-1 flex-col", (cards || acc) && (acc ? "gap-[12px]" : "gap-[20px]"))}>
+      {/* Title row (Dec 4, 2026): the brand bar sits over its right end (see WhiteLabelIdealTab). */}
+      <div className={cn("flex min-h-[40px] flex-col gap-[2px] pr-[8px]", !(cards || acc) && "pb-[16px]")}>
+        <h2 className="text-[16px] leading-[22px] font-semibold text-pg-heading">White label</h2>
+        <p className="text-[13px] leading-[18px] text-pg-muted">Your brand, domains, and how both navigations look.</p>
+      </div>
       {grouped ? groupedBody : (<>
       <Group
         id="wl-brand"
@@ -1602,7 +1732,9 @@ function SaveFooter({ save }: { save: { dirty: boolean; onCancel: () => void; on
 /** The sidebar's "Pinned" label (nav-section-label.tsx): 11px semibold, 0.4px tracking, subtle ink. */
 const SECTION_LABEL = "text-[11px] leading-[13px] font-semibold tracking-[0.4px] text-nav-fg-subtle uppercase";
 
-type NavEntry = { id: string; label: string } | { heading: string } | { divider: true };
+type NavItem = { id: string; label: string };
+/** drawer: one item that expands in place to its sub-items (Dec 4, 2026). */
+type NavEntry = NavItem | { heading: string } | { divider: true } | { drawer: string; items: NavItem[] };
 
 /** A group's label in the content column, grouped menu only (Dec 3, 2026). */
 function GroupEyebrow({ label, count, first = false }: { label: string; count: number; first?: boolean }) {
@@ -1628,9 +1760,13 @@ function SectionNav({
   active?: string;
   onSelect?: (id: string) => void;
 }) {
-  const items = entries.filter((e): e is { id: string; label: string } => "id" in e);
+  const items = entries.flatMap((e) => ("id" in e ? [e] : "drawer" in e ? e.items : []));
   const [scrollActive, setActive] = React.useState(items[0]?.id ?? "");
   const active = tabs ? (tabActive ?? "") : scrollActive;
+  // Drawers start closed and open by themselves when one of their items is active, until toggled.
+  const [drawerState, setDrawerState] = React.useState<Record<string, boolean>>({});
+  const drawerOpen = (d: { drawer: string; items: NavItem[] }) =>
+    drawerState[d.drawer] ?? d.items.some((x) => x.id === active);
   const ids = items.map((i) => i.id).join(",");
   React.useEffect(() => {
     if (tabs) return;
@@ -1657,7 +1793,7 @@ function SectionNav({
     scrollToSection(() => document.getElementById(id), OPEN_EVENT);
   };
   return (
-    <nav aria-label="White label sections" className="sticky top-[16px] hidden w-[176px] shrink-0 flex-col gap-[2px] lg:flex">
+    <nav aria-label="White label sections" className="sticky top-[calc(16px-var(--canvas-pad,24px))] hidden w-[176px] shrink-0 flex-col gap-[2px] lg:flex">
       {entries.map((i, n) =>
         "divider" in i ? (
           <span key={`d${n}`} aria-hidden="true" className="mx-[12px] my-[8px] h-px bg-pg-border" />
@@ -1665,6 +1801,34 @@ function SectionNav({
           <span key={`h${n}`} className={cn(SECTION_LABEL, "px-[12px] pt-[6px] pb-[6px]")}>
             {i.heading}
           </span>
+        ) : "drawer" in i ? (
+          <React.Fragment key={`dr${n}`}>
+            <button
+              type="button"
+              aria-expanded={drawerOpen(i)}
+              onClick={() => setDrawerState((cur) => ({ ...cur, [i.drawer]: !drawerOpen(i) }))}
+              className="motion-tap flex h-[32px] items-center justify-between gap-[8px] rounded-[6px] px-[12px] text-left text-[14px] leading-[20px] text-pg-text hover:bg-pg"
+            >
+              {i.drawer}
+              <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 text-pg-muted transition-transform", drawerOpen(i) && "rotate-180")} />
+            </button>
+            {drawerOpen(i)
+              ? i.items.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    aria-current={active === x.id ? "true" : undefined}
+                    onClick={() => go(x.id)}
+                    className={cn(
+                      "motion-tap flex h-[32px] items-center rounded-[6px] pr-[12px] pl-[24px] text-left text-[14px] leading-[20px]",
+                      active === x.id ? "bg-[var(--hr-primary-50)] font-medium text-[var(--hr-primary-700)]" : "text-pg-text hover:bg-pg",
+                    )}
+                  >
+                    {x.label}
+                  </button>
+                ))
+              : null}
+          </React.Fragment>
         ) : (
         <button
           key={i.id}

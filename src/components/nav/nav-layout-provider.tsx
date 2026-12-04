@@ -118,6 +118,8 @@ interface NavLayoutContextValue {
    * the row BEFORE it is hit rather than as a click that silently does nothing.
    */
   pinsFull: boolean;
+  /** The live pin cap — the proto `pinLimit` axis (5 or 10). Ashwin, Dec 4. */
+  pinLimit: number;
   /** Appends, per the decision: never reorders what was already there. */
   pin: (productId: string) => void;
   unpin: (productId: string) => void;
@@ -1061,8 +1063,13 @@ export function NavLayoutProvider({ children }: { children: React.ReactNode }) {
    * provider and cannot be reached from here. The model is a platform axis, not
    * a fact about templates, so the theme is where it belongs anyway.
    */
-  const { layoutModel, templateAccountSpread, getAppPlacement, navRecentsStart } =
-    useTheme().effective;
+  const {
+    layoutModel,
+    templateAccountSpread,
+    getAppPlacement,
+    navRecentsStart,
+    pinLimit,
+  } = useTheme().effective;
   /** What accounts wake up holding on a first login. See NAV_RECENTS_STARTS. */
   const start = navRecentsStart;
   /*
@@ -1440,14 +1447,15 @@ export function NavLayoutProvider({ children }: { children: React.ReactNode }) {
       groups: resolveGroups(state),
 
       isPinned: (productId) => state.pinned.includes(productId),
-      pinsFull: state.pinned.length >= PIN_LIMIT,
+      pinsFull: state.pinned.length >= pinLimit,
+      pinLimit,
 
       pin: (productId) =>
         // Silently no-op past the cap rather than growing the list: the button
         // that would call this is already disabled, so reaching here means a
         // caller that did not ask — and a limit enforced in one place is a
         // limit with a hole in it.
-        state.pinned.length >= PIN_LIMIT && !state.pinned.includes(productId)
+        state.pinned.length >= pinLimit && !state.pinned.includes(productId)
           ? undefined
           : commit(`Pinned ${labelForProduct(state, productId)}`, (s) =>
               s.pinned.includes(productId)
@@ -1465,7 +1473,7 @@ export function NavLayoutProvider({ children }: { children: React.ReactNode }) {
         const pinning = !state.pinned.includes(productId);
         // Unpinning is always allowed — the cap is on how many you may keep,
         // not on touching the ones you have.
-        if (pinning && state.pinned.length >= PIN_LIMIT) return;
+        if (pinning && state.pinned.length >= pinLimit) return;
         commit(
           pinning
             ? `Pinned ${labelForProduct(state, productId)}`
@@ -2179,6 +2187,7 @@ export function NavLayoutProvider({ children }: { children: React.ReactNode }) {
     applyToAccounts,
     plans,
     activeId,
+    pinLimit,
   ]);
 
   return <NavLayoutContext value={value}>{children}</NavLayoutContext>;

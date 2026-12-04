@@ -15,6 +15,11 @@ import { RailTooltip } from "./rail-tooltip";
  * place, or the two surfaces end up explaining the same rule differently.
  */
 export const PIN_CAP_HINT = `Max ${PIN_LIMIT} - unpin one first`;
+/** The hint at the live cap — the proto `pinLimit` axis. Ashwin, Dec 4. */
+export const pinCapHint = (limit: number) => `Max ${limit} - unpin one first`;
+export function usePinCapHint(): string {
+  return pinCapHint(useNavLayout().pinLimit);
+}
 
 /**
  * The ink a set pin is drawn in.
@@ -82,7 +87,8 @@ export function PinButton({
    */
   size?: number;
 }) {
-  const { isPinned, togglePin, pinsFull, productLabelFor } = useNavLayout();
+  const { isPinned, togglePin, pinsFull, pinLimit, productLabelFor } =
+    useNavLayout();
   const { announce } = usePinFeedback();
   const pinned = isPinned(productId);
   const pinnedInk = usePinnedInk();
@@ -101,7 +107,7 @@ export function PinButton({
        * announces itself as unavailable, and refuses in its own handler.
        */
       aria-disabled={blocked}
-      title={pinned ? "Unpin" : blocked ? PIN_CAP_HINT : "Pin"}
+      title={pinned ? "Unpin" : blocked ? pinCapHint(pinLimit) : "Pin"}
       // One name in both states; `aria-pressed` says which one it is in.
       aria-label={`Pin ${label ?? productLabelFor(productId)}`}
       aria-pressed={pinned}
@@ -139,7 +145,7 @@ export function PinButton({
   // Only when it would refuse. A tooltip on every pin would explain a control
   // whose glyph and whose title already say what it does.
   return blocked ? (
-    <RailTooltip label={PIN_CAP_HINT} placement="below">
+    <RailTooltip label={pinCapHint(pinLimit)} placement="below">
       {button}
     </RailTooltip>
   ) : (

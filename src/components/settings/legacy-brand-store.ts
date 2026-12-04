@@ -5,9 +5,9 @@
  * shape — the legacy sidebar shows whatever the agency uploaded there.
  *
  * Copied once: the first time a legacy logo exists while the new
- * navigation has no rectangle logo, it is copied into the new navigation's
- * Branding. After that the two are separate — changing either one never
- * changes the other.
+ * navigation is on in Labs and has no rectangle logo, it is copied into the
+ * new navigation's rectangle slot (Dec 4, 2026: only once Labs is on). After
+ * that the two are separate — changing either one never changes the other.
  *
  * Prototype only: module state for the session. The demo seed is proto
  * legacyLogo ("none", "wide", or "square").
@@ -17,6 +17,7 @@ import * as React from "react";
 import { agency } from "@/components/accounts/accounts-data";
 import { useBrand } from "@/components/accounts/brand-store";
 import { useBrandingOptional } from "@/components/branding/branding-provider";
+import { useLabs } from "./labs-state";
 
 const SEEDS = { none: undefined, wide: "/wordmark-acme-agency.svg", square: "/icon-acme-agency.svg" } as const;
 
@@ -29,6 +30,15 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+
+/** Raw value for a brand switch (Dec 4, 2026): undefined follows the demo seed, null is none. */
+export function getLegacyLogoRaw(): string | null | undefined {
+  return uploaded;
+}
+export function setLegacyLogoRaw(v: string | null | undefined) {
+  uploaded = v;
+  emit();
+}
 
 export function setLegacyLogo(src: string | null) {
   uploaded = src;
@@ -47,15 +57,17 @@ export function useLegacyCopied(): boolean {
   return React.useSyncExternalStore(subscribe, () => copied, () => false);
 }
 
-/** The one-time copy into the new navigation. Mounted once, in BrandingApplier. */
-export function useLegacyLogoCopy() {
+/** The one-time copy into the new navigation, once Labs turns it on. Mounted once, inside LabsProvider. */
+export function LegacyLogoCopier(): null {
   const logo = useLegacyLogo();
   const brand = useBrand();
+  const on = useLabs().agencyOn;
   const has = Boolean(brand.uploads[agency.id]?.wordmarkSrc);
   React.useEffect(() => {
-    if (copied || !logo || has) return;
+    if (copied || !on || !logo || has) return;
     copied = true;
     brand.set(agency.id, "wordmarkSrc", logo);
     emit();
-  }, [logo, has, brand]);
+  }, [on, logo, has, brand]);
+  return null;
 }

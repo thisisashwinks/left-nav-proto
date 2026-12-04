@@ -28,6 +28,7 @@ import {
   APPEARANCES,
   APPEARANCE_LABELS,
   BRAND_FONTS,
+  SHORT_FONT_IDS,
   FONT_CATEGORIES,
   FONT_CATEGORY_LABELS,
   applyPreset,
@@ -224,7 +225,8 @@ function HexField({
             onChange={(e) => {
               setDraft(null);
               const hex = normalizeHex(e.target.value);
-              if (hex) onChange(hex);
+              // The native picker can echo the value back while open; same value, no write.
+              if (hex && hex !== (value ? normalizeHex(value) : null)) onChange(hex);
             }}
             className="absolute inset-0 size-full cursor-[inherit] opacity-0"
           />
@@ -512,6 +514,9 @@ export function ExtendedThemeFields({ value, onChange, disabled }: ThemeFieldPro
   const set = (patch: Partial<ThemeExtras>) => {
     const next: ThemeExtras = { ...x, ...patch };
     for (const k of Object.keys(next) as (keyof ThemeExtras)[]) if (next[k] === undefined) delete next[k];
+    // Nothing changed: no write (a write is a new theme object, and everything downstream re-runs).
+    const keys = new Set([...Object.keys(x), ...Object.keys(next)]) as Set<keyof ThemeExtras>;
+    if ([...keys].every((k) => x[k] === next[k])) return;
     onChange({ ...value, extras: next, presetId: value.presetId });
   };
   // One row of four compact fields (Nov 25, 2026). The colour fields show
@@ -572,6 +577,13 @@ export function ExtendedThemeFields({ value, onChange, disabled }: ThemeFieldPro
  * icon, with a live preview. proto advancedLayout: "tabs" (default) shows
  * one at a time; "stacked" shows both, one after the other.
  */
+/**
+ * Where the Custom theme editor sits (Dec 4, 2026), set by White label's
+ * compact By navigation layout: "tab" beside the presets, or "advanced"
+ * inside Advanced. Null: follow proto customTheme as before.
+ */
+export const CustomThemePlace = React.createContext<"tab" | "advanced" | null>(null);
+
 export function AdvancedThemeFields({
   value,
   onChange,
@@ -579,10 +591,15 @@ export function AdvancedThemeFields({
   fontHint,
 }: ThemeFieldProps & { fontHint?: string }) {
   const layout = useBrandingOptional()?.proto.advancedLayout ?? "tabs";
-  const [tab, setTab] = React.useState<"basic" | "more">("basic");
+  const withCustom = React.useContext(CustomThemePlace) === "advanced";
+  // Merged (proto colorMerge, Dec 4, 2026): Custom theme and Item colors become one Colors tab.
+  const mergeProto = useBrandingOptional()?.proto.colorMerge ?? "grid";
+  const merge = withCustom && mergeProto !== "tabs" ? mergeProto : null;
+  const [tab, setTab] = React.useState<"basic" | "more" | "custom">("basic");
   const field = { value, onChange, disabled };
-  const basic = <AdvancedBasic {...field} {...(fontHint ? { fontHint } : {})} />;
-  const more = <ItemStateColors {...field} />;
+  const basic = <AdvancedBasic {...field} {...(fontHint ? { fontHint } : {})} gradient={!merge} />;
+  const more = merge ? <MergedColors {...field} variant={merge} /> : <ItemStateColors {...field} />;
+  const custom = withCustom && !merge ? <CustomThemeFields {...field} /> : null;
   if (layout === "stacked") {
     return (
       <div className="flex flex-col gap-[20px]">
@@ -590,10 +607,17 @@ export function AdvancedThemeFields({
           {basic}
         </AdvPart>
         <div className="border-t border-pg-border pt-[20px]">
-          <AdvPart title="Item colors" hint="Sidebar items at rest, on hover, and when selected.">
+          <AdvPart title={merge ? "Colors" : "Item colors"} hint={merge ? "Your brand color, and the sidebar's colors at rest, on hover, and when selected." : "Sidebar items at rest, on hover, and when selected."}>
             {more}
           </AdvPart>
         </div>
+        {custom ? (
+          <div className="border-t border-pg-border pt-[20px]">
+            <AdvPart title="Custom theme" hint="Set your own sidebar colors from a brand color.">
+              {custom}
+            </AdvPart>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -603,12 +627,13 @@ export function AdvancedThemeFields({
         label="Advanced options"
         tabs={[
           { id: "basic", label: "Basic" },
-          { id: "more", label: "Item colors" },
+          { id: "more", label: merge ? "Colors" : "Item colors" },
+          ...(custom ? [{ id: "custom" as const, label: "Custom theme" }] : []),
         ]}
-        value={tab}
+        value={tab === "custom" && !withCustom ? "basic" : tab}
         onChange={setTab}
       />
-      {tab === "basic" ? basic : more}
+      {tab === "basic" || (tab === "custom" && !custom) ? basic : tab === "more" ? more : custom}
     </div>
   );
 }
@@ -630,54 +655,51 @@ function useExtras(value: BrandingTheme, onChange: (t: BrandingTheme) => void) {
   const set = (patch: Partial<ThemeExtras>) => {
     const next: ThemeExtras = { ...x, ...patch };
     for (const k of Object.keys(next) as (keyof ThemeExtras)[]) if (next[k] === undefined) delete next[k];
+    // Nothing changed: no write (a write is a new theme object, and everything downstream re-runs).
+    const keys = new Set([...Object.keys(x), ...Object.keys(next)]) as Set<keyof ThemeExtras>;
+    if ([...keys].every((k) => x[k] === next[k])) return;
     onChange({ ...value, extras: next, presetId: value.presetId });
   };
   return { x, set };
 }
 
-function AdvancedBasic({ value, onChange, disabled, fontHint }: ThemeFieldProps & { fontHint?: string }) {
+function AdvancedBasic({
+  value,
+  onChange,
+  disabled,
+  fontHint,
+  gradient = true,
+}: ThemeFieldProps & { fontHint?: string; gradient?: boolean }) {
   const { x, set } = useExtras(value, onChange);
-  // One row (Dec 3, 2026): fixed-width controls, gradient as a plain switch — no card.
+  /*
+   * Dec 4, 2026: three even columns, each control with its own hint under it,
+   * instead of odd fixed widths and one stray hint. The window gradient moved
+   * to Colors when the colors are merged (`gradient` false); otherwise it
+   * closes this tab as its own row.
+   */
+  const hint = (t: string) => <p className="text-[13px] leading-[18px] text-pg-muted">{t}</p>;
   return (
-    <div className="flex flex-col gap-[8px]">
-      <div className="flex flex-wrap items-end gap-x-[16px] gap-y-[16px]">
-        <div className="flex w-[240px] flex-col gap-[4px]">
+    <div className="flex flex-col gap-[16px]">
+      <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-[4px]">
           <FieldLabel>Font</FieldLabel>
           <FontField value={value} onChange={onChange} {...(disabled !== undefined ? { disabled } : {})} bare />
+          {hint(fontHint ?? "For the sidebar, rail, and top bar.")}
         </div>
-        <div className="w-[140px]">
-          <ExtraSelect
-            id="adv-font-size"
-            label="Text size"
-            value={x.fontSize}
-            options={EXTRA_FONT_SIZES}
-            onChange={(fontSize) => set({ fontSize })}
-            disabled={disabled}
-          />
+        <div className="flex min-w-0 flex-col gap-[4px]">
+          <ExtraSelect id="adv-font-size" label="Text size" value={x.fontSize} options={EXTRA_FONT_SIZES} onChange={(fontSize) => set({ fontSize })} disabled={disabled} />
+          {hint("Sidebar item labels.")}
         </div>
-        <div className="w-[140px]">
-          <ExtraSelect
-            id="adv-radius"
-            label="Corner radius"
-            value={x.radius}
-            options={EXTRA_RADII}
-            onChange={(radius) => set({ radius })}
-            disabled={disabled}
-          />
-        </div>
-        <div className="flex flex-col gap-[4px]">
-          <FieldLabel>Window gradient</FieldLabel>
-          <div className="flex h-[36px] items-center">
-            <Switch
-              label="Window gradient"
-              checked={value.gradient}
-              {...(disabled !== undefined ? { disabled } : {})}
-              onChange={(gradient) => onChange({ ...value, gradient })}
-            />
-          </div>
+        <div className="flex min-w-0 flex-col gap-[4px]">
+          <ExtraSelect id="adv-radius" label="Corner radius" value={x.radius} options={EXTRA_RADII} onChange={(radius) => set({ radius })} disabled={disabled} />
+          {hint("Sidebar items and highlights.")}
         </div>
       </div>
-      {fontHint ? <p className="text-[13px] leading-[18px] text-pg-muted">{fontHint}</p> : null}
+      {gradient ? (
+        <div className="border-t border-pg-border pt-[16px]">
+          <GradientField value={value} onChange={onChange} {...(disabled !== undefined ? { disabled } : {})} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -695,12 +717,25 @@ const STATE_FIELDS: Record<StateKey, { bg?: keyof ThemeExtras; text: keyof Theme
 };
 
 /** Sidebar item colors per state (Dec 3, 2026): a grid of hex fields. The sidebar itself is the preview. */
-function ItemStateColors({ value, onChange, disabled }: ThemeFieldProps) {
+function ItemStateColors({
+  value,
+  onChange,
+  disabled,
+  cellFor,
+  extraRows = [],
+}: ThemeFieldProps & {
+  /** Replaces a cell (merged colors, Dec 4, 2026): e.g. Default background is the sidebar color. */
+  cellFor?: (state: StateKey, part: "bg" | "text" | "icon") => React.ReactNode | undefined;
+  /** More rows under Selected, e.g. Rail. */
+  extraRows?: { id: string; label: string; cells: [React.ReactNode, React.ReactNode, React.ReactNode] }[];
+}) {
   const { x, set } = useExtras(value, onChange);
   const d = useNavStateDefaults();
   const def = (k: keyof ThemeExtras): string | null => d[k] ?? null;
   const val = (k: keyof ThemeExtras) => (x[k] as string | undefined) ?? def(k);
   const cell = (state: StateKey, part: "bg" | "text" | "icon") => {
+    const custom = cellFor?.(state, part);
+    if (custom !== undefined) return custom;
     const k = STATE_FIELDS[state][part];
     if (!k) {
       return (
@@ -748,6 +783,19 @@ function ItemStateColors({ value, onChange, disabled }: ThemeFieldProps) {
                 {cell(r.id, "bg")}
                 {cell(r.id, "text")}
                 {cell(r.id, "icon")}
+              </div>
+            ))}
+            {extraRows.map((r) => (
+              <div
+                key={r.id}
+                role="group"
+                aria-label={`${r.label} colors`}
+                className="grid grid-cols-1 gap-[8px] @[520px]:grid-cols-[72px_repeat(3,minmax(0,1fr))] @[520px]:items-center @[520px]:gap-x-[12px]"
+              >
+                <span className="text-[14px] leading-[20px] font-medium text-pg-heading">{r.label}</span>
+                {r.cells[0]}
+                {r.cells[1]}
+                {r.cells[2]}
               </div>
             ))}
           </div>
@@ -818,7 +866,8 @@ function useNavStateDefaults(): Partial<Record<keyof ThemeExtras, string>> {
     };
     probe.remove();
     for (const f of had) root.dataset[f] = "";
-    setD(out);
+    // Only when a default actually moved, so a theme write doesn't always cost another render.
+    setD((cur) => ((Object.keys(out) as (keyof typeof out)[]).every((k) => cur[k] === out[k]) ? cur : out));
   }, [live]);
   return d;
 }
@@ -1558,8 +1607,8 @@ function ThemeCodeField({ value, onChange, disabled }: ThemeFieldProps) {
  * Custom theme tab: one brand colour drives light and dark; fine-tune then
  * sets exact colours for the mode on screen; the theme code carries all six.
  */
-export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps) {
-  const uid = React.useId();
+/** The custom theme's derived colors for the mode on screen, and a setter for one. */
+function useFineColors({ value, onChange }: ThemeFieldProps) {
   const { proto } = useBranding();
   const mode = useModeFor(value);
   const d = React.useMemo(
@@ -1572,12 +1621,15 @@ export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps
     rail: d.rail.bg,
     topbar: d.topbar.bg,
   };
-  const setFine = (k: FineKey, hex: string) =>
-    onChange({
-      ...value,
-      presetId: null,
-      fine: { ...value.fine, [mode]: { ...value.fine?.[mode], [k]: hex } },
-    });
+  const fineWith = (k: FineKey, hex: string) => ({ ...value.fine, [mode]: { ...value.fine?.[mode], [k]: hex } });
+  const setFine = (k: FineKey, hex: string) => onChange({ ...value, presetId: null, fine: fineWith(k, hex) });
+  return { mode, shown, setFine, fineWith };
+}
+
+export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps) {
+  const uid = React.useId();
+  const { proto } = useBranding();
+  const { mode, shown, setFine } = useFineColors({ value, onChange });
   const keys: FineKey[] = value.together ? ["sidebar", "accent", "rail"] : ["sidebar", "topbar", "accent", "rail"];
   const modeLabel = mode === "dark" ? "Dark" : "Light";
 
@@ -1629,8 +1681,288 @@ export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps
           Top bar matches sidebar
         </label>
       </div>
+      {/* Theme code (Dec 4, 2026): hidden unless proto themeCode is on. */}
+      {proto.themeCode ? (
+        <>
+          <div className="h-px bg-pg-border" />
+          <ThemeCodeField value={value} onChange={onChange} disabled={disabled} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------- */
+/* Custom theme and item colors, merged (Dec 4, 2026)                       */
+/* ---------------------------------------------------------------------- */
+
+/**
+ * One "Colors" area instead of the Custom theme and Item colors tabs
+ * (proto colorMerge):
+ *  one       Brand color, then Sidebar · Accent · Rail, then the state grid,
+ *            where Default and Selected backgrounds point at Sidebar and Accent.
+ *  grid      Brand color, then one grid: Default background is the sidebar,
+ *            Selected background is the accent. Rail and Top bar below it.
+ *  finetune  Brand color only; "Fine-tune colors" opens the grid, with Rail
+ *            as a 4th row (default).
+ * Theme code at the end only with proto themeCode.
+ */
+/** `hex` moved toward white (dark colors) or black (light ones), enough to read as a separate surface. */
+function shadeOff(hex: string): string {
+  const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
+  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const dark = readableOn(hex) === "#ffffff";
+  const out = rgb.map((c) => Math.round(dark ? c + (255 - c) * 0.18 : c * 0.9));
+  return "#" + out.map((c) => c.toString(16).padStart(2, "0")).join("");
+}
+
+/** White or near-black, whichever reads better on `hex`. */
+function readableOn(hex: string): string {
+  const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const l = 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
+  return l > 0.4 ? "#101828" : "#ffffff";
+}
+
+export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldProps & { variant: "one" | "grid" | "finetune" }) {
+  const uid = React.useId();
+  const { proto } = useBranding();
+  const { mode, shown, setFine, fineWith } = useFineColors({ value, onChange });
+  const [open, setOpen] = React.useState(false);
+  const x = value.extras ?? {};
+  /*
+   * Dec 4, 2026: the brand color IS the sidebar's background (proto
+   * brandColorRole "sidebar", default) — what people expect when they change
+   * it. "seed": the earlier model, where it seeds a derived sidebar.
+   * Top bar (proto topbarControl): "Top bar matches sidebar" (default), or its
+   * own field like Rail. Matching keeps the top bar's color in step with
+   * every sidebar change; unmatching gives it the plain app top bar.
+   */
+  const asSidebar = (proto.brandColorRole ?? "sidebar") === "sidebar";
+  const topField = (proto.topbarControl ?? "field") === "field";
+  const matched = !topField && value.together;
+  const plainTop = mode === "dark" ? "#101828" : "#ffffff";
+  /** Fine colors with the sidebar set, and the top bar with it while they match. */
+  const withSidebar = (hex: string) => {
+    const f = fineWith("sidebar", hex);
+    return matched ? { ...f, [mode]: { ...f[mode], topbar: hex } } : f;
+  };
+  const brandField = (
+    <div className="flex flex-col gap-[4px]">
+      <FieldLabel
+        htmlFor={`${uid}-brand`}
+        hint={
+          asSidebar
+            ? "Your sidebar's background. Text, hover, and selected colors follow."
+            : variant === "finetune"
+              ? "Pick 1 color and the whole sidebar follows."
+              : "Pick 1 color and everything below follows. Fine-tune any of it."
+        }
+      >
+        Brand color
+      </FieldLabel>
+      <div className="max-w-[360px]">
+      <HexField
+        id={`${uid}-brand`}
+        label="Brand"
+        value={asSidebar ? shown.sidebar : value.brand}
+        disabled={disabled}
+        onChange={(hex) => {
+          // A new brand color re-derives everything: drop fine-tuned colors and item overrides.
+          if (!hex) return;
+          // Keep font size and corners; only the item colors re-derive.
+          const { textColor: _a, iconColor: _b, hoverBg: _c, hoverText: _d, hoverIcon: _e, selectedBg: _f, selectedText: _g, selectedIcon: _h, ...keep } = x;
+          void [_a, _b, _c, _d, _e, _f, _g, _h];
+          // The selected item needs to stand off the sidebar: a shade lighter on dark, darker on light.
+          const accent = shadeOff(hex);
+          // A new brand color starts the top bar on it too (its own row can change it after).
+          const fine = asSidebar ? { [mode]: { sidebar: hex, accent, ...(matched || topField ? { topbar: hex } : {}) } } : {};
+          onChange({ ...value, brand: hex, accent: null, fine, extras: keep, chrome: { style: "brand" }, presetId: null });
+        }}
+      />
+      </div>
+    </div>
+  );
+  const pointer = (to: string) => (
+    <span className="flex h-[36px] items-center text-[13px] leading-[18px] text-pg-muted">Same as {to}</span>
+  );
+  const fineCell = (k: "sidebar" | "accent" | "rail" | "topbar", label: string, extraKey?: keyof ThemeExtras) => (
+    <HexField
+      id={`${uid}-cell-${k}`}
+      label={label}
+      value={(extraKey ? (x[extraKey] as string | undefined) : undefined) ?? shown[k]}
+      disabled={disabled}
+      onChange={(hex) => {
+        if (!hex) return;
+        // Selected background is the accent: set both so the field shows exactly what was picked,
+        // and keep its text and icon readable on it unless they were set by hand.
+        const readable = readableOn(hex);
+        onChange({
+          ...value,
+          presetId: null,
+          fine: k === "sidebar" ? withSidebar(hex) : fineWith(k, hex),
+          ...(k === "topbar" ? { together: false } : {}),
+          ...(extraKey
+            ? {
+                extras: {
+                  ...x,
+                  [extraKey]: hex,
+                  ...(extraKey === "selectedBg"
+                    ? { selectedText: x.selectedText ?? readable, selectedIcon: x.selectedIcon ?? readable }
+                    : {}),
+                },
+              }
+            : {}),
+        });
+      }}
+    />
+  );
+  const fromTheme = <span className="flex h-[36px] items-center text-[13px] leading-[18px] text-pg-muted">From theme</span>;
+  const topbarCell = fineCell("topbar", "Top bar background");
+  const together = topField ? null : (
+    <label className={cn("flex items-center gap-[8px] text-[14px] leading-[20px] text-pg-heading", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+      <input
+        type="checkbox"
+        checked={value.together}
+        disabled={disabled}
+        onChange={(e) => {
+          const on = e.target.checked;
+          const surfaces = Object.fromEntries(CHROME_SURFACES.map((s) => [s, { ...value.chrome }])) as Record<ChromeSurface, SurfaceChoice>;
+          // On: the top bar takes the sidebar's color. Off: back to the plain top bar.
+          const fine = fineWith("topbar", on ? shown.sidebar : plainTop);
+          onChange({ ...value, together: on, surfaces, fine, presetId: null });
+        }}
+        className="size-[16px] shrink-0 cursor-[inherit] rounded-[4px] accent-[var(--hr-primary-600)]"
+      />
+      Top bar matches sidebar
+    </label>
+  );
+  const code = proto.themeCode ? (
+    <>
       <div className="h-px bg-pg-border" />
       <ThemeCodeField value={value} onChange={onChange} disabled={disabled} />
+    </>
+  ) : null;
+  const modeWord = mode === "dark" ? "dark" : "light";
+  // Window gradient lives with the colors when they're merged (Dec 4, 2026).
+  const gradientRow = (
+    <>
+      <div className="h-px bg-pg-border" />
+      <GradientField value={value} onChange={onChange} {...(disabled !== undefined ? { disabled } : {})} />
+    </>
+  );
+
+  if (variant === "one") {
+    return (
+      <div className="flex flex-col gap-[16px]">
+        {brandField}
+        <div className="h-px bg-pg-border" />
+        <div className="flex flex-col gap-[12px]">
+          <FieldLabel hint={`The ${modeWord} sidebar's base colors.`}>Base colors</FieldLabel>
+          <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-3">
+            {(["sidebar", "accent", "rail", "topbar"] as const)
+              .filter((k) => !(asSidebar && k === "sidebar") && (k !== "topbar" || topField))
+              .map((k) => (
+                <div key={k} className="flex flex-col gap-[4px]">
+                  <span className="text-[13px] leading-[18px] text-pg-text">{FINE_LABELS[k]}</span>
+                  {k === "topbar" ? (
+                    topbarCell
+                  ) : (
+                    <HexField
+                      id={`${uid}-base-${k}`}
+                      label={FINE_LABELS[k]}
+                      value={shown[k]}
+                      disabled={disabled}
+                      onChange={(h) => h && (k === "sidebar" ? onChange({ ...value, presetId: null, fine: withSidebar(h) }) : setFine(k, h))}
+                    />
+                  )}
+                </div>
+              ))}
+          </div>
+          {together}
+        </div>
+        <div className="h-px bg-pg-border" />
+        <div className="flex flex-col gap-[12px]">
+          <FieldLabel hint="Sidebar items at rest, on hover, and when selected.">Item colors</FieldLabel>
+          <ItemStateColors
+            value={value}
+            onChange={onChange}
+            disabled={disabled}
+            cellFor={(state, part) =>
+              part === "bg" && state === "default"
+                ? pointer(asSidebar ? "brand color" : "Sidebar")
+                : part === "bg" && state === "selected"
+                  ? pointer("Accent")
+                  : undefined
+            }
+          />
+        </div>
+        {gradientRow}
+        {code}
+      </div>
+    );
+  }
+
+  const grid = (
+    <ItemStateColors
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      cellFor={(state, part) =>
+        part === "bg" && state === "default"
+          ? asSidebar
+            ? pointer("brand color")
+            : fineCell("sidebar", "Sidebar background")
+          : part === "bg" && state === "selected"
+            ? fineCell("accent", "Selected background", "selectedBg")
+            : undefined
+      }
+      extraRows={[
+        // Rail is a row of the grid (Dec 4, 2026), like Top bar.
+        { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background"), fromTheme, fromTheme] as [React.ReactNode, React.ReactNode, React.ReactNode] },
+        ...(topField ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, fromTheme, fromTheme] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
+      ]}
+    />
+  );
+
+  if (variant === "grid") {
+    return (
+      <div className="flex flex-col gap-[16px]">
+        {brandField}
+        <div className="h-px bg-pg-border" />
+        <div className="flex flex-col gap-[12px]">
+          {grid}
+          {together}
+        </div>
+        {gradientRow}
+        {code}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-[16px]">
+      {brandField}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="motion-tap flex w-fit items-center gap-[4px] text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline"
+      >
+        Fine-tune colors
+        <ChevronDown size={16} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div className="flex flex-col gap-[12px]">
+          {grid}
+          {together}
+        </div>
+      ) : null}
+      {gradientRow}
+      {code}
     </div>
   );
 }
@@ -1751,9 +2083,15 @@ export function FontField({
   useStylesheet(googleFontsHref([current]));
 
   const q = (query ?? "").trim().toLowerCase();
+  const short = useBrandingOptional()?.proto.fontSet === "short";
   const matches = React.useMemo(
-    () => BRAND_FONTS.filter((f) => !q || f.label.toLowerCase().includes(q) || FONT_CATEGORY_LABELS[f.category].toLowerCase().includes(q)),
-    [q],
+    () =>
+      BRAND_FONTS.filter(
+        (f) =>
+          (!short || SHORT_FONT_IDS.includes(f.id) || f.id === value.font) &&
+          (!q || f.label.toLowerCase().includes(q) || FONT_CATEGORY_LABELS[f.category].toLowerCase().includes(q)),
+      ),
+    [q, short, value.font],
   );
   const groups = FONT_CATEGORIES.map((c) => ({ c, fonts: matches.filter((f) => f.category === c) })).filter((g) => g.fonts.length);
   const flat = groups.flatMap((g) => g.fonts);
@@ -1963,7 +2301,9 @@ export function ThemePicker({
   const field = { value, onChange, disabled };
   const [tabState, setTab] = React.useState<ThemeTab>(value.presetId ? "themes" : "custom");
   const suggested = useLogoThemeSuggestions();
-  const customOn = useBranding().proto.customTheme;
+  const place = React.useContext(CustomThemePlace);
+  const protoCustom = useBranding().proto.customTheme;
+  const customOn = place ? place === "tab" : protoCustom;
   const tab: ThemeTab = customOn ? tabState : "themes";
   return (
     <div className="flex flex-col gap-[12px]">

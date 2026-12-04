@@ -899,7 +899,8 @@ export interface BrandingProto {
   /** Red dashed border on a failed logo check: inside the crop stage (default) or outside it (Dec 2, 2026). */
   failBorder: "inside" | "outside";
   /** Square logo in the rectangle slot (Dec 3, 2026): no callout, both buttons in the footer (default); button inside the callout; or callout + footer buttons. */
-  squareCallout: "none" | "inline" | "footer";
+  /** simple (Dec 4, 2026, default): no Keep / Use choice; Save logo keeps it as the rectangle logo. */
+  squareCallout: "simple" | "none" | "inline" | "footer";
   /** Logo upload fields (Dec 2, 2026): two (rectangle + square, default) or one that the modal sorts. */
   logoFields: "two" | "one";
   /** Logo quality flag mark in the sidebar header (Dec 2, 2026): a dot (default) or a triangle. */
@@ -968,6 +969,38 @@ export interface BrandingProto {
    * "flat" (default) is the current single list.
    */
   wlMenu: "grouped" | "flat";
+  /** By navigation layout (Dec 4, 2026): compact = Logos, Themes, Advanced (CSS and JS inside), legacy in one item; full = Branding, Theming, Custom CSS and JS. */
+  wlGroupStyle: "compact" | "full";
+  /** Compact layout: the Custom theme editor as a tab beside the presets, or inside Advanced (Dec 4, 2026). */
+  customThemePlace: "tab" | "advanced";
+  /** Compact layout: Legacy navigation as a drawer that expands to its 3 items, or one item that opens all 3 (Dec 4, 2026). */
+  legacyMenu: "drawer" | "page";
+  /** Compact: Advanced inside Themes behind an "Advanced controls" button, with Custom code its own section (default); or Advanced as its own section holding CSS and JS (Dec 4, 2026). */
+  advancedIn: "themes" | "section";
+  /** Compact, Advanced in Themes: Custom code in the side menu, or only as a section on the page (Dec 4, 2026). */
+  codeInMenu: boolean;
+  /** Labs new navigation off (Dec 4, 2026): the By navigation page minus New navigation (default), or the original White label page with its "run on the new navigation" switch. */
+  labsOffPage: "grouped" | "original";
+  /** Legacy navigation › Branding (Dec 4, 2026): shown only while the new navigation is off in Labs. Off: never shown. */
+  legacyLogoSection: boolean;
+  /** Multiple brands (Dec 4, 2026): each brand has its own logos, themes, and custom code on both navigations. Off: only details, domains, and policies. */
+  brandsLinked: boolean;
+  /** Which brand the sidebar shows: the one being edited, or the default (put back on leaving White label). */
+  brandSidebar: "edited" | "default";
+  /** Add new brand asks for a name and domain in a modal first. Off: creates an empty brand at once. */
+  brandAddModal: boolean;
+  /** Set as default and Delete: in a ⋮ menu beside the dropdown (default), or inside the dropdown on each brand row (Dec 4, 2026). */
+  brandActions: "menu" | "dropdown";
+  /** Custom theme and Item colors in Advanced (Dec 4, 2026): separate tabs, or merged into one Colors tab (one / grid / finetune). See MergedColors. */
+  colorMerge: "tabs" | "one" | "grid" | "finetune";
+  /** The theme code field (copy or paste a theme). Hidden by default (Dec 4, 2026). */
+  themeCode: boolean;
+  /** Font picker (Dec 4, 2026): every font, grouped by style (default), or a short list of 8. */
+  fontSet: "full" | "short";
+  /** Colors tab: the brand color is the sidebar's background (default), or a seed the sidebar is derived from (Dec 4, 2026). */
+  brandColorRole: "sidebar" | "seed";
+  /** Colors tab: the top bar follows a "Top bar matches sidebar" checkbox (default), or has its own color field like Rail (Dec 4, 2026). */
+  topbarControl: "checkbox" | "field";
   /** Advanced theme options (Dec 3, 2026): Basic and More tabs (default), or everything stacked. */
   advancedLayout: "tabs" | "stacked";
   /** Demo: the logo the agency already had on the legacy navigation (Dec 3, 2026). */
@@ -1051,8 +1084,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   agencyIconShape: "square",
   subIconShape: "circle",
   iconEdge: "gray-50",
-  // Minimal by default; Advanced is a prototype option (Dec 3, 2026).
-  themeSet: "minimal",
+  // Advanced by default (Dec 4, 2026); the window gradient still starts off.
+  themeSet: "advanced",
   advancedOpens: "inline",
   resetControl: "toggle",
   logoGuide: "accordion",
@@ -1072,7 +1105,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   logoFlagMark: "dot",
   settingsFlagMark: "dot",
   logoFields: "two",
-  squareCallout: "none",
+  squareCallout: "simple",
   failBorder: "inside",
   avatarPlace: "below",
   subAvatarEdit: false,
@@ -1093,7 +1126,23 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   logoAutoFix: false,
   customTheme: false,
   themeFromLogo: false,
-  wlMenu: "flat", // Current menu stays the default (Dec 3, 2026); grouped is the option.
+  wlMenu: "grouped", // By navigation is the default (Dec 4, 2026); the flat menu is the option.
+  wlGroupStyle: "compact",
+  customThemePlace: "advanced",
+  legacyMenu: "page", // One item, no submenu (Dec 4, 2026); the drawer is the option.
+  advancedIn: "themes",
+  codeInMenu: true,
+  labsOffPage: "grouped",
+  legacyLogoSection: true,
+  brandsLinked: true,
+  brandSidebar: "edited",
+  brandAddModal: false,
+  brandActions: "menu",
+  colorMerge: "grid",
+  themeCode: false,
+  fontSet: "full",
+  brandColorRole: "sidebar",
+  topbarControl: "field",
   advancedLayout: "tabs",
   legacyLogo: "none",
   fixNotePlacement: "row",
@@ -1379,27 +1428,49 @@ export function deriveChrome(
  * shell plane and on every opaque chrome layer with `fixed` attachment, so
  * each shows its slice of the same sheet.
  *
- * The sister colour: hue turned ~40° (toward the accent's family on a grey
- * sidebar, or it would sweep grey to grey), more saturated, lightness moved
- * only inside the band where the nav's ink still reads (dark: up to L38;
- * light: a pastel no darker than L84). A white or near-white sidebar starts
- * from a light tint rather than white — white-to-near-white was the first
- * cut's "it doesn't do anything".
+ * Redone Dec 4, 2026, to match Slack (screens: Aubergine with the gradient
+ * on). Slack keeps the theme's OWN hue and sweeps lightness and saturation:
+ * the top-left of the frame glows a little brighter and richer, the bottom
+ * settles a little deeper. The old cut turned the hue ~40°, which is why a
+ * blue theme drifted to purple — that read as "the gradient is broken".
+ *
+ *  dark sidebar   glow (L+7, more saturated) → the colour → deeper (L−6)
+ *  light sidebar  an accent wash over the colour (so white and grey sidebars
+ *                 still show it) → the colour → a whisper of accent
+ *
+ * Both ends stay inside the band where the nav's ink still reads (a dark
+ * sidebar brightens only up to L45; a light one stays at L84 or above), so
+ * text, hover, and selected keep their contrast.
  */
 export function windowGradient(bg: string, accent: string): string {
+  /*
+   * Reworked Dec 4, 2026, to Ashwin's read of Slack: the theme's own colour
+   * stays the field, and the sidebar's bottom-left and top-right corners
+   * deepen by just 1–2 tonal steps (think blue-100 → blue-300), blended in
+   * soft pools, with a few degrees of hue drift for life. Same theme, richer
+   * corners — light themes visibly too.
+   *
+   * The sheet is pinned to the viewport (`fixed`), so the pools are placed in
+   * window coordinates: the sidebar column ends near x = 320px.
+   */
   const [h0, s0, l] = toHsl(bg);
-  const grey = s0 < 12;
-  const base = grey ? toHsl(accent)[0] : h0;
-  const turn = (d: number) => (base + d + 360) % 360;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-  if (!isLightSurface(bg)) {
-    const s = clamp(s0 + 20, 40, 80);
-    const endL = clamp(l + 14, 18, 38);
-    return `linear-gradient(155deg, ${bg} 0%, ${fromHsl(turn(18), (s0 + s) / 2, (l + endL) / 2)} 50%, ${fromHsl(turn(40), s, endL)} 100%)`;
-  }
-  const s = clamp(Math.max(s0, 55) + 10, 55, 80);
-  const start = grey || l > 95 ? fromHsl(base, 70, 95) : bg;
-  return `linear-gradient(155deg, ${start} 0%, ${fromHsl(turn(20), s, Math.min(l, 91))} 50%, ${fromHsl(turn(40), s, Math.min(l - 4, 85))} 100%)`;
+  const light = isLightSurface(bg);
+  // A near-grey sidebar (Default, white) borrows the accent's hue, softly, so its shade isn't just grey.
+  const [ah, as] = toHsl(accent);
+  const grey = s0 < 10;
+  const hue = (grey ? ah : h0) + 6;
+  const sat = grey ? clamp(as * 0.45, 18, 45) : clamp(s0 + (light ? 12 : 8), 0, 90);
+  // 1–2 steps deeper: about 14 points on a light sidebar (still light enough for dark ink),
+  // about 8 on a dark one (never down to muddy black).
+  const deepL = light ? clamp(l - 14, 58, 100) : clamp(l - 8, 7, 100);
+  const deep = fromHsl(((hue % 360) + 360) % 360, sat, deepL);
+  const pool = (at: string, size: string) => `radial-gradient(${size} at ${at}, ${deep} 0%, transparent 100%)`;
+  return [
+    pool("0% 100%", "ellipse 520px 70vh"),
+    pool("320px 0%", "ellipse 420px 55vh"),
+    `linear-gradient(${bg}, ${bg})`,
+  ].join(", ");
 }
 
 /** "system" → the device's answer. */
@@ -1470,6 +1541,9 @@ const g = (
 });
 const SERIF_TAIL = "ui-serif, Georgia, serif";
 const MONO_TAIL = "ui-monospace, Menlo, monospace";
+
+/** The short font list (proto fontSet "short", Dec 4, 2026): familiar, readable picks. */
+export const SHORT_FONT_IDS: readonly string[] = ["inter", "system", "roboto", "open-sans", "lato", "poppins", "montserrat", "merriweather"];
 
 export const BRAND_FONTS: readonly BrandFont[] = [
   { id: "inter", label: "Inter", category: "sans", stack: `var(--font-inter), ${SANS_TAIL}` },

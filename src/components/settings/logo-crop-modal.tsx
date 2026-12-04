@@ -211,7 +211,8 @@ export function LogoCropModal({
   // Any failed check: a red dashed border round the crop stage too (Dec 2, 2026).
   const failed = !!(assist && file && checks.some((c) => c.ok === false));
   const canDelete = !!(assist && proto?.cropDelete);
-  const squareInWide = !!(assist?.onUseAsIcon && kind === "wide" && file && aspect < 1.4);
+  // Simplified (proto squareCallout "simple", Dec 4, 2026, default): no Keep / Use choice — Save logo saves it as the rectangle logo.
+  const squareInWide = !!(assist?.onUseAsIcon && kind === "wide" && file && aspect < 1.4) && proto?.squareCallout !== "simple";
   /*
    * Square-in-rectangle layout (proto squareCallout, Dec 3, 2026):
    *  none    no callout; both buttons on the footer's right (default)

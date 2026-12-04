@@ -414,6 +414,22 @@
 :root[data-branding="on"][data-branding-gradient="on"] [data-page-column] [data-header-theme] {
   --hdr-bg: transparent !important;
 }
+/* On the sheet (Dec 4, 2026, as Slack): hover is a wash of the ink, not an
+   opaque patch of the start colour, so the gradient runs through it. The
+   selected row keeps its solid fill — that is what keeps it readable. */
+:root[data-branding="on"][data-branding-gradient="on"] :is([data-nav-column], [data-account-rail], [data-page-column] > [data-header-theme]) {
+  --nav-hover: color-mix(in srgb, var(--bc-fg) 8%, transparent) !important;
+  --nav-active: color-mix(in srgb, var(--bc-fg) 12%, transparent) !important;
+  --nav-rail-hover: color-mix(in srgb, var(--bc-fg) 10%, transparent) !important;
+}
+/* Search and Ask AI fields: a frosted panel on the sheet, like Slack's top
+   search, so they read as fields rather than holes in the frame. */
+/* The sidebar's own colour, part see-through: its ink was tuned for it, on a
+   light sidebar or a dark one, whatever the app's mode. */
+:root[data-branding="on"][data-branding-gradient="on"] [data-nav-column] .ai-entry {
+  background-color: color-mix(in srgb, var(--bc-bg) 62%, transparent);
+  box-shadow: inset 0 0 0 1px var(--bc-line) !important;
+}
 
 /* ─── Font (Nov 19) ────────────────────────────────────────────────────── */
 
