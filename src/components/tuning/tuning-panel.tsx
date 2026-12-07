@@ -4716,7 +4716,7 @@ function BrandingSection({
       </Note>
       <Toggle
         label="Themes from logo"
-        checked={proto.themeFromLogo}
+        checked={proto.themeFromLogo ?? true}
         onChange={(themeFromLogo) => setProto({ themeFromLogo })}
         keywords={`themes from logo suggested recommended coupled decoupled logo colors multicolor rainbow ${kw}`}
       />

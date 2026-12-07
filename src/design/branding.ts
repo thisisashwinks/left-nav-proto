@@ -1076,8 +1076,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customizeTarget: "white-label-section",
   moreOptions: "more-options",
   applyConfirm: true,
-  // Off for now (Dec 1, 2026); the Switchyard onboarding switch turns it back on.
-  onboarding: false,
+  // On by default (Dec 7, 2026).
+  onboarding: true,
   layoutTheme: "separate",
   combinedTheme: "edit-card",
   paletteOpens: "inline",
@@ -1130,7 +1130,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   headerInset: 0,
   logoAutoFix: false,
   customTheme: false,
-  themeFromLogo: false,
+  themeFromLogo: true, // Suggested from the logo by default (Dec 7, 2026); the toggle turns it off.
   wlMenu: "grouped", // By navigation is the default (Dec 4, 2026); the flat menu is the option.
   wlGroupStyle: "compact",
   customThemePlace: "advanced",

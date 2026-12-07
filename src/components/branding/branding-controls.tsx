@@ -328,7 +328,7 @@ const NO_COLORS: string[] = [];
  * the minimal theme set only the light ones (Nov 24, 2026).
  */
 export function useLogoThemeSuggestions(): BrandingPreset[] {
-  const on = useBrandingOptional()?.proto.themeFromLogo ?? false;
+  const on = useBrandingOptional()?.proto.themeFromLogo ?? true;
   const palette = useAgencyLogoPalette(on);
   // Decoupled (default, Dec 3, 2026): no suggestions, just the 8 themes.
   return React.useMemo(() => (on ? logoSuggestionThemes(palette) : []), [on, palette]);
@@ -352,7 +352,7 @@ export function useAgencyLogoPalette(on = true): LogoPalette | null {
 
 /** One line under the themes saying what the logo gave (Dec 3, 2026), or null. */
 export function LogoThemeNote() {
-  const on = useBrandingOptional()?.proto.themeFromLogo ?? false;
+  const on = useBrandingOptional()?.proto.themeFromLogo ?? true;
   const palette = useAgencyLogoPalette(on);
   if (!on) return null;
   const kind = logoThemeCase(palette);
