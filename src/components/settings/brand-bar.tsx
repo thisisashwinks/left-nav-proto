@@ -26,7 +26,7 @@ import { DEFAULT_THEME, withAgencyTheme } from "@/design/branding";
 import { Modal } from "@/components/page/modal";
 import { cn } from "@/lib/utils";
 import { useCustomCode } from "./custom-code-store";
-import { getLegacyLogoRaw, setLegacyLogoRaw } from "./legacy-brand-store";
+import { getLegacyLogoRaw, setLegacyLogoRaw, useLegacyLogo } from "./legacy-brand-store";
 import {
   MAX_BRANDS,
   addBrand,
@@ -35,6 +35,7 @@ import {
   setDefaultBrand,
   switchTo,
   useBrands,
+  type Brand,
   type BrandLook,
 } from "./brands-store";
 
@@ -158,6 +159,18 @@ export function BrandBar() {
   const doomed = brands.find((b) => b.id === confirmDelete) ?? null;
   // Actions in the dropdown itself instead of a ⋮ menu (proto brandActions, Dec 4, 2026).
   const inDropdown = (proto.brandActions ?? "menu") === "dropdown";
+  // Each brand's logo in the dropdown (Dec 7, 2026): the one being edited is in the live stores, the others in their snapshot.
+  const liveUpload = useBrand().uploads[agency.id];
+  const liveLegacy = useLegacyLogo();
+  const logoOf = (b: Brand): BrandLogo => {
+    const look = b.id === activeId ? null : b.look;
+    const up = b.id === activeId ? liveUpload : look && look !== "blank" ? look.upload : undefined;
+    const legacy = b.id === activeId ? liveLegacy : look && look !== "blank" ? (look.legacyLogo ?? undefined) : undefined;
+    if (up?.logoSrc) return { src: up.logoSrc, wide: false };
+    if (up?.wordmarkSrc) return { src: up.wordmarkSrc, wide: true };
+    if (legacy) return { src: legacy, wide: true };
+    return null;
+  };
   /*
    * Dec 4, 2026: 1 brand → only Add new brand. 2 brands (the limit) → the
    * count, the dropdown, and ⋮; no Add (there's no room for another).
@@ -180,6 +193,7 @@ export function BrandBar() {
         align={inDropdown ? "right" : "left"}
         trigger={(open) => (
           <span className="flex h-[36px] min-w-[220px] items-center gap-[8px] rounded-[8px] bg-pg-surface px-[12px] text-[14px] font-medium text-pg-heading shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg">
+            <BrandMark logo={logoOf(active)} name={active.details.brandName} size={20} />
             <span className="min-w-0 flex-1 truncate text-left">{nameOf(active.details.brandName)}</span>
             {isDefault ? <DefaultChip /> : null}
             <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 text-pg-muted transition-transform", open && "rotate-180")} />
@@ -207,6 +221,7 @@ export function BrandBar() {
                   className="flex min-w-0 flex-1 items-center gap-[8px] rounded-[6px] py-[8px] pl-[12px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--hr-primary-600)]"
                 >
                   <Check size={16} aria-hidden="true" className={cn("shrink-0 text-[var(--hr-primary-600)]", b.id !== activeId && "invisible")} />
+                  <BrandMark logo={logoOf(b)} name={b.details.brandName} size={32} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-[14px] leading-[20px] font-medium text-pg-heading">{nameOf(b.details.brandName)}</span>
                     <span className="truncate text-[13px] leading-[18px] text-pg-muted">{b.details.domain || "No domain yet"}</span>
@@ -253,8 +268,9 @@ export function BrandBar() {
                   close();
                   go(b.id);
                 }}
-                className="flex w-[300px] items-center gap-[12px] rounded-[6px] px-[12px] py-[8px] text-left hover:bg-pg"
+                className="flex w-[320px] items-center gap-[12px] rounded-[6px] px-[12px] py-[8px] text-left hover:bg-pg"
               >
+                <BrandMark logo={logoOf(b)} name={b.details.brandName} size={32} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-[14px] leading-[20px] font-medium text-pg-heading">{nameOf(b.details.brandName)}</span>
                   <span className="truncate text-[13px] leading-[18px] text-pg-muted">{b.details.domain || "No domain yet"}</span>
@@ -357,6 +373,38 @@ export function BrandBar() {
         </Modal>
       ) : null}
     </div>
+  );
+}
+
+type BrandLogo = { src: string; wide: boolean } | null;
+
+/**
+ * A brand's logo in the dropdown: the square icon in a tile, else the wide
+ * logo's left end in the same tile, else the brand's initial.
+ */
+function BrandMark({ logo, name, size }: { logo: BrandLogo; name: string; size: 20 | 32 }) {
+  const box = size === 32 ? "h-[32px] rounded-[6px]" : "h-[20px] rounded-[4px]";
+  if (logo) {
+    // Same square tile for every brand so names line up. A wide logo shows its left end, where its icon usually sits.
+    return (
+      <span
+        aria-hidden="true"
+        className={cn(box, "flex shrink-0 items-center overflow-hidden bg-white shadow-[inset_0_0_0_1px_var(--pg-border)]", logo.wide ? (size === 32 ? "justify-start py-[6px] pl-[4px]" : "justify-start py-[4px] pl-[2px]") : "justify-center")}
+        style={{ width: size }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logo.src} alt="" className={logo.wide ? "h-full w-auto max-w-none" : "size-full object-cover"} />
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(box, "flex shrink-0 items-center justify-center bg-pg font-semibold text-pg-muted shadow-[inset_0_0_0_1px_var(--pg-border)]", size === 32 ? "text-[13px]" : "text-[11px]")}
+      style={{ width: size }}
+    >
+      {nameOf(name).charAt(0).toUpperCase()}
+    </span>
   );
 }
 

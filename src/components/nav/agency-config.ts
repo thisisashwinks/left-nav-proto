@@ -326,7 +326,7 @@ export const agencySettingsBucket: AgencyBucket = {
   icon: Settings,
   children: [
     child("agency-my-profile", "My profile", CircleUser, "Your own account and sign-in."),
-    child("agency-company", "Company", Building2, "Who the agency is, and how it is branded.", [
+    child("agency-company", "Company setup", Building2, "Who the agency is, and how it is branded.", [
       l3("Basic details", ClipboardList),
       l3("White label", Brush),
       l3("Advanced settings", Settings),

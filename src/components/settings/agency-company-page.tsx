@@ -87,7 +87,7 @@ export function AgencyCompanyPage({ agency }: { agency: Account }) {
       <header>
         {showTitle ? (
           <>
-            <PageTitle title="Company" className="text-[20px] leading-[28px] font-semibold text-pg-heading" />
+            <PageTitle title="Company setup" className="text-[20px] leading-[28px] font-semibold text-pg-heading" />
             {showDesc ? (
               <p className="mt-[2px] text-[13px] leading-[18px] text-pg-muted">
                 Who the agency is, and how it is branded.

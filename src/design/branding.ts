@@ -1135,7 +1135,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   wlGroupStyle: "compact",
   customThemePlace: "advanced",
   legacyMenu: "page", // One item, no submenu (Dec 4, 2026); the drawer is the option.
-  advancedIn: "themes",
+  advancedIn: "section", // Own section by default (Dec 7, 2026); the button inside Themes is the option.
   codeInMenu: true,
   labsOffPage: "grouped",
   legacyLogoSection: true,

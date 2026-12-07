@@ -136,7 +136,7 @@ function WhiteLabelIdealBody({
    * Legacy Branding shows only while the new navigation is off.
    */
   const newNavOn = useLabs().agencyOn;
-  const advInThemes = compact && (wlProto?.advancedIn ?? "themes") === "themes";
+  const advInThemes = compact && (wlProto?.advancedIn ?? "section") === "themes";
   const codeInMenu = wlProto?.codeInMenu ?? true;
   const legacyBrandOn = !newNavOn && (wlProto?.legacyLogoSection ?? true);
   // Grouped opens on its first item, Brand details (Dec 4, 2026).

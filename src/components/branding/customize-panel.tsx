@@ -743,7 +743,8 @@ export function BrandingThemeSection({
           {/* No inner "Theme" label: the section or accordion header names it (Dec 2, 2026). */}
           <div className="flex flex-col gap-[16px]">
             <ThemePicker {...field} columns={4} />
-            {isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
+            {/* Contrast warnings live in Advanced when it's its own section (Dec 7, 2026). */}
+            {!inTheme || isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
           </div>
           {/* Advanced is its own section below Theme now (Nov 26, 2026). */}
           {inTheme ? (
@@ -781,6 +782,7 @@ export function BrandingThemeSection({
             <AdvancedWrap bare={bare} open={advOpen} onToggle={() => setAdvOpen((o) => !o)}>
               {/* Basic and Item colors (Dec 3, 2026). */}
               <AdvancedThemeFields {...field} fontHint={reach("font")} />
+              {isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
               {door.changed && canEdit && !hideFooter ? (
                 <div className="flex justify-end gap-[12px] border-t border-pg-border pt-[12px]">
                   <button
