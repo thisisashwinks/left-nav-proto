@@ -130,6 +130,8 @@ export const ROUTE_THEMES: Record<string, Partial<ThemeState>> = {
    */
   // Featured products off for now (Dec 1, 2026); coachmarks off again (Dec 8, 2026).
   "/": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
+  // Font picks (Dec 8, 2026): the main URL's look, with a font panel on top.
+  "/fonts": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
   "/coachmarks": { navTourStyle: "flows" },
   "/tour": { navTourStyle: "flows" },
   // With the tours on but already closed, so Learn about new Sidebar shows.

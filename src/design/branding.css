@@ -510,3 +510,25 @@
 :root[data-brx-sel-icon] [data-nav-row][aria-current="page"] {
   --nav-icon: var(--brx-sel-icon) !important;
 }
+
+/* ─── Font picks (/fonts, Dec 8, 2026) ─────────────────────────────────────
+   The candidate font on the navigation (rail, sidebar, top bar, and the
+   flyouts and menus they portal), or the whole app. Set by FontPicksPanel. */
+:root[data-font-preview="nav"] :is([data-nav-column], [data-account-rail], [data-header-theme], [data-nav-theme]),
+:root[data-font-preview="nav"] :is([data-nav-column], [data-account-rail], [data-header-theme], [data-nav-theme]) * {
+  --font-sans: var(--fp-font) !important;
+  font-family: var(--fp-font) !important;
+}
+:root[data-font-preview="app"] {
+  --font-sans: var(--fp-font) !important;
+  --font-heading: var(--fp-font) !important;
+}
+:root[data-font-preview="app"] body,
+:root[data-font-preview="app"] body * {
+  font-family: var(--fp-font) !important;
+}
+/* The panel itself stays in Inter, so it doesn't change as you click. */
+:root[data-font-preview] [data-font-picks],
+:root[data-font-preview] [data-font-picks] *:not([data-font-sample]) {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important;
+}
