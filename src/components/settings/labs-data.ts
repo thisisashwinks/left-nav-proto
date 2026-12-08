@@ -201,6 +201,23 @@ export const AGENCY_FLAGS: readonly LabsFlag[] = [
     liveIn: 46,
     live: true,
   },
+  /*
+   * Dec 8, 2026: the new navigation's own white label — logos, themes,
+   * advanced, and custom CSS and JS. Needs the flag above. Turning it on
+   * copies the legacy CSS and JS into the new navigation's own fields; turning
+   * it off goes back. About 45 days, then on for everyone. Its name drops
+   * "and branding" when proto navFlagScope leaves logos out (see labs-page).
+   */
+  {
+    id: "nav-branding",
+    name: "Customize theming and branding for the new navigation",
+    headline: "Customize theming and branding for the new navigation",
+    blurb:
+      "Your own logos, themes, advanced colors, and custom CSS and JS for the new navigation. Turning this on copies your current custom CSS and JS into the new navigation's own fields, and your legacy navigation keeps its code. Needs the new navigation turned on. Turn it off any time to go back.",
+    state: "available",
+    liveIn: 45,
+    live: true,
+  },
   {
     id: "snapshot-deps",
     name: "Snapshot asset dependencies",

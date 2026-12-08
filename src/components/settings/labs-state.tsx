@@ -34,6 +34,14 @@ export interface LabsState {
   /** The agency's own sidebar. On, it is the new nav. */
   agencyOn: boolean;
   setAgencyOn: (on: boolean) => void;
+  /**
+   * The second agency flag (Dec 8, 2026): customize theming and branding for
+   * the new navigation. Only ever true while `agencyOn` is — it can't be on
+   * without the new navigation. Default on, so the prototype opens on the
+   * full White label page.
+   */
+  brandingOn: boolean;
+  setBrandingOn: (on: boolean) => void;
   /** Per sub-account, by account id. Absent means the default below. */
   access: Record<string, AccountAccess>;
   setAccess: (next: Record<string, AccountAccess>) => void;
@@ -106,6 +114,8 @@ export const SEEDED_LEGACY = ["brightpath", "fadeco"] as const;
 const LabsContext = React.createContext<LabsState>({
   agencyOn: true,
   setAgencyOn: () => {},
+  brandingOn: true,
+  setBrandingOn: () => {},
   access: {},
   setAccess: () => {},
   trial: null,
@@ -119,6 +129,7 @@ const LabsContext = React.createContext<LabsState>({
 
 export function LabsProvider({ children }: { children: React.ReactNode }) {
   const [agencyOn, setAgencyOn] = React.useState(true);
+  const [brandingRaw, setBrandingOn] = React.useState(true);
   const [access, setAccess] = React.useState<Record<string, AccountAccess>>(
     () =>
       Object.fromEntries(
@@ -153,6 +164,8 @@ export function LabsProvider({ children }: { children: React.ReactNode }) {
        */
       agencyOn: agencyOn || trial === "agency",
       setAgencyOn,
+      brandingOn: (agencyOn || trial === "agency") && brandingRaw,
+      setBrandingOn,
       access,
       setAccess,
       userOn,
@@ -185,7 +198,7 @@ export function LabsProvider({ children }: { children: React.ReactNode }) {
         return userOn[id] ?? row.enabled;
       },
     }),
-    [agencyOn, access, userOn, setUserOn, trial],
+    [agencyOn, brandingRaw, access, userOn, setUserOn, trial],
   );
 
   return <LabsContext value={value}>{children}</LabsContext>;

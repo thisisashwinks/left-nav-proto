@@ -986,6 +986,29 @@ export interface BrandingProto {
   codeInMenu: boolean;
   /** Labs new navigation off (Dec 4, 2026): the By navigation page minus New navigation (default), or the original White label page with its "run on the new navigation" switch. */
   labsOffPage: "grouped" | "original";
+  /**
+   * What the Labs flag "Customize theming and branding for the new
+   * navigation" unlocks (Dec 8, 2026). "all": Logos, Themes, Advanced, and
+   * Custom code. "themes": the new navigation alone brings Logos; the flag
+   * adds Themes, Advanced, and Custom code.
+   */
+  navFlagScope?: "all" | "themes";
+  /** Advanced › Font size as Small, Medium, and Large ("tshirt", default) or pixel values (Dec 8, 2026). */
+  fontSizeStyle?: "tshirt" | "px";
+  /** "Only for new navigation" beside the Themes and Advanced headings: a tag (default) or text after a dash. */
+  newNavMark?: "tag" | "text";
+  /** "Platform-wide … coming soon" in the Themes and Advanced descriptions. */
+  comingSoonNote?: boolean;
+  /** The legacy navigation part says it will be deprecated: a tag (default), a sentence, or nothing. */
+  legacyDeprecation?: "tag" | "text" | "off";
+  /** Custom CSS and JS inside Advanced: behind a button (default) or in its own accordion; closed either way. */
+  advCodeStyle?: "button" | "accordion";
+  /** Copy the legacy CSS and JS into the new navigation's empty fields when the Labs flag turns on. Off by default (Dec 8, 2026): it's a talking point, not shown. */
+  copyLegacyCode?: boolean;
+  /** Help when a color fails contrast (Dec 8, 2026): "flags" on failing cells with passing shades (default), "fix" a Fix colors button in the warning, "both", or "off". */
+  contrastHelp?: "flags" | "fix" | "both" | "off";
+  /** A Figma-style picker on every color swatch, with the contrast ratio at the top. On by default. */
+  contrastPicker?: boolean;
   /** Legacy navigation › Branding (Dec 4, 2026): shown only while the new navigation is off in Labs. Off: never shown. */
   legacyLogoSection: boolean;
   /** Multiple brands (Dec 4, 2026): each brand has its own logos, themes, and custom code on both navigations. Off: only details, domains, and policies. */
@@ -1076,8 +1099,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customizeTarget: "white-label-section",
   moreOptions: "more-options",
   applyConfirm: true,
-  // On by default (Dec 7, 2026).
-  onboarding: true,
+  // Off by default again (Dec 8, 2026); the toggle turns it on.
+  onboarding: false,
   layoutTheme: "separate",
   combinedTheme: "edit-card",
   paletteOpens: "inline",
@@ -1137,7 +1160,16 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   legacyMenu: "page", // One item, no submenu (Dec 4, 2026); the drawer is the option.
   advancedIn: "section", // Own section by default (Dec 7, 2026); the button inside Themes is the option.
   codeInMenu: true,
-  labsOffPage: "grouped",
+  labsOffPage: "original", // The original page while the new navigation's flag is off (Dec 8, 2026).
+  navFlagScope: "all",
+  fontSizeStyle: "tshirt",
+  newNavMark: "tag",
+  comingSoonNote: true,
+  legacyDeprecation: "tag",
+  advCodeStyle: "button",
+  copyLegacyCode: false,
+  contrastHelp: "flags",
+  contrastPicker: true,
   legacyLogoSection: true,
   brandsLinked: true,
   brandSidebar: "edited",
@@ -1145,7 +1177,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   brandActions: "menu",
   colorMerge: "grid",
   themeCode: false,
-  fontSet: "full",
+  fontSet: "short", // The short list by default (Dec 8, 2026); the full list is the option.
   brandColorRole: "sidebar",
   topbarControl: "field",
   advancedLayout: "tabs",
@@ -1420,7 +1452,14 @@ export function deriveChrome(
   const topbar = own(tokensFor(topbarBg, accent, mode), ex.topbarText, ex.topbarIcon);
 
   const issues: ContrastIssue[] = [];
-  for (const [k, t] of [["rail", rail], ["sidebar", sidebar], ["topbar", topbar]] as const) {
+  // Checked as painted (Dec 8, 2026): hand-set item colors count, so a fix clears its warning.
+  const sidebarSeen: SurfaceTokens = {
+    ...sidebar,
+    ...(ex.textColor ? { fg: ex.textColor } : {}),
+    ...(ex.selectedBg ? { selBg: ex.selectedBg } : {}),
+    ...(ex.selectedText ? { selFg: ex.selectedText } : {}),
+  };
+  for (const [k, t] of [["rail", rail], ["sidebar", sidebarSeen], ["topbar", topbar]] as const) {
     const text = contrast(t.fg, t.bg);
     if (text < 4.5) issues.push({ surface: k, what: "text", ratio: text, min: 4.5 });
     const sel = contrast(t.selFg, t.selBg);

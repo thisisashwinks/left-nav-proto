@@ -17,7 +17,7 @@ import * as React from "react";
 import { agency } from "@/components/accounts/accounts-data";
 import { useBrand } from "@/components/accounts/brand-store";
 import { useBrandingOptional } from "@/components/branding/branding-provider";
-import { useLabs } from "./labs-state";
+import { useNewNavAccess } from "./new-nav-access";
 
 const SEEDS = { none: undefined, wide: "/wordmark-acme-agency.svg", square: "/icon-acme-agency.svg" } as const;
 
@@ -61,7 +61,8 @@ export function useLegacyCopied(): boolean {
 export function LegacyLogoCopier(): null {
   const logo = useLegacyLogo();
   const brand = useBrand();
-  const on = useLabs().agencyOn;
+  // When the New navigation part has Logos (Dec 8, 2026): with the Labs flag, or with the new navigation alone if the flag leaves logos out.
+  const on = useNewNavAccess().menu !== "none";
   const has = Boolean(brand.uploads[agency.id]?.wordmarkSrc);
   React.useEffect(() => {
     if (copied || !on || !logo || has) return;

@@ -28,6 +28,8 @@ import { accounts as ALL_ACCOUNTS, agency as SEED_AGENCY } from "@/components/ac
 import { useTheme } from "@/components/theme/theme-provider";
 import { useBrand } from "@/components/accounts/brand-store";
 import { useLabs } from "./labs-state";
+import { useNewNavAccess } from "./new-nav-access";
+import { NewNavCodeToggleRow } from "./new-nav-code-toggle";
 import { useCustomCode } from "./custom-code-store";
 import { BrandAssetRow } from "./logo-upload-field";
 import { Field, HeaderSave } from "./white-label-parts";
@@ -135,7 +137,14 @@ function WhiteLabelIdealBody({
    * (proto advancedIn), and Custom code is its own section (in the menu or not).
    * Legacy Branding shows only while the new navigation is off.
    */
-  const newNavOn = useLabs().agencyOn;
+  /*
+   * Dec 8, 2026: two Labs flags. The New navigation part needs "Customize
+   * theming and branding for the new navigation" (menu "full"); with proto
+   * navFlagScope "themes", the new navigation alone brings Logos ("logos").
+   */
+  const navAccess = useNewNavAccess();
+  const newNavOn = navAccess.menu !== "none";
+  const newNavFull = navAccess.menu === "full";
   const advInThemes = compact && (wlProto?.advancedIn ?? "section") === "themes";
   const codeInMenu = wlProto?.codeInMenu ?? true;
   const legacyBrandOn = !newNavOn && (wlProto?.legacyLogoSection ?? true);
@@ -414,14 +423,16 @@ function WhiteLabelIdealBody({
               key={`${part}-acc`}
               id={`wl-${part}`}
               title={part === "theme" ? (compact ? "Themes" : grouped ? "Theming" : "Theme") : "Advanced"}
+              {...(grouped ? { titleExtra: newNavMark } : {})}
               sub={
-                part === "theme"
+                (part === "theme"
                   ? grouped
                     ? "Sidebar colors for the new navigation, on every sub-account."
                     : "Sidebar colors for every sub-account."
                   : compact
                     ? advancedSub
-                    : "Font, gradient, text size, corners, and item colors."
+                    : "Font, gradient, font size, corners, and item colors.") +
+                (grouped && soonNote ? (part === "theme" ? " Platform-wide theming is coming soon." : " Platform-wide options are coming soon.") : "")
               }
               defaultOpen={part === "theme" || tabs}
               {...(saveTop && save ? { save } : {})}
@@ -812,7 +823,7 @@ function WhiteLabelIdealBody({
     <>
             <CodeBlock
               label="Custom CSS"
-              sub="Customize the platform with CSS"
+              sub="Customize the platform with CSS."
               value={newCss}
               onChange={setNewCss}
               action={
@@ -826,7 +837,7 @@ function WhiteLabelIdealBody({
             />
             <CodeBlock
               label="Custom JS"
-              sub="Customize the platform with JS"
+              sub="Customize the platform with JS."
               value={newJs}
               onChange={setNewJs}
               action={
@@ -844,7 +855,7 @@ function WhiteLabelIdealBody({
     <>
             <CodeBlock
               label="Custom CSS"
-              sub="Customize the platform with CSS"
+              sub="Customize the platform with CSS."
               value={oldCss}
               onChange={setOldCss}
               action={
@@ -858,7 +869,7 @@ function WhiteLabelIdealBody({
             />
             <CodeBlock
               label="Custom JS"
-              sub="Customize the platform with JS"
+              sub="Customize the platform with JS."
               value={oldJs}
               onChange={setOldJs}
               action={
@@ -917,8 +928,10 @@ function WhiteLabelIdealBody({
             ? []
             : [
                 { id: "wl-brand", label: "Logos" },
-                ...(themeSlot ? [{ id: "wl-theme", label: "Themes" }] : []),
-                ...(advInThemes
+                ...(newNavFull && themeSlot ? [{ id: "wl-theme", label: "Themes" }] : []),
+                ...(!newNavFull
+                  ? []
+                  : advInThemes
                   ? codeInMenu
                     ? [{ id: "wl-code-new", label: "Custom code" }]
                     : []
@@ -934,8 +947,8 @@ function WhiteLabelIdealBody({
             ? []
             : [
                 { id: "wl-brand", label: "Branding" },
-                ...(themeSlot ? [{ id: "wl-theme", label: "Theming" }] : []),
-                { id: "wl-code-new", label: "Custom CSS and JS" },
+                ...(newNavFull && themeSlot ? [{ id: "wl-theme", label: "Theming" }] : []),
+                ...(newNavFull ? [{ id: "wl-code-new", label: "Custom CSS and JS" }] : []),
                 { divider: true as const },
               ]),
           { heading: "Legacy navigation" },
@@ -970,17 +983,35 @@ function WhiteLabelIdealBody({
   );
   const gp = { cards, saveTop, accordion: acc, collapsed: collapse, defaultOpen: tabs };
   // Compact: Advanced also holds the new navigation's Custom CSS and JS (Dec 4, 2026).
-  const advancedSub = `Font, gradient, item colors${customPlace === "advanced" ? ", custom theme," : ","} and custom CSS and JS.`;
+  /*
+   * Dec 8, 2026: Themes and Advanced say they're only for the new navigation
+   * (a tag, or text after a dash), so nobody reads them as platform-wide; the
+   * legacy part says it's going away (a tag, a sentence, or nothing).
+   */
+  const soonNote = wlProto?.comingSoonNote ?? true;
+  const newNavMark =
+    (wlProto?.newNavMark ?? "tag") === "tag" ? (
+      <Tag tone="primary">Only for new navigation</Tag>
+    ) : (
+      <span className="font-normal text-pg-muted">– only for new navigation</span>
+    );
+  const legacyDep = wlProto?.legacyDeprecation ?? "tag";
+  const legacyMark = legacyDep === "tag" ? <Tag tone="warning">Deprecating in the coming months</Tag> : null;
+  // Dec 8, 2026 copy. "and themes" only while the custom theme lives in Advanced.
+  const advancedSub =
+    customPlace === "advanced"
+      ? "Customize fonts, gradients, item colors and themes. Add custom CSS and JS."
+      : "Customize fonts, gradients and item colors. Add custom CSS and JS.";
+  /*
+   * Inside Advanced, closed until asked for (Dec 8, 2026), so it doesn't read
+   * as part of the Basic and Colors tabs above it: a button (default) or its
+   * own small accordion (proto advCodeStyle).
+   */
   const codeInAdvanced = (
-    // Inside an accordion card, inset like the card's own body.
-    <div className={cn("flex flex-col gap-[12px] border-t border-pg-border pt-[16px]", acc && "px-[16px] pb-[16px]")}>
-      <div className="flex flex-col gap-[2px]">
-        <h4 className="text-[14px] leading-[20px] font-semibold text-pg-heading">Custom CSS and JS</h4>
-        <p className="text-[13px] leading-[18px] text-pg-muted">Runs on the new navigation only.</p>
-      </div>
+    <AdvancedCode style={wlProto?.advCodeStyle ?? "button"} inset={acc}>
       {codeWarning}
       {newCodeBlocks}
-    </div>
+    </AdvancedCode>
   );
   // Open at rest (Dec 4, 2026): Brand details, Policies, Domains, Logos, and Themes.
   // Collapsed: Advanced, Custom CSS and JS, and everything under Legacy navigation.
@@ -1014,10 +1045,10 @@ function WhiteLabelIdealBody({
         {logosNode}
         {avatarNode}
       </Group>
-      {themeSlot ? (
+      {newNavFull && themeSlot ? (
         <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>{placedThemeSlot}</div>
       ) : null}
-      {!compact || advInThemes ? (
+      {!newNavFull ? null : !compact || advInThemes ? (
         // Its own section (Dec 4, 2026): "Custom code" in the compact layout.
         <Group
           key={`g-code-new-${sectionsMode}-${tabs}`}
@@ -1025,14 +1056,14 @@ function WhiteLabelIdealBody({
           id="wl-code-new"
           off={off("wl-code-new")}
           title={compact ? "Custom code" : "Custom CSS and JS"}
-          sub={compact ? "CSS and JS for the new navigation only." : "Runs on the new navigation only."}
+          sub="This only runs on the new navigation."
         >
           {codeWarning}
           {newCodeBlocks}
         </Group>
       ) : themeSlot && advancedOn ? null : (
         // Advanced theme options off: Advanced still holds Custom CSS and JS.
-        <Group key={`g-adv-code-${sectionsMode}-${tabs}`} {...gp} id="wl-advanced" off={off("wl-advanced")} title="Advanced" sub="Custom CSS and JS for the new navigation.">
+        <Group key={`g-adv-code-${sectionsMode}-${tabs}`} {...gp} id="wl-advanced" off={off("wl-advanced")} title="Advanced" sub="Custom CSS and JS. This only runs on the new navigation.">
           {codeWarning}
           {newCodeBlocks}
         </Group>
@@ -1041,7 +1072,10 @@ function WhiteLabelIdealBody({
 
       <div id={legacyPage ? "wl-legacy" : undefined} className="flex scroll-mt-[16px] flex-col gap-[inherit]">
         <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
-        <GroupEyebrow label="Legacy navigation" count={oldCount} />
+        <GroupEyebrow label="Legacy navigation" count={oldCount} extra={legacyMark} />
+        {legacyDep === "text" ? (
+          <p className="px-[2px] text-[13px] leading-[18px] text-pg-muted">The legacy navigation will be deprecated in the coming months.</p>
+        ) : null}
       </div>
       {legacyBrandOn ? (
         <Group key={`g-lbrand-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-brand" off={off("wl-legacy-brand")} title="Branding" sub="The logo in the legacy navigation's sidebar.">
@@ -1055,6 +1089,7 @@ function WhiteLabelIdealBody({
         </div>
       </Group>
       <Group key={`g-lcode-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-code" off={off("wl-legacy-code")} title="Custom CSS and JS" sub="Runs on the legacy navigation only.">
+        {navAccess.legacyToggle ? <LegacyToggleRow /> : null}
         {codeWarning}
         {legacyCodeBlocks}
       </Group>
@@ -1634,8 +1669,11 @@ function AccordionSection({
   defaultOpen = false,
   action,
   save,
+  titleExtra,
   children,
 }: {
+  /** Beside the title, e.g. the "Only for new navigation" tag (Dec 8, 2026). */
+  titleExtra?: React.ReactNode;
   /** Save and Cancel in the header (proto wlSavePlace "top"): a HeaderSave. */
   save?: React.ReactNode;
   action?: React.ReactNode;
@@ -1674,7 +1712,10 @@ function AccordionSection({
           className="motion-tap flex min-w-0 flex-1 items-center gap-[12px] py-[14px] pl-[16px] text-left"
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-[16px] leading-[24px] font-semibold text-pg-heading">{title}</span>
+            <span className="flex flex-wrap items-center gap-x-[8px] text-[16px] leading-[24px] font-semibold text-pg-heading">
+              {title}
+              {titleExtra}
+            </span>
             <span className="block text-[13px] leading-[18px] text-pg-muted">{sub}</span>
           </span>
         </button>
@@ -1737,10 +1778,13 @@ type NavItem = { id: string; label: string };
 type NavEntry = NavItem | { heading: string } | { divider: true } | { drawer: string; items: NavItem[] };
 
 /** A group's label in the content column, grouped menu only (Dec 3, 2026). */
-function GroupEyebrow({ label, count, first = false }: { label: string; count: number; first?: boolean }) {
+function GroupEyebrow({ label, count, first = false, extra }: { label: string; count: number; first?: boolean; extra?: React.ReactNode }) {
   return (
-    <div className={cn("flex items-baseline justify-between gap-[12px] px-[2px]", first ? "pb-[2px]" : "pt-[12px] pb-[2px]")}>
-      <span className={SECTION_LABEL}>{label}</span>
+    <div className={cn("flex items-center justify-between gap-[12px] px-[2px]", first ? "pb-[2px]" : "pt-[12px] pb-[2px]")}>
+      <span className="flex min-w-0 items-center gap-[8px]">
+        <span className={SECTION_LABEL}>{label}</span>
+        {extra}
+      </span>
       <span className="text-[12px] leading-[16px] text-pg-muted">
         {count} sub-account{count === 1 ? "" : "s"}
       </span>
@@ -1868,4 +1912,86 @@ function useSameSquare(icon: string | undefined, wordmark: string | undefined): 
     };
   }, [icon, wordmark, key]);
   return Boolean(icon && wordmark && res?.key === key && res.ok);
+}
+
+/**
+ * The old switch, while the new navigation is on without its own CSS and JS
+ * (Dec 8, 2026). Saves on its own, like the editors below it.
+ */
+function LegacyToggleRow() {
+  const code = useCustomCode();
+  const [draft, setDraft] = React.useState(code.onNewNav);
+  return (
+    <div className="flex flex-col gap-[12px] rounded-[8px] p-[12px] shadow-[inset_0_0_0_1px_var(--pg-border)]">
+      <NewNavCodeToggleRow on={draft} onChange={setDraft} />
+      {draft !== code.onNewNav ? (
+        <div className="flex justify-end">
+          <SectionSave what="new navigation switch" dirty onSave={() => code.setOnNewNav(draft)} onCancel={() => setDraft(code.onNewNav)} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A small status tag beside a heading (Dec 8, 2026). */
+function Tag({ tone, children }: { tone: "primary" | "warning"; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[20px] shrink-0 items-center rounded-full px-[8px] text-[12px] leading-[16px] font-medium tracking-normal normal-case",
+        tone === "primary"
+          ? "bg-[var(--hr-primary-50)] text-[var(--hr-primary-700)] shadow-[inset_0_0_0_1px_var(--hr-primary-200)]"
+          : "bg-[var(--hr-warning-50)] text-[var(--hr-warning-700)] shadow-[inset_0_0_0_1px_var(--hr-warning-200)]",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** The new navigation's Custom CSS and JS inside Advanced, closed by default (Dec 8, 2026). */
+function AdvancedCode({ style, inset, children }: { style: "button" | "accordion"; inset: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false);
+  const body = (
+    <div className="flex flex-col gap-[12px]">
+      <p className="text-[13px] leading-[18px] text-pg-muted">This only runs on the new navigation.</p>
+      {children}
+    </div>
+  );
+  if (style === "button") {
+    return (
+      <div className={cn("flex flex-col gap-[12px] border-t border-pg-border pt-[16px]", inset && "px-[16px] pb-[16px]")}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="motion-tap flex h-[36px] w-fit items-center gap-[6px] rounded-[8px] px-[12px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg"
+        >
+          <Code size={16} aria-hidden="true" className="text-pg-muted" />
+          Custom CSS and JS
+          <ChevronDown size={16} aria-hidden="true" className={cn("text-pg-muted transition-transform", open && "rotate-180")} />
+        </button>
+        {open ? <div className="motion-panel-in">{body}</div> : null}
+      </div>
+    );
+  }
+  return (
+    <div className={cn("border-t border-pg-border pt-[16px]", inset && "px-[16px] pb-[16px]")}>
+      <div className="rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border)]">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={cn("motion-tap flex w-full items-center gap-[12px] rounded-[8px] px-[12px] py-[10px] text-left hover:bg-pg", open && "rounded-b-none shadow-[inset_0_-1px_0_0_var(--pg-border)]")}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] leading-[20px] font-semibold text-pg-heading">Custom CSS and JS</span>
+            <span className="block text-[13px] leading-[18px] text-pg-muted">This only runs on the new navigation.</span>
+          </span>
+          <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 text-pg-muted transition-transform", open && "rotate-180")} />
+        </button>
+        {open ? <div className="motion-panel-in flex flex-col gap-[12px] p-[12px]">{children}</div> : null}
+      </div>
+    </div>
+  );
 }

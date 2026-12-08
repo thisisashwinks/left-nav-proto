@@ -14,6 +14,8 @@ import { useBranding } from "@/components/branding/branding-provider";
 import { CodeEditorField } from "./code-editor-field";
 import { cn } from "@/lib/utils";
 import { Section, Field } from "./white-label-parts";
+import { useNewNavAccess } from "./new-nav-access";
+import { NewNavCodeSection } from "./new-nav-code-toggle";
 import { WhiteLabelSplit } from "./white-label-split";
 import { BrandBar } from "./brand-bar";
 import { activeBrand, setActiveDetails, useBrands } from "./brands-store";
@@ -44,10 +46,10 @@ import { WhiteLabelIdealTab } from "./white-label-ideal-tab";
 export function WhiteLabelTab(props: { agency: Account; themeSlot?: React.ReactNode }) {
   const { activeId } = useBrands();
   const { whiteLabelApproach } = useTheme();
-  const labs = useLabs();
   const { proto } = useBranding();
   // The By navigation page keys its own body, under its brand bar; keying here would remount the bar mid-switch.
-  if (whiteLabelApproach === "idealAll" && !(!labs.agencyOn && proto.labsOffPage === "original")) {
+  const access = useNewNavAccess();
+  if (whiteLabelApproach === "idealAll" && !(access.menu === "none" && (proto.labsOffPage ?? "original") === "original")) {
     return <WhiteLabelIdealTab {...props} />;
   }
   return <WhiteLabelTabBody key={activeId} {...props} />;
@@ -112,7 +114,14 @@ function WhiteLabelTabBody({
    * with its "run on the new navigation" switch, and the legacy theme. No
    * new navigation theme: the agency isn't on it.
    */
-  const original = !labs.agencyOn && proto.labsOffPage === "original";
+  /*
+   * Dec 8, 2026: shown whenever the New navigation part is off — the new
+   * navigation off in Labs, or on without "Customize theming and branding".
+   * In the second case it carries the switch to run the code on the new
+   * navigation (production's own).
+   */
+  const navAccess = useNewNavAccess();
+  const original = navAccess.menu === "none" && (proto.labsOffPage ?? "original") === "original";
   if (whiteLabelApproach === "idealAll" && !original) {
     return <WhiteLabelIdealTab agency={agency} themeSlot={themeSlot} />;
   }
@@ -161,6 +170,8 @@ function WhiteLabelTabBody({
         the light/dark logo, favicon, tab title and theme. This tab keeps
         production's fields for comparison and points there.
       */}
+      {/* Only with "Customize theming and branding for the new navigation" on in Labs (Dec 8, 2026). */}
+      {labs.brandingOn ? (
       <div className="flex flex-wrap items-center gap-[8px] rounded-[8px] bg-pg-bg px-[12px] py-[10px] text-[13px] leading-[18px] text-pg-muted shadow-[inset_0_0_0_1px_var(--pg-border)]">
         <Info size={14} aria-hidden="true" className="shrink-0" />
         <span className="flex-1">Logo, colors, and browser tab now live in Branding.</span>
@@ -172,6 +183,7 @@ function WhiteLabelTabBody({
           Go to Branding
         </button>
       </div>
+      ) : null}
 
       <Section
         title="Logo"
@@ -364,8 +376,10 @@ function WhiteLabelTabBody({
       ) : null}
       {original || !["split", "classic", "ideal"].includes(whiteLabelApproach) ? (
         <>
+          {original && navAccess.legacyToggle ? <NewNavCodeSection /> : null}
           <CustomCodeSafe
             code={code}
+            inlineToggle={!original}
             legacyCount={onOldNav.length}
             newNavCount={ALL_ACCOUNTS.length - onOldNav.length}
           />
@@ -410,8 +424,11 @@ function CustomCodeSafe({
   code,
   legacyCount,
   newNavCount,
+  inlineToggle = true,
 }: {
   code: ReturnType<typeof useCustomCode>;
+  /** Off on the original page (Dec 8, 2026): the switch has its own section above, or isn't there at all. */
+  inlineToggle?: boolean;
   legacyCount: number;
   newNavCount: number;
 }) {
@@ -434,7 +451,7 @@ function CustomCodeSafe({
   const dirty =
     draftCss !== code.css ||
     draftJs !== code.js ||
-    draftOnNewNav !== code.onNewNav;
+    (inlineToggle && draftOnNewNav !== code.onNewNav);
 
   return (
     <Section
@@ -449,7 +466,7 @@ function CustomCodeSafe({
       onSave={() => {
         code.setCss(draftCss);
         code.setJs(draftJs);
-        code.setOnNewNav(draftOnNewNav);
+        if (inlineToggle) code.setOnNewNav(draftOnNewNav);
       }}
     >
       <div className="flex flex-col gap-[16px]">
@@ -506,6 +523,7 @@ function CustomCodeSafe({
               </div>
             ) : null}
 
+            {inlineToggle ? (
             <label className="flex cursor-pointer items-start justify-between gap-[12px] rounded-[8px] px-[11px] py-[9px] shadow-[inset_0_0_0_1px_var(--pg-border)]">
               <span className="min-w-0">
                 <span className="block text-[14px] leading-[20px] text-pg-text">
@@ -530,6 +548,7 @@ function CustomCodeSafe({
                 />
               </span>
             </label>
+            ) : null}
           </div>
 
           {/*
@@ -537,7 +556,7 @@ function CustomCodeSafe({
             happen rather than as a caution. It names both sidebars because
             the code reaches both — the agency's own and every sub-account's.
           */}
-          {draftOnNewNav ? (
+          {inlineToggle && draftOnNewNav ? (
             <p className="mt-[8px] rounded-[8px] bg-brand-soft px-[11px] py-[9px] text-[12px] leading-[17px] text-pg-text">
               On save, this code runs on the new navigation in your own sidebar
               and in all {newNavCount} sub-accounts using it.

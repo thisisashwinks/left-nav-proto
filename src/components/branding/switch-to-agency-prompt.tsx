@@ -12,6 +12,7 @@
  */
 
 import * as React from "react";
+import { Palette } from "lucide-react";
 import { Modal } from "@/components/page/modal";
 
 const BTN =
@@ -26,7 +27,13 @@ export function SwitchToAgencyPrompt({
 }) {
   return (
     <Modal
-      title="Switch to agency?"
+      // Dec 8, 2026: names the task, no question mark, with the Customize theme glyph.
+      title="Switch to agency for customizing theme"
+      icon={
+        <span className="flex size-[40px] items-center justify-center rounded-[8px] bg-[var(--hr-primary-50)] text-[var(--hr-primary-600)]">
+          <Palette size={20} aria-hidden="true" />
+        </span>
+      }
       width={420}
       onClose={onCancel}
       footer={

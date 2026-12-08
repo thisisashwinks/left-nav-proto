@@ -128,8 +128,8 @@ export const ROUTE_THEMES: Record<string, Partial<ThemeState>> = {
    * and the featured cards at the bottom, with their settled settings. The
    * per-feature links below stay for sharing one at a time. Ashwin, Nov 17.
    */
-  // Featured products off for now (Dec 1, 2026); coachmarks back on (Dec 7, 2026).
-  "/": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "flows" },
+  // Featured products off for now (Dec 1, 2026); coachmarks off again (Dec 8, 2026).
+  "/": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
   "/coachmarks": { navTourStyle: "flows" },
   "/tour": { navTourStyle: "flows" },
   // With the tours on but already closed, so Learn about new Sidebar shows.

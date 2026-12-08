@@ -16,6 +16,8 @@ import {
 import { accounts as ALL_ACCOUNTS } from "@/components/accounts/accounts-data";
 import { Modal } from "@/components/page/modal";
 import { useLabs, type AccountAccess } from "./labs-state";
+import { navFlagName } from "./new-nav-access";
+import { useBrandingOptional } from "@/components/branding/branding-provider";
 import { PageTitle, usePageChrome } from "@/components/page/page-header";
 import { showToast } from "@/components/page/toast";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -98,8 +100,10 @@ export function LabsPage() {
    * this screen exists to be: switching the agency flag off has to take
    * the new sidebar away on the left of this very page.
    */
-  const { agencyOn, setAgencyOn, access, setAccess, accountOn, startTrial } =
+  const { agencyOn, setAgencyOn, brandingOn, setBrandingOn, access, setAccess, accountOn, startTrial } =
     useLabs();
+  const navScope = useBrandingOptional()?.proto.navFlagScope ?? "all";
+  const copiesCode = useBrandingOptional()?.proto.copyLegacyCode ?? false;
   const [sheetOpen, setSheetOpen] = React.useState(false);
   /*
    * The Sub-Account card's own summary: on when any account has it.
@@ -135,7 +139,21 @@ export function LabsPage() {
     f.headline.toLowerCase().includes(q) ||
     f.id.toLowerCase().includes(q);
 
-  const agencyFlags = AGENCY_FLAGS.filter(matches);
+  // The second flag's name follows what it unlocks (Dec 8, 2026).
+  const agencyFlags = AGENCY_FLAGS.map((f) =>
+    f.id === "nav-branding"
+      ? {
+          ...f,
+          name: navFlagName(navScope),
+          headline: navFlagName(navScope),
+          blurb: `Your own ${navScope === "all" ? "logos, themes" : "themes"}, advanced colors, and custom CSS and JS for the new navigation. ${
+            copiesCode
+              ? "Turning this on copies your current custom CSS and JS into the new navigation's own fields, and your legacy navigation keeps its code. "
+              : "Your legacy navigation keeps its own code. "
+          }Needs the new navigation turned on. Turn it off any time to go back.`,
+        }
+      : f,
+  ).filter(matches);
   /*
    * The sub-account list, minus a Switchyard the agency has not taken.
    *
@@ -265,7 +283,13 @@ export function LabsPage() {
                 <FlagCard
                   key={flag.id}
                   flag={flag}
-                  {...(flag.live
+                  {...(flag.id === "nav-branding"
+                    ? {
+                        on: brandingOn,
+                        onToggle: setBrandingOn,
+                        ...(agencyOn ? {} : { disabledNote: "Turn on the new navigation first." }),
+                      }
+                    : flag.live
                     ? {
                         on: agencyOn,
                         onToggle: setAgencyOn,
@@ -703,8 +727,11 @@ export function FlagCard({
   onPickAccounts,
   onTry,
   previewHref,
+  disabledNote,
 }: {
   flag: LabsFlag;
+  /** The switch can't be used yet, and why (Dec 8, 2026). */
+  disabledNote?: string;
   /** Present on the Sub-Account tab: visibility and reach ride along. */
   sub?: SubAccountFlag;
   /** Set only for the flag this prototype actually honours. */
@@ -773,6 +800,9 @@ export function FlagCard({
           <h3 className="text-[18px] leading-[26px] font-semibold text-pg-heading">
             {flag.name}
           </h3>
+          {disabledNote ? (
+            <span className="text-[13px] leading-[18px] text-pg-muted">{disabledNote}</span>
+          ) : null}
           {sub ? (
             <span className="flex items-center gap-[6px] text-[13px] leading-[18px] text-pg-muted">
               {sub.visible === "all" ? (
@@ -818,6 +848,7 @@ export function FlagCard({
             <Toggle
               label={flag.name}
               on={live}
+              disabled={Boolean(disabledNote)}
               onChange={(next) =>
                 wired
                   ? onToggle(next)

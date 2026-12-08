@@ -20,6 +20,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { ContrastFlag, ContrastPicker, nearestPassing, type ContrastAgainst } from "./contrast-picker";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Monitor, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
 import { useBranding, useBrandingOptional } from "@/components/branding/branding-provider";
 import { useModeFor } from "@/components/branding/branding-applier";
@@ -49,6 +50,8 @@ import {
   deriveChrome,
   isHex,
   normalizeHex,
+  contrast,
+  DEFAULT_FONT_ID,
   themeFromPreset,
   type BrandingPreset,
   type BrandingTheme,
@@ -182,6 +185,7 @@ function HexField({
   optional = false,
   placeholder,
   disabled,
+  against,
 }: {
   id: string;
   label: string;
@@ -191,8 +195,16 @@ function HexField({
   optional?: boolean;
   placeholder?: string;
   disabled?: boolean;
+  /** The color this one is read against (Dec 8, 2026): drives the failing flag and the picker's ratio. */
+  against?: ContrastAgainst;
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
+  const cproto = useBrandingOptional()?.proto;
+  // Proto contrastHelp: "flags" (default) and "both" show the failing pill; contrastPicker swaps the native picker.
+  const flags = ["flags", "both"].includes(cproto?.contrastHelp ?? "flags");
+  const figma = cproto?.contrastPicker ?? true;
+  const swatchRef = React.useRef<HTMLButtonElement>(null);
+  const [picking, setPicking] = React.useState(false);
   const shown = draft ?? (value ? value.toUpperCase() : "");
   const invalid = draft !== null && draft.trim() !== "" && normalizeHex(draft) === null;
 
@@ -209,29 +221,60 @@ function HexField({
   return (
     <div className="flex flex-col gap-[4px]">
       <div className="flex items-center gap-[8px]">
-        <label
-          className={cn(
-            // A border that still shows on a white swatch (Dec 4, 2026).
-            "relative size-[36px] shrink-0 overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)]",
-            disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-            !value && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
-          )}
-          style={value ? { background: value } : undefined}
-        >
-          <span className="sr-only">{`${label} color picker`}</span>
-          <input
-            type="color"
-            value={value ?? "#155eef"}
+        {figma ? (
+          <button
+            ref={swatchRef}
+            type="button"
+            aria-label={`${label} color picker`}
+            aria-haspopup="dialog"
+            aria-expanded={picking}
             disabled={disabled}
-            onChange={(e) => {
-              setDraft(null);
-              const hex = normalizeHex(e.target.value);
-              // The native picker can echo the value back while open; same value, no write.
-              if (hex && hex !== (value ? normalizeHex(value) : null)) onChange(hex);
-            }}
-            className="absolute inset-0 size-full cursor-[inherit] opacity-0"
+            onClick={() => setPicking((o) => !o)}
+            className={cn(
+              "relative size-[36px] shrink-0 overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--hr-primary-600)]",
+              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+              !value && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
+            )}
+            style={value ? { background: value } : undefined}
           />
-        </label>
+        ) : (
+          <label
+            className={cn(
+              // A border that still shows on a white swatch (Dec 4, 2026).
+              "relative size-[36px] shrink-0 overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1px_var(--pg-border-strong)]",
+              disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+              !value && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
+            )}
+            style={value ? { background: value } : undefined}
+          >
+            <span className="sr-only">{`${label} color picker`}</span>
+            <input
+              type="color"
+              value={value ?? "#155eef"}
+              disabled={disabled}
+              onChange={(e) => {
+                setDraft(null);
+                const hex = normalizeHex(e.target.value);
+                // The native picker can echo the value back while open; same value, no write.
+                if (hex && hex !== (value ? normalizeHex(value) : null)) onChange(hex);
+              }}
+              className="absolute inset-0 size-full cursor-[inherit] opacity-0"
+            />
+          </label>
+        )}
+        {picking && swatchRef.current ? (
+          <ContrastPicker
+            anchor={swatchRef.current}
+            value={value ?? "#155EEF"}
+            {...(against ? { against } : {})}
+            label={label}
+            onClose={() => setPicking(false)}
+            onChange={(hex) => {
+              setDraft(null);
+              onChange(hex);
+            }}
+          />
+        ) : null}
         <div
           className={cn(
             FIELD,
@@ -257,6 +300,17 @@ function HexField({
             onBlur={() => setDraft(null)}
             className="min-w-0 flex-1 bg-transparent font-mono text-[14px] leading-[20px] text-pg-heading uppercase outline-none placeholder:font-sans placeholder:normal-case placeholder:text-pg-faint disabled:cursor-not-allowed"
           />
+          {flags && against?.flag && value && !disabled ? (
+            <ContrastFlag
+              value={value}
+              against={against}
+              label={label}
+              onPick={(hex) => {
+                setDraft(null);
+                onChange(hex);
+              }}
+            />
+          ) : null}
           {optional && value && !disabled ? (
             <button
               type="button"
@@ -530,7 +584,7 @@ export function ExtendedThemeFields({ value, onChange, disabled }: ThemeFieldPro
         id="extras-font-size"
         label="Font size"
         value={x.fontSize}
-        options={EXTRA_FONT_SIZES}
+        {...((useBrandingOptional()?.proto.fontSizeStyle ?? "tshirt") === "tshirt" ? { items: FONT_SIZE_TSHIRT } : { options: EXTRA_FONT_SIZES, defaultPx: 14 })}
         onChange={(fontSize) => set({ fontSize })}
         disabled={disabled}
       />
@@ -539,6 +593,7 @@ export function ExtendedThemeFields({ value, onChange, disabled }: ThemeFieldPro
         label="Corner radius"
         value={x.radius}
         options={EXTRA_RADII}
+        defaultPx={7}
         onChange={(radius) => set({ radius })}
         disabled={disabled}
       />
@@ -672,6 +727,7 @@ function AdvancedBasic({
   gradient = true,
 }: ThemeFieldProps & { fontHint?: string; gradient?: boolean }) {
   const { x, set } = useExtras(value, onChange);
+  const tshirt = (useBrandingOptional()?.proto.fontSizeStyle ?? "tshirt") === "tshirt";
   /*
    * Dec 4, 2026: three even columns, each control with its own hint under it,
    * instead of odd fixed widths and one stray hint. The window gradient moved
@@ -688,11 +744,19 @@ function AdvancedBasic({
           {hint(fontHint ?? "For the sidebar, rail, and top bar.")}
         </div>
         <div className="flex min-w-0 flex-col gap-[4px]">
-          <ExtraSelect id="adv-font-size" label="Text size" value={x.fontSize} options={EXTRA_FONT_SIZES} onChange={(fontSize) => set({ fontSize })} disabled={disabled} />
+          {/* "Font size" (Dec 8, 2026); Small, Medium, and Large unless proto fontSizeStyle is "px". */}
+          <ExtraSelect
+            id="adv-font-size"
+            label="Font size"
+            value={x.fontSize}
+            {...(tshirt ? { items: FONT_SIZE_TSHIRT } : { options: EXTRA_FONT_SIZES, defaultPx: 14 })}
+            onChange={(fontSize) => set({ fontSize })}
+            disabled={disabled}
+          />
           {hint("Sidebar item labels.")}
         </div>
         <div className="flex min-w-0 flex-col gap-[4px]">
-          <ExtraSelect id="adv-radius" label="Corner radius" value={x.radius} options={EXTRA_RADII} onChange={(radius) => set({ radius })} disabled={disabled} />
+          <ExtraSelect id="adv-radius" label="Corner radius" value={x.radius} options={EXTRA_RADII} defaultPx={7} onChange={(radius) => set({ radius })} disabled={disabled} />
           {hint("Sidebar items and highlights.")}
         </div>
       </div>
@@ -724,7 +788,10 @@ function ItemStateColors({
   disabled,
   cellFor,
   extraRows = [],
+  defaultBg,
 }: ThemeFieldProps & {
+  /** The sidebar's background, so Default text and icon can be checked against it (Dec 8, 2026). */
+  defaultBg?: string;
   /** Replaces a cell (merged colors, Dec 4, 2026): e.g. Default background is the sidebar color. */
   cellFor?: (state: StateKey, part: "bg" | "text" | "icon") => React.ReactNode | undefined;
   /** More rows under Selected, e.g. Rail. */
@@ -745,11 +812,19 @@ function ItemStateColors({
     }
     const id = `adv-${state}-${part}`;
     const label = `${state === "default" ? "Default" : state === "hover" ? "Hover" : "Selected"} ${part === "bg" ? "background" : part}`;
+    // Text needs 4.5:1 on its row's background, icons 3:1; a background shows its text's ratio (Dec 8, 2026).
+    const rowBg = state === "default" ? defaultBg : val(STATE_FIELDS[state].bg!);
+    const rowText = val(STATE_FIELDS[state].text);
+    const against: ContrastAgainst | undefined =
+      part === "bg"
+        ? rowText ? { color: rowText, min: 4.5 } : undefined
+        : rowBg ? { color: rowBg, min: part === "text" ? 4.5 : 3, flag: true } : undefined;
     return (
       <HexField
         id={id}
         label={label}
         value={val(k)}
+        {...(against ? { against } : {})}
         onChange={(hex) => set({ [k]: hex && hex !== def(k) ? hex : undefined } as Partial<ThemeExtras>)}
         // Clear only on a changed color; a default has nothing to clear.
         optional={x[k] !== undefined}
@@ -915,45 +990,159 @@ function useNavDefaultColors(): { text: string | null; icon: string | null } {
 }
 
 /** A 36px HighRise select: "Default" plus px values. */
+/** One choice in ExtraSelect; `undefined` is the theme's default. */
+type ExtraItem = { value: number | undefined; label: string };
+
+/** Font size as Small, Medium, and Large (proto fontSizeStyle "tshirt", Dec 8, 2026). Medium is the default. */
+export const FONT_SIZE_TSHIRT: ExtraItem[] = [
+  { value: 13, label: "Small" },
+  { value: undefined, label: "Medium - Default" },
+  { value: 16, label: "Large" },
+];
+
+/**
+ * A HighRise-style dropdown, not the browser's (Dec 8, 2026): a 36px trigger
+ * and a portalled list with a check on the chosen row. Arrow keys, Enter, and
+ * Escape work; a click outside closes it.
+ */
 function ExtraSelect({
   id,
   label,
   value,
   options,
+  items: given,
+  defaultPx,
   onChange,
   disabled,
 }: {
   id: string;
   label: string;
   value: number | undefined;
-  options: readonly number[];
+  options?: readonly number[];
+  /** Named choices instead of pixel values. */
+  items?: ExtraItem[];
+  /** What "Default" is, in px (Dec 8, 2026): shown as "7 px - Default", and not repeated in the list. */
+  defaultPx?: number;
   onChange: (v: number | undefined) => void;
   disabled?: boolean;
 }) {
+  const defLabel = defaultPx === undefined ? "Default" : `${defaultPx} px - Default`;
+  const items: ExtraItem[] = given ?? [
+    { value: undefined, label: defLabel },
+    ...(options ?? []).filter((o) => o !== defaultPx).map((o) => ({ value: o, label: `${o} px` })),
+  ];
+  const chosen = items.find((it) => it.value === value) ?? (value === defaultPx ? items[0] : undefined);
+  const shownLabel = chosen?.label ?? (value === undefined ? defLabel : `${value} px`);
+  const [open, setOpen] = React.useState(false);
+  const [active, setActive] = React.useState(0);
+  const btn = React.useRef<HTMLButtonElement>(null);
+  const list = React.useRef<HTMLUListElement>(null);
+  const [place, setPlace] = React.useState<{ left: number; width: number; top?: number; bottom?: number } | null>(null);
+  const measure = React.useCallback(() => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    const need = items.length * 36 + 16;
+    const up = window.innerHeight - r.bottom < need && r.top > need;
+    setPlace({ left: r.left, width: r.width, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
+  }, [items.length]);
+  const show = () => {
+    if (disabled) return;
+    measure();
+    setActive(Math.max(0, items.findIndex((it) => it.value === value)));
+    setOpen(true);
+  };
+  const pick = (it: ExtraItem) => {
+    onChange(it.value);
+    setOpen(false);
+    btn.current?.focus();
+  };
+  React.useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!btn.current?.contains(t) && !list.current?.contains(t)) setOpen(false);
+    };
+    const follow = () => measure();
+    document.addEventListener("pointerdown", away);
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+    };
+  }, [open, measure]);
   return (
     <div className="flex flex-col gap-[4px]">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className="relative">
-        <select
-          id={id}
-          value={value === undefined ? "" : String(value)}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
-          className="h-[36px] w-full cursor-pointer appearance-none rounded-[8px] bg-pg-surface pr-[32px] pl-[12px] text-[14px] leading-[20px] text-pg-heading shadow-[inset_0_0_0_1px_var(--pg-border-strong)] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--brand)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value="">Default</option>
-          {options.map((o) => (
-            <option key={o} value={o}>
-              {o} px
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          size={16}
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-[10px] -translate-y-1/2 text-pg-muted"
-        />
-      </div>
+      <button
+        ref={btn}
+        id={id}
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={`${id}-list`}
+        disabled={disabled}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (!open) return show();
+            setActive((i) => Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))));
+          } else if ((e.key === "Enter" || e.key === " ") && open) {
+            e.preventDefault();
+            pick(items[active]!);
+          } else if (e.key === "Escape" && open) {
+            e.preventDefault();
+            e.stopPropagation();
+            setOpen(false);
+          }
+        }}
+        className={cn(
+          FIELD,
+          "flex h-[36px] w-full items-center gap-[8px] px-[12px] text-left text-[14px] leading-[20px] text-pg-heading outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--brand)] disabled:cursor-not-allowed disabled:opacity-50",
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate">{shownLabel}</span>
+        <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 text-pg-muted transition-transform", open && "rotate-180")} />
+      </button>
+      {open && place
+        ? createPortal(
+            <ul
+              ref={list}
+              id={`${id}-list`}
+              role="listbox"
+              aria-label={label}
+              data-branding-portal=""
+              data-page-theme={btn.current?.closest("[data-page-theme]")?.getAttribute("data-page-theme") ?? undefined}
+              style={{ left: place.left, width: place.width, top: place.top, bottom: place.bottom }}
+              className="motion-panel-in fixed z-[110] rounded-[8px] bg-pg-surface py-[4px] font-sans shadow-[0_12px_16px_-4px_rgba(16,24,40,0.08),0_4px_6px_-2px_rgba(16,24,40,0.03),0_0_0_1px_var(--pg-border)]"
+            >
+              {items.map((it, i) => {
+                const sel = it.value === value;
+                return (
+                  <li
+                    key={it.label}
+                    role="option"
+                    aria-selected={sel}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => pick(it)}
+                    onMouseMove={() => setActive(i)}
+                    className={cn(
+                      "mx-[4px] flex h-[36px] cursor-pointer items-center gap-[8px] rounded-[6px] px-[8px] text-[14px] text-pg-heading",
+                      i === active && "bg-pg-bg",
+                    )}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                    {sel ? <Check size={16} aria-hidden="true" className="shrink-0 text-[var(--hr-primary-600)]" /> : null}
+                  </li>
+                );
+              })}
+            </ul>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
@@ -1387,22 +1576,68 @@ export function contrastWarnings(
   });
 }
 
+/**
+ * The warning in 2 lines (Dec 8, 2026, from the content standards review):
+ * mode first, the ratio labelled, and the affected areas on their own line.
+ * One issue reads as a sentence; several share one line, worst ratio each.
+ */
+export function contrastSummary(
+  theme: BrandingTheme,
+  opts?: Parameters<typeof deriveChrome>[2],
+): { title: string; areas: string } | null {
+  const worst = new Map<ContrastIssue["what"], number>();
+  const modes = new Set<Mode>();
+  const surfaces = new Set<ChromeSurface>();
+  for (const mode of ["light", "dark"] as const) {
+    for (const i of deriveChrome(theme, mode, opts).issues) {
+      modes.add(mode);
+      surfaces.add(i.surface);
+      worst.set(i.what, Math.min(worst.get(i.what) ?? Infinity, i.ratio));
+    }
+  }
+  if (worst.size === 0) return null;
+  const when = modes.size === 2 ? "light and dark mode" : `${[...modes][0]} mode`;
+  const When = when.charAt(0).toUpperCase() + when.slice(1);
+  const order = (["text", "selected", "accent"] as const).filter((w) => worst.has(w));
+  let title: string;
+  if (order.length === 1) {
+    const w = order[0]!;
+    const r = fmtRatio(worst.get(w)!);
+    title =
+      w === "text"
+        ? `${When} text may be hard to read (Contrast ratio: ${r}).`
+        : w === "selected"
+          ? `Selected items may be hard to read in ${when} (Contrast ratio: ${r}).`
+          : `The accent may be hard to see in ${when} (Contrast ratio: ${r}).`;
+  } else {
+    const name = { text: "text", selected: "selected items", accent: "accent" } as const;
+    title = `${When} colors may be hard to read. Contrast ratio: ${order.map((w) => `${name[w]} ${fmtRatio(worst.get(w)!)}`).join(" · ")}.`;
+  }
+  // No serial comma, as the review asks (Dec 8, 2026).
+  const parts = CHROME_SURFACES.filter((x) => surfaces.has(x)).map(surfaceName);
+  const list = parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return { title, areas: `Affected areas: ${list}. Try a lighter or darker shade.` };
+}
+
 /** Warn-only contrast notes from deriveChrome(theme, mode).issues, for light AND dark. */
 export function ContrastWarnings({
   theme,
   showPass = true,
+  onFix,
 }: {
   theme: BrandingTheme;
+  /** Option A (Dec 8, 2026): a "Fix colors" button that moves every failing color to its nearest passing shade. */
+  onFix?: () => void;
   /** Show a quiet "reads well" line when there is nothing to warn about. */
   showPass?: boolean;
 }) {
   const { proto } = useBranding();
-  const warnings = React.useMemo(
-    () => contrastWarnings(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength }),
+  const summary = React.useMemo(
+    () => contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength }),
     [theme, proto.railStep, proto.darkStrength],
   );
 
-  if (warnings.length === 0) {
+  if (!summary) {
     return showPass ? (
       <p className="flex items-center gap-[6px] text-[13px] leading-[18px] text-pg-muted">
         <CheckCircle2 size={14} aria-hidden="true" className="shrink-0 text-[var(--hr-success-600)]" />
@@ -1411,20 +1646,26 @@ export function ContrastWarnings({
     ) : null;
   }
 
+  // At most 2 lines (Dec 8, 2026): what and how much, then where.
   return (
     <div
       role="status"
-      className="flex flex-col gap-[6px] rounded-[8px] bg-[color-mix(in_oklab,var(--hr-warning-500)_10%,var(--pg-surface))] px-[12px] py-[10px] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--hr-warning-500)_30%,transparent)]"
+      className="flex gap-[8px] rounded-[8px] bg-[color-mix(in_oklab,var(--hr-warning-500)_10%,var(--pg-surface))] px-[12px] py-[8px] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--hr-warning-500)_30%,transparent)]"
     >
-      {warnings.map((w) => (
-        <p key={w.key} className="flex gap-[8px] text-[13px] leading-[18px] text-pg-text">
-          <AlertTriangle size={14} aria-hidden="true" className="mt-[2px] shrink-0 text-[var(--hr-warning-600)]" />
-          <span>{w.text}</span>
-        </p>
-      ))}
-      <p className="pl-[22px] text-[13px] leading-[18px] text-pg-muted">
-        You can still use these colors. Try a lighter or darker shade if people find it hard to read.
-      </p>
+      <AlertTriangle size={14} aria-hidden="true" className="mt-[2px] shrink-0 text-[var(--hr-warning-600)]" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <p className="text-[13px] leading-[18px] text-pg-text">{summary.title}</p>
+        <p className="text-[13px] leading-[18px] text-pg-muted">{summary.areas}</p>
+      </div>
+      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "flags") ? (
+        <button
+          type="button"
+          onClick={onFix}
+          className="motion-tap h-[32px] shrink-0 self-center rounded-[8px] bg-pg-surface px-[12px] text-[13px] font-medium text-pg-heading shadow-[inset_0_0_0_1px_var(--pg-border-strong)] hover:bg-pg"
+        >
+          Fix colors
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -1738,6 +1979,13 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const x = value.extras ?? {};
   // What the sidebar actually paints right now, for cells with an item override (Selected background).
   const live = useNavStateDefaults();
+  // What each surface's text currently is, for the contrast checks (Dec 8, 2026).
+  const ink = {
+    sidebar: (x.textColor as string | undefined) ?? live.textColor,
+    selected: (x.selectedText as string | undefined) ?? live.selectedText,
+    rail: (x.railText as string | undefined) ?? derived.rail.fg,
+    topbar: (x.topbarText as string | undefined) ?? derived.topbar.fg,
+  };
   /*
    * Dec 4, 2026: the brand color IS the sidebar's background (proto
    * brandColorRole "sidebar", default) — what people expect when they change
@@ -1774,6 +2022,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
         id={`${uid}-brand`}
         label="Brand"
         value={asSidebar ? shown.sidebar : value.brand}
+        {...(asSidebar && ink.sidebar ? { against: { color: ink.sidebar, min: 4.5 } } : {})}
         disabled={disabled}
         onChange={(hex) => hex && setBrand(hex)}
       />
@@ -1808,10 +2057,15 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       </span>
     );
   };
+  const bgAgainst = (text: string | undefined): ContrastAgainst | undefined => (text ? { color: text, min: 4.5 } : undefined);
   const fineCell = (k: "sidebar" | "accent" | "rail" | "topbar", label: string, extraKey?: keyof ThemeExtras) => (
     <HexField
       id={`${uid}-cell-${k}`}
       label={label}
+      {...(() => {
+        const a = bgAgainst(k === "accent" ? ink.selected : ink[k]);
+        return a ? { against: a } : {};
+      })()}
       value={(extraKey ? ((x[extraKey] as string | undefined) ?? live[extraKey]) : undefined) ?? shown[k]}
       disabled={disabled}
       onChange={(hex) => {
@@ -1849,6 +2103,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       id={`${uid}-auto-${k}`}
       label={label}
       value={(x[k] as string | undefined) ?? readable}
+      against={{ color: k.startsWith("rail") ? shown.rail : shown.topbar, min: k.endsWith("Text") ? 4.5 : 3, flag: true }}
       optional={x[k] !== undefined}
       disabled={disabled}
       onChange={(hex) => {
@@ -1893,6 +2148,60 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
     </>
   );
 
+  /*
+   * Option A (Dec 8, 2026): every failing color to its nearest passing shade
+   * (same hue). The accent first, since the selected item sits on it; then
+   * each text and icon on its background. Undo puts the theme back.
+   */
+  const [fixed, setFixed] = React.useState<{ from: BrandingTheme; to: BrandingTheme } | null>(null);
+  const fixAll = () => {
+    const ex: ThemeExtras = { ...x };
+    let fine = value.fine;
+    const sb = shown.sidebar;
+    let acc = shown.accent;
+    if (contrast(acc, sb) < 3) {
+      acc = nearestPassing(acc, sb, 3);
+      fine = fineWith("accent", acc);
+    }
+    const selBg = (x.selectedBg as string | undefined) ?? (acc !== shown.accent ? acc : (live.selectedBg ?? acc));
+    const hoverBg = (x.hoverBg as string | undefined) ?? live.hoverBg;
+    const pairs: [keyof ThemeExtras, string | undefined, string | undefined, number][] = [
+      ["textColor", ink.sidebar, sb, 4.5],
+      ["iconColor", (x.iconColor as string | undefined) ?? live.iconColor, sb, 3],
+      ["hoverText", (x.hoverText as string | undefined) ?? live.hoverText, hoverBg, 4.5],
+      ["hoverIcon", (x.hoverIcon as string | undefined) ?? live.hoverIcon, hoverBg, 3],
+      ["selectedText", ink.selected, selBg, 4.5],
+      ["selectedIcon", (x.selectedIcon as string | undefined) ?? live.selectedIcon, selBg, 3],
+      ["railText", ink.rail, shown.rail, 4.5],
+      ["railIcon", (x.railIcon as string | undefined) ?? derived.rail.muted, shown.rail, 3],
+      ["topbarText", ink.topbar, shown.topbar, 4.5],
+      ["topbarIcon", (x.topbarIcon as string | undefined) ?? derived.topbar.muted, shown.topbar, 3],
+    ];
+    for (const [k, fg, bg, min] of pairs) {
+      if (fg && bg && contrast(fg, bg) < min) (ex as Record<string, unknown>)[k] = nearestPassing(fg, bg, min);
+    }
+    const next: BrandingTheme = { ...value, presetId: null, fine, extras: ex };
+    setFixed({ from: value, to: next });
+    onChange(next);
+  };
+  const warnings = isDefaultTheme(value) ? null : fixed && fixed.to === value ? (
+    <div role="status" className="flex items-center gap-[8px] rounded-[8px] bg-[var(--hr-success-50)] px-[12px] py-[8px] text-[13px] leading-[18px] text-pg-text shadow-[inset_0_0_0_1px_var(--hr-success-200)]">
+      <CheckCircle2 size={14} aria-hidden="true" className="shrink-0 text-[var(--hr-success-600)]" />
+      <span className="flex-1">Colors adjusted to stay readable.</span>
+      <button
+        type="button"
+        onClick={() => {
+          onChange(fixed.from);
+          setFixed(null);
+        }}
+        className="motion-tap font-medium text-[var(--hr-primary-600)] hover:underline"
+      >
+        Undo
+      </button>
+    </div>
+  ) : (
+    <ContrastWarnings theme={value} showPass={false} onFix={fixAll} />
+  );
   if (variant === "one") {
     return (
       <div className="flex flex-col gap-[16px]">
@@ -1938,6 +2247,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
             }
           />
         </div>
+        {warnings}
         {gradientRow}
         {code}
       </div>
@@ -1949,11 +2259,12 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       value={value}
       onChange={onChange}
       disabled={disabled}
+      defaultBg={shown.sidebar}
       cellFor={(state, part) =>
         part === "bg" && state === "default"
           ? asSidebar
             ? // Editable here too (Dec 4, 2026): it is the brand color, so it changes it — and only it; the other rows keep their colors.
-              <HexField id={`${uid}-cell-default-bg`} label="Default background" value={shown.sidebar} disabled={disabled} onChange={(hex) => hex && onChange({ ...value, brand: hex, presetId: null, fine: withSidebar(hex) })} />
+              <HexField id={`${uid}-cell-default-bg`} label="Default background" value={shown.sidebar} {...(ink.sidebar ? { against: { color: ink.sidebar, min: 4.5 } } : {})} disabled={disabled} onChange={(hex) => hex && onChange({ ...value, brand: hex, presetId: null, fine: withSidebar(hex) })} />
             : fineCell("sidebar", "Sidebar background")
           : part === "bg" && state === "selected"
             ? fineCell("accent", "Selected background", "selectedBg")
@@ -1976,6 +2287,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
           {grid}
           {together}
         </div>
+        {/* Right under the colors, above the gradient (Dec 8, 2026). */}
+        {warnings}
         {gradientRow}
         {code}
       </div>
@@ -2000,6 +2313,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
           {together}
         </div>
       ) : null}
+      {warnings}
       {gradientRow}
       {code}
     </div>
@@ -2132,7 +2446,11 @@ export function FontField({
       ),
     [q, short, value.font],
   );
-  const groups = FONT_CATEGORIES.map((c) => ({ c, fonts: matches.filter((f) => f.category === c) })).filter((g) => g.fonts.length);
+  // The short list is one flat list in its own order, no Sans serif / Serif headings (Dec 8, 2026).
+  const groups: { c: (typeof FONT_CATEGORIES)[number] | null; fonts: BrandFont[] }[] = short
+    ? [{ c: null, fonts: [...matches].sort((a, b) => (SHORT_FONT_IDS.indexOf(a.id) + 99) % 99 - (SHORT_FONT_IDS.indexOf(b.id) + 99) % 99) }].filter((g) => g.fonts.length)
+    : FONT_CATEGORIES.map((c) => ({ c, fonts: matches.filter((f) => f.category === c) })).filter((g) => g.fonts.length);
+  const fontName = (f: BrandFont) => (f.id === DEFAULT_FONT_ID ? `${f.label} - Default` : f.label);
   const flat = groups.flatMap((g) => g.fonts);
 
   const openList = () => {
@@ -2196,7 +2514,7 @@ export function FontField({
             aria-controls={`${uid}-list`}
             aria-autocomplete="list"
             disabled={disabled}
-            value={query ?? current.label}
+            value={query ?? fontName(current)}
             onFocus={(e) => {
               e.target.select();
               openList();
@@ -2248,12 +2566,14 @@ export function FontField({
               <li className="px-[12px] py-[8px] text-[14px] text-pg-muted">No fonts match.</li>
             ) : (
               groups.map((g) => (
-                <li key={g.c} role="presentation">
+                <li key={g.c ?? "all"} role="presentation" className={g.c ? undefined : "pt-[4px]"}>
                   {/* Solid, so names scroll UNDER it rather than through it. */}
-                  <div className="sticky top-0 z-[1] bg-pg-surface px-[12px] pt-[8px] pb-[4px] text-[12px] leading-[16px] font-medium tracking-[0.04em] text-pg-muted uppercase shadow-[inset_0_-1px_0_0_var(--pg-border)]">
-                    {FONT_CATEGORY_LABELS[g.c]}
-                  </div>
-                  <ul role="group" aria-label={FONT_CATEGORY_LABELS[g.c]}>
+                  {g.c ? (
+                    <div className="sticky top-0 z-[1] bg-pg-surface px-[12px] pt-[8px] pb-[4px] text-[12px] leading-[16px] font-medium tracking-[0.04em] text-pg-muted uppercase shadow-[inset_0_-1px_0_0_var(--pg-border)]">
+                      {FONT_CATEGORY_LABELS[g.c]}
+                    </div>
+                  ) : null}
+                  <ul role="group" aria-label={g.c ? FONT_CATEGORY_LABELS[g.c] : "Fonts"}>
                     {g.fonts.map((f) => {
                       const idx = flat.indexOf(f);
                       const sel = f.id === current.id;
@@ -2272,7 +2592,7 @@ export function FontField({
                           )}
                         >
                           <span className="min-w-0 flex-1 truncate" style={{ fontFamily: f.stack }}>
-                            {f.label}
+                            {fontName(f)}
                           </span>
                           {sel ? <Check size={16} aria-hidden="true" className="shrink-0 text-[var(--hr-primary-600)]" /> : null}
                         </li>

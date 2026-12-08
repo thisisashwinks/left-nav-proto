@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useLabs } from "./labs-state";
 import { useCustomCode } from "./custom-code-store";
 
 /**
@@ -98,15 +99,23 @@ export function CustomCodeInjector({ onNewNav }: { onNewNav: boolean }) {
    * one this code should reach". The shell knows which nav it drew; the
    * store only knows what was agreed.
    */
-  const applies = onNewNav ? code.onNewNav : true;
+  /*
+   * Dec 8, 2026: with the Labs flag "Customize theming and branding for the
+   * new navigation" on, the new navigation runs its own CSS and JS and the
+   * old "run it on the new navigation" switch no longer applies.
+   */
+  const ownCode = useLabs().brandingOn;
+  const applies = onNewNav ? ownCode || code.onNewNav : true;
+  const srcCss = onNewNav && ownCode ? code.newCss : code.css;
+  const srcJs = onNewNav && ownCode ? code.newJs : code.js;
 
   const css = React.useMemo(
-    () => (applies ? scopeCss(code.css) : ""),
-    [applies, code.css],
+    () => (applies ? scopeCss(srcCss) : ""),
+    [applies, srcCss],
   );
 
   React.useEffect(() => {
-    if (!applies || !code.js.trim()) return;
+    if (!applies || !srcJs.trim()) return;
 
     /*
      * Run it, and let it fail.
@@ -119,7 +128,7 @@ export function CustomCodeInjector({ onNewNav }: { onNewNav: boolean }) {
      */
     let cancelled = false;
     try {
-      const run = new Function(code.js);
+      const run = new Function(srcJs);
       run();
     } catch (err) {
       if (!cancelled) console.warn("[custom JS]", err);
@@ -127,7 +136,7 @@ export function CustomCodeInjector({ onNewNav }: { onNewNav: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [applies, code.js]);
+  }, [applies, srcJs]);
 
   if (!css) return null;
   return <style data-custom-code="">{css}</style>;

@@ -78,7 +78,7 @@ import { useAgencyLayout } from "@/components/nav/agency-layout";
 import { AskAiPage } from "@/components/ai/ask-ai-page";
 import { AgencyCompanyPage } from "@/components/settings/agency-company-page";
 import { BrandingPage, BRANDING_PLACE_ID } from "@/components/branding/branding-page";
-import { useBranding } from "@/components/branding/branding-provider";
+import { useBranding, useBrandingOptional } from "@/components/branding/branding-provider";
 import { CustomizeThemeHost } from "@/components/branding/customize-panel";
 import { requestCompanyTab } from "@/components/branding/branding-entry";
 import { SwitchToAgencyPrompt } from "@/components/branding/switch-to-agency-prompt";
@@ -91,7 +91,7 @@ import {
   useIsPreviewTab,
   useLabs,
 } from "@/components/settings/labs-state";
-import { CustomCodeProvider } from "@/components/settings/custom-code-store";
+import { CustomCodeProvider, LegacyCodeCopier } from "@/components/settings/custom-code-store";
 import { CustomCodeInjector } from "@/components/settings/custom-code-injector";
 import { CurrentAccountProvider } from "@/components/accounts/accounts-context";
 import { SaasConfiguratorPage } from "@/components/settings/saas-configurator-page";
@@ -495,6 +495,13 @@ function foldGenericChildren(
 /** Where an account lands: the proposed tree's Dashboard. See homeProductId. */
 const PROPOSED_LANDING_ID = "ia-reporting-dashboard";
 
+/** Copies legacy CSS and JS into the new navigation's fields when its Labs flag turns on (Dec 8, 2026). */
+function CodeCopier() {
+  // Only with proto copyLegacyCode (off by default, Dec 8, 2026).
+  const copy = useBrandingOptional()?.proto.copyLegacyCode ?? false;
+  return <LegacyCodeCopier on={useLabs().brandingOn && copy} />;
+}
+
 export function AppShell({ children }: { children?: React.ReactNode }) {
   return (
     <LabsProvider>
@@ -507,6 +514,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
       {/* Inside Labs: the legacy logo moves over once the new navigation is on (Dec 4, 2026). */}
       <LegacyLogoCopier />
       <CustomCodeProvider>
+        <CodeCopier />
         {/* The featured-product slot's session state. See FeaturedProvider. */}
         <FeaturedProvider>
           <AppShellInner>{children}</AppShellInner>
@@ -1607,6 +1615,18 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * and the page would be lying about the rollout it is drawing.
    */
   const labs = useLabs();
+  /*
+   * No Branding in Settings (Dec 8, 2026) unless "Customize theming and
+   * branding for the new navigation" is on in Labs. Memoised: the flyout is
+   * compared by identity (see below).
+   */
+  const settingsFlyout = React.useMemo(
+    () =>
+      labs.brandingOn
+        ? agencySettingsFlyout
+        : { ...agencySettingsFlyout, entries: agencySettingsFlyout.entries.filter((e) => !(e.kind === "item" && e.item.id === "agency-branding")) },
+    [labs.brandingOn],
+  );
   const previewTab = useIsPreviewTab();
   const labsOn = agencyScope ? labs.agencyOn : labs.accountOn(accounts.current.id);
   const legacyNav = navGeneration === "legacy" || !labsOn;
@@ -1857,7 +1877,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
       ? learnFlyout
       : intent.activeId === SETTINGS_FLYOUT_ID
       ? agencyScope
-        ? agencySettingsFlyout
+        ? settingsFlyout
         : // groupFlyouts only holds the Settings bucket when this account is on
           // the proposed tree, so the fallback is every other account's today.
           (groupFlyouts.get(PROPOSED_SETTINGS_ID) ?? accountSettingsFlyout)

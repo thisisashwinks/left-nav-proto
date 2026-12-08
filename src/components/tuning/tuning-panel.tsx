@@ -4512,8 +4512,33 @@ function BrandingSection({
       />
       <Note>
         {proto.labsOffPage === "grouped"
-          ? "Turn the new navigation off in Labs: the menu keeps Brand details, Policies, and Domains, plus Legacy navigation. No New navigation part."
-          : "Turn the new navigation off in Labs: the original White label page, with the switch to run your CSS and JS on the new navigation."}
+          ? "While the New navigation part is off: the menu keeps Brand details, Policies, and Domains, plus Legacy navigation."
+          : "While the New navigation part is off: the original White label page. With the new navigation on, it has the switch to run your CSS and JS there."}
+      </Note>
+      <Segmented
+        label="Labs flag for new navigation theming"
+        options={["all", "themes"] as const}
+        value={proto.navFlagScope ?? "all"}
+        onChange={(v: "all" | "themes") => setProto({ navFlagScope: v })}
+        format={(v) => (v === "all" ? "Logos, themes, and code" : "Themes and code")}
+        keywords={`labs flag customize theming branding new navigation logos themes advanced custom code css js migrate copy ${kw}`}
+      />
+      <Note>
+        {(proto.navFlagScope ?? "all") === "all"
+          ? "\u201cCustomize theming and branding for the new navigation\u201d in Labs unlocks the whole New navigation part: Logos, Themes, Advanced, and Custom code. Without it, there is no New navigation part."
+          : "\u201cCustomize theming for the new navigation\u201d in Labs unlocks Themes, Advanced, and Custom code. The new navigation alone brings Logos."}{" "}
+        Turning the flag on removes the switch to run legacy code on the new navigation.
+      </Note>
+      <Toggle
+        label="Copy legacy code when the flag turns on"
+        checked={proto.copyLegacyCode ?? false}
+        onChange={(v: boolean) => setProto({ copyLegacyCode: v })}
+        keywords={`copy legacy custom css js migrate prefill new navigation labs flag ${kw}`}
+      />
+      <Note>
+        {proto.copyLegacyCode
+          ? "When the Labs flag turns on, your legacy CSS and JS fill the new navigation\u2019s empty Custom CSS and JS fields."
+          : "The new navigation starts with no custom CSS or JS."}
       </Note>
       <Toggle
         label="Legacy logo section"
@@ -4591,12 +4616,74 @@ function BrandingSection({
               />
               <Segmented
                 label="Font choices"
-                options={["full", "short"] as const}
-                value={proto.fontSet ?? "full"}
+                options={["short", "full"] as const}
+                value={proto.fontSet ?? "short"}
                 onChange={(v: "full" | "short") => setProto({ fontSet: v })}
                 format={(v) => (v === "full" ? "Every font, by style" : "Short list of 8")}
                 keywords={`font list short full typeface choices basic tab ${kw}`}
               />
+              <Segmented
+                label="Contrast help"
+                options={["flags", "fix", "both", "off"] as const}
+                value={proto.contrastHelp ?? "flags"}
+                onChange={(v: "flags" | "fix" | "both" | "off") => setProto({ contrastHelp: v })}
+                format={(v) => (v === "flags" ? "Flags with shades" : v === "fix" ? "Fix colors button" : v === "both" ? "Both" : "Off")}
+                keywords={`contrast accessibility fix suggest shades flag popover wcag aa readable colors ${kw}`}
+              />
+              <Note>
+                {(proto.contrastHelp ?? "flags") === "flags"
+                  ? "A failing color shows its ratio in the field. Click it for passing shades of the same color."
+                  : proto.contrastHelp === "fix"
+                    ? "The contrast warning gets a Fix colors button that moves every failing color to its nearest passing shade, with Undo."
+                    : proto.contrastHelp === "both"
+                      ? "Flags on failing fields, and Fix colors in the warning."
+                      : "Only the warning."}
+              </Note>
+              <Toggle
+                label="Color picker with contrast"
+                checked={proto.contrastPicker ?? true}
+                onChange={(v: boolean) => setProto({ contrastPicker: v })}
+                keywords={`color picker figma contrast ratio aa line eyedropper swatch ${kw}`}
+              />
+              <Segmented
+                label="Font size choices"
+                options={["tshirt", "px"] as const}
+                value={proto.fontSizeStyle ?? "tshirt"}
+                onChange={(v: "tshirt" | "px") => setProto({ fontSizeStyle: v })}
+                format={(v) => (v === "tshirt" ? "Small, Medium, Large" : "Pixel sizes")}
+                keywords={`font size text size small medium large pixel basic tab ${kw}`}
+              />
+              <Segmented
+                label="Only for new navigation"
+                options={["tag", "text"] as const}
+                value={proto.newNavMark ?? "tag"}
+                onChange={(v: "tag" | "text") => setProto({ newNavMark: v })}
+                format={(v) => (v === "tag" ? "Tag" : "Text after a dash")}
+                keywords={`only for new navigation tag label heading themes advanced platform wide ${kw}`}
+              />
+              <Toggle
+                label="Platform-wide coming soon note"
+                checked={proto.comingSoonNote ?? true}
+                onChange={(v: boolean) => setProto({ comingSoonNote: v })}
+                keywords={`platform wide theming coming soon description themes advanced ${kw}`}
+              />
+              <Segmented
+                label="Legacy navigation deprecation"
+                options={["tag", "text", "off"] as const}
+                value={proto.legacyDeprecation ?? "tag"}
+                onChange={(v: "tag" | "text" | "off") => setProto({ legacyDeprecation: v })}
+                format={(v) => (v === "tag" ? "Tag" : v === "text" ? "Sentence" : "Off")}
+                keywords={`legacy navigation deprecated deprecation retire tag sentence ${kw}`}
+              />
+              <Segmented
+                label="Custom code in Advanced"
+                options={["button", "accordion"] as const}
+                value={proto.advCodeStyle ?? "button"}
+                onChange={(v: "button" | "accordion") => setProto({ advCodeStyle: v })}
+                format={(v) => (v === "button" ? "Button" : "Accordion")}
+                keywords={`custom css js code advanced button accordion collapsed ${kw}`}
+              />
+              <Note>Custom CSS and JS inside Advanced stays closed until clicked. Only when Advanced placement is &ldquo;Own section&rdquo;.</Note>
               <Toggle
                 label="Theme code"
                 checked={proto.themeCode ?? false}

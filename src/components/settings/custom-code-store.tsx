@@ -190,3 +190,24 @@ export function isCodeMismatched({
 }): boolean {
   return onNewNav && mode === "inherit" && accountOnNewNav && hasCode;
 }
+
+/**
+ * Dec 8, 2026: when the agency turns on "Customize theming and branding for
+ * the new navigation" in Labs, its legacy CSS and JS are copied into the new
+ * navigation's own fields — only into fields that are still empty, so turning
+ * the flag off and on again never overwrites what was written for the new
+ * navigation. The legacy code keeps running on the legacy navigation.
+ * Mounted once, inside CustomCodeProvider.
+ */
+export function LegacyCodeCopier({ on }: { on: boolean }): null {
+  const code = useCustomCode();
+  const was = React.useRef(false);
+  React.useEffect(() => {
+    if (on && !was.current) {
+      if (!code.newCss.trim() && code.css.trim()) code.setNewCss(code.css);
+      if (!code.newJs.trim() && code.js.trim()) code.setNewJs(code.js);
+    }
+    was.current = on;
+  }, [on, code]);
+  return null;
+}

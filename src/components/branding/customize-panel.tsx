@@ -782,7 +782,8 @@ export function BrandingThemeSection({
             <AdvancedWrap bare={bare} open={advOpen} onToggle={() => setAdvOpen((o) => !o)}>
               {/* Basic and Item colors (Dec 3, 2026). */}
               <AdvancedThemeFields {...field} fontHint={reach("font")} />
-              {isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
+              {/* Merged colors show it right under the color grid (Dec 8, 2026). */}
+              {(proto.colorMerge ?? "grid") !== "tabs" || isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
               {door.changed && canEdit && !hideFooter ? (
                 <div className="flex justify-end gap-[12px] border-t border-pg-border pt-[12px]">
                   <button
