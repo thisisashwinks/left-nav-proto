@@ -1548,7 +1548,13 @@ export const AGENCY_PLATE_ALIGN_LABELS: Record<AgencyPlateAlign, string> = {
  *                argument against is that it puts nav chrome in the page's
  *                header, next to controls about the page.
  */
-export const COLLAPSE_SPOTS = ["header", "agency", "breadcrumb"] as const;
+/*
+ *   `split`      (default, Ashwin, Dec 8) the sub-account row while the nav is
+ *                expanded, beside the breadcrumb once it is collapsed — the
+ *                icon stays put in the open nav and moves to the app header
+ *                when the column folds.
+ */
+export const COLLAPSE_SPOTS = ["split", "header", "agency", "breadcrumb"] as const;
 
 export type CollapseSpot = (typeof COLLAPSE_SPOTS)[number];
 
@@ -1900,6 +1906,7 @@ export const AGENCY_ENTRY_LABELS: Record<AgencyEntry, string> = {
 };
 
 export const COLLAPSE_SPOT_LABELS: Record<CollapseSpot, string> = {
+  split: "Row, breadcrumb when collapsed",
   header: "Sub-account row",
   agency: "Agency row",
   breadcrumb: "Beside the breadcrumb",
@@ -4798,9 +4805,26 @@ export const NAV_ASK_AI_HOME_LABELS: Record<NavAskAiHome, string> = {
  * a panel sliding in from the right, and in a 64px strip the same mark
  * points at the page and promises a direction nothing arrives from.
  */
-export const RAIL_VIEW_ALLS = ["history", "dots", "list", "arrow"] as const;
+// Pin, Grid, Apps, Blocks and Boxes added (Ashwin, Dec 8); Grid is the default,
+// matching the All products row glyph. Recents are gone, so Clock was stale.
+export const RAIL_VIEW_ALLS = [
+  "pin",
+  "history",
+  "grid",
+  "apps",
+  "blocks",
+  "boxes",
+  "dots",
+  "list",
+  "arrow",
+] as const;
 export type RailViewAll = (typeof RAIL_VIEW_ALLS)[number];
 export const RAIL_VIEW_ALL_LABELS: Record<RailViewAll, string> = {
+  pin: "Pin",
+  grid: "Grid",
+  apps: "Apps (3×3 dots)",
+  blocks: "Blocks",
+  boxes: "Boxes",
   dots: "Ellipsis",
   list: "List",
   history: "Clock",
@@ -9332,7 +9356,7 @@ export const DEFAULT_THEME: ThemeState = {
   aiFullChrome: "hide",
   aiFloating: AI_FLOATING_DEFAULT,
   switchyardTry: "preview",
-  railViewAll: "history",
+  railViewAll: "grid",
   recentsHeadingGlyph: false,
   previewBanner: PREVIEW_BANNER_DEFAULT,
   impersonationBannerColor: "ink",
@@ -9501,7 +9525,7 @@ export const DEFAULT_THEME: ThemeState = {
   agencyPlateSize: AGENCY_PLATE_SIZE_DEFAULT,
   agencyPlateName: AGENCY_PLATE_NAME_DEFAULT,
   navLeftInset: NAV_LEFT_INSET_DEFAULT,
-  collapseSpot: "header",
+  collapseSpot: "split",
   agencyEntry: "card",
   workspaceGlyph: "chevrons",
   selectSpot: "header",

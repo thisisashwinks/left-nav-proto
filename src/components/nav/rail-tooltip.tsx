@@ -27,9 +27,12 @@ export function RailTooltip({
   placement = "right",
   wrap,
   show = true,
+  shortcut,
   children,
 }: {
   label: string;
+  /** A key hint after the label, e.g. "⌘K" on collapsed Search. Ashwin, Dec 8. */
+  shortcut?: string;
   /**
    * Which side the pill sits on.
    *
@@ -181,6 +184,11 @@ export function RailTooltip({
               )}
             >
               {label}
+              {shortcut ? (
+                <span className="ml-[6px] text-[11px] text-[#94a3b8]">
+                  {shortcut}
+                </span>
+              ) : null}
             </div>,
             document.body,
           )

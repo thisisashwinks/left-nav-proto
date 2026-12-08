@@ -54,14 +54,14 @@ export function CollapseToggle({
     */
     <RailTooltip
       label={disabled ? COLLAPSE_LOCKED_HINT : label}
-      show={collapsed || disabled}
+      // At both widths now (Ashwin, Dec 8): expanded, "Collapse navigation"
+      // is the same pill rather than a native title.
     >
     <button
       type="button"
       onClick={disabled ? undefined : onToggle}
       aria-expanded={!collapsed}
       aria-disabled={disabled || undefined}
-      {...(collapsed || disabled ? {} : { title: label })}
       aria-label={label}
       /*
         One control at both widths: it travels from the header's trailing

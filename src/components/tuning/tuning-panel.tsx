@@ -2610,7 +2610,7 @@ function NavStructureSection({
 
       <Segmented
         label="Collapsed “View all” glyph"
-        keywords="rail collapsed view all recents glyph icon more ellipsis list clock chevron"
+        keywords="rail collapsed view all all products recents pinned pin glyph icon more ellipsis list clock chevron grid apps blocks boxes"
         options={RAIL_VIEW_ALLS}
         value={railViewAll}
         onChange={(v: RailViewAll) => setRailViewAll(v)}
@@ -2618,8 +2618,9 @@ function NavStructureSection({
       />
       <Note>
         At 64px the row has no label, so the glyph is the whole affordance —
-        the tooltip reads &ldquo;All products&rdquo; in every case. Clock
-        names the list&rsquo;s contents and is the default; Ellipsis says
+        the tooltip reads &ldquo;All products&rdquo; in every case. Grid is
+        the default (Dec 8): it matches the All products row&rsquo;s own glyph.
+        Pin heads the Pinned block; Clock named the old Recents list; Ellipsis says
         &ldquo;there is more&rdquo; and nothing about what; List names the
         thing on the other side; the double chevron is the only one that says
         a direction, which is true — the panel arrives from the right — and
@@ -3125,7 +3126,9 @@ function NavStructureSection({
         format={(v) => COLLAPSE_SPOT_LABELS[v]}
       />
       <Note>
-        {collapseSpot === "header"
+        {collapseSpot === "split"
+          ? "Expanded, the icon stays on the sub-account row. Collapsed, it moves beside the breadcrumb in the app header."
+          : collapseSpot === "header"
           ? "The sub-account row's right edge, as it shipped. The control is inside the thing it collapses, at the cost of crowding the busiest row in the nav."
           : collapseSpot === "agency"
             ? "The agency plate's right edge — otherwise dead space. Falls back to the sub-account row when no agency logo is drawn, since an axis may move a control but not delete it."

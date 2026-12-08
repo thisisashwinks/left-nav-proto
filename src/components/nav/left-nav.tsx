@@ -876,7 +876,13 @@ export function LeftNav({
    * has to stop drawing it. See COLLAPSE_SPOTS.
    */
   const collapseHere =
-    collapseSpot === "agency" && agencyPlate === null ? "header" : collapseSpot;
+    collapseSpot === "split"
+      ? collapsed
+        ? "breadcrumb"
+        : "header"
+      : collapseSpot === "agency" && agencyPlate === null
+        ? "header"
+        : collapseSpot;
   /*
    * Recently visited clients, in the shape the merged list takes.
    *

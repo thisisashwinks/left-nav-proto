@@ -34,7 +34,7 @@ import {
   ViewAllGlyph,
 } from "./nav-collapse";
 import { EditAffordance } from "./inline-rename";
-import { usePinShortcuts } from "./pin-shortcuts";
+import { comboLabel, usePinShortcuts } from "./pin-shortcuts";
 import { ShortcutChip } from "./shortcut-chip";
 import { ShortcutModal } from "./shortcut-modal";
 import { IconPicker, useIconPicker } from "./icon-picker";
@@ -1115,7 +1115,12 @@ function MergedItemRow({
    */
   const { collapsed, onHoverPlain } = useNavCollapse();
   return (
-    <RailTooltip label={row.label} show={collapsed}>
+    <RailTooltip
+      label={row.label}
+      // The pin's key, as the open row's chip shows it. Ashwin, Dec 8.
+      {...(combo ? { shortcut: comboLabel(combo) } : {})}
+      show={collapsed}
+    >
     <div
       role="listitem"
       data-pin-row=""

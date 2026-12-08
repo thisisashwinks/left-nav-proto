@@ -1,7 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { ChevronsRight, History, LayoutList, MoreHorizontal } from "lucide-react";
+import {
+  Blocks,
+  Boxes,
+  ChevronsRight,
+  Grip,
+  History,
+  LayoutGrid,
+  LayoutList,
+  MoreHorizontal,
+  Pin,
+} from "lucide-react";
 import type { RailViewAll } from "@/design/theme";
 
 /**
@@ -102,7 +112,17 @@ export const BAR_GLYPH = {
  */
 export function ViewAllGlyph({ kind }: { kind: RailViewAll }) {
   const Icon =
-    kind === "list"
+    kind === "pin"
+      ? Pin
+      : kind === "grid"
+      ? LayoutGrid
+      : kind === "apps"
+      ? Grip
+      : kind === "blocks"
+      ? Blocks
+      : kind === "boxes"
+      ? Boxes
+      : kind === "list"
       ? LayoutList
       : kind === "history"
         ? History

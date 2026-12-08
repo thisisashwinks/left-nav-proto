@@ -103,6 +103,8 @@ export function EntryCluster({
   const top = entryLayout === "top";
   return (
     <div
+      // Collapsed spacing hook — see motion.css [data-nav-entry]. Ashwin, Dec 8.
+      {...(top ? { "data-nav-entry": "" } : {})}
       className={cn(
         "flex w-full shrink-0 items-center gap-[8px]",
         top && "relative",
@@ -138,7 +140,7 @@ export function EntryCluster({
         into ⌘K instead of a blank gap where the row was.
       */}
       {top && searchEnabled ? (
-        <RailTooltip label="Search" show={collapsed}>
+        <RailTooltip label="Search" shortcut="⌘K" show={collapsed}>
           <button
             {...onlyProps(collapsed)}
             type="button"

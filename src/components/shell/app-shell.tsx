@@ -4505,7 +4505,9 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
             nav draws it itself for the other two spots — see COLLAPSE_SPOTS.
           */
           collapseToggle={
-            collapseSpot === "breadcrumb" && !legacyNav ? (
+            (collapseSpot === "breadcrumb" ||
+              (collapseSpot === "split" && collapsed)) &&
+            !legacyNav ? (
               <CollapseToggle
                 collapsed={collapsed}
                 onToggle={toggleCollapsed}

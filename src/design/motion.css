@@ -1799,3 +1799,26 @@
 .feat-slide-out-right {
   animation: feat-slide-out-right var(--dur-slow) var(--ease-out) both;
 }
+
+/*
+ * Collapsed, even spacing from the mark down to the first pinned row
+ * (Ashwin, Dec 8).
+ *
+ * The mark and the pinned rows stay exactly where they were; only what sits
+ * between them moves. Mark centre 56, first pin centre 165 — so search,
+ * All products and the first pin split those 109px as 36 / 36 / 37. The
+ * search tile tucks 4px up and drops its 12px foot to 1px; the Pinned
+ * heading becomes a 38px slot with its glyph centred, ending exactly where
+ * it ended before, so nothing below it moves.
+ */
+[data-nav-collapsed] [data-nav-entry] {
+  margin-top: -4px;
+  padding-bottom: 1px;
+}
+
+[data-nav-collapsed] [data-pin-target] > [data-nav-head][data-nav-head] {
+  height: 38px;
+  margin-top: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
