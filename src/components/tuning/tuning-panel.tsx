@@ -4624,15 +4624,17 @@ function BrandingSection({
               />
               <Segmented
                 label="Contrast help"
-                options={["flags", "fix", "both", "off"] as const}
-                value={proto.contrastHelp ?? "flags"}
-                onChange={(v: "flags" | "fix" | "both" | "off") => setProto({ contrastHelp: v })}
-                format={(v) => (v === "flags" ? "Flags with shades" : v === "fix" ? "Fix colors button" : v === "both" ? "Both" : "Off")}
-                keywords={`contrast accessibility fix suggest shades flag popover wcag aa readable colors ${kw}`}
+                options={["inline", "flags", "fix", "both", "off"] as const}
+                value={proto.contrastHelp ?? "inline"}
+                onChange={(v: "inline" | "flags" | "fix" | "both" | "off") => setProto({ contrastHelp: v })}
+                format={(v) => (v === "inline" ? "Fix tag in the field" : v === "flags" ? "Flags with shades" : v === "fix" ? "Fix colors button" : v === "both" ? "Flags and Fix colors" : "Off")}
+                keywords={`contrast accessibility fix suggest shades flag popover wcag aa readable colors color picker ${kw}`}
               />
               <Note>
-                {(proto.contrastHelp ?? "flags") === "flags"
-                  ? "A failing color shows its ratio in the field. Click it for passing shades of the same color."
+                {(proto.contrastHelp ?? "inline") === "inline"
+                  ? "A hard-to-read field gets a warning border and a Use tag with a swatch of the nearest easier-to-read shade. Click the tag to apply it."
+                  : proto.contrastHelp === "flags"
+                  ? "A hard-to-read color shows a pill in the field. Click it for easier-to-read shades of the same color."
                   : proto.contrastHelp === "fix"
                     ? "The contrast warning gets a Fix colors button that moves every failing color to its nearest passing shade, with Undo."
                     : proto.contrastHelp === "both"
@@ -4646,12 +4648,80 @@ function BrandingSection({
                 keywords={`color picker figma contrast ratio aa line eyedropper swatch ${kw}`}
               />
               <Segmented
+                label="Picker: mark colors"
+                options={["cross", "hash", "dots", "reversed"] as const}
+                value={proto.pickerArea ?? "cross"}
+                onChange={(v: "cross" | "hash" | "dots" | "reversed") => setProto({ pickerArea: v })}
+                format={(v) => (v === "cross" ? "Cross-hatch on hard to read" : v === "hash" ? "Hash on hard to read" : v === "dots" ? "Dots on hard to read" : "Dots on easy to read")}
+                keywords={`color picker area dotted hash diagonal reversed readable hard to read ${kw}`}
+              />
+              <Segmented
+                label="Picker: top row"
+                options={["none", "words", "ratio"] as const}
+                value={proto.pickerHeader ?? "none"}
+                onChange={(v: "none" | "words" | "ratio") => setProto({ pickerHeader: v })}
+                format={(v) => (v === "none" ? "Field name only" : v === "words" ? "Easy to read" : "Ratio and AA")}
+                keywords={`color picker header ratio aa badge readable top ${kw}`}
+              />
+              <Segmented
+                label="Picker: hatch"
+                options={["steady", "live"] as const}
+                value={proto.pickerHatch ?? "steady"}
+                onChange={(v: "steady" | "live") => setProto({ pickerHatch: v })}
+                format={(v) => (v === "steady" ? "Stays put" : "Follows the text")}
+                keywords={`color picker hatch steady live moves jumps text adjusts background ${kw}`}
+              />
+              <Note>Stays put: on a background, only colors no text can be read on are hatched, because text adjusts. On text and icons, the hatch uses the background from when the picker opened. Follows the text: measured against the paired color right now, so it moves while you pick.</Note>
+              <Toggle
+                label="Show contrast ratios"
+                checked={proto.showRatio ?? false}
+                onChange={(v: boolean) => setProto({ showRatio: v })}
+                keywords={`contrast ratio number 4.5 plain english readable color picker ${kw}`}
+              />
+              <Note>Off: plain words only ("Easy to read", "Might be difficult to read"). On: the ratio sits beside them.</Note>
+              <Segmented
                 label="Font size choices"
                 options={["tshirt", "px"] as const}
                 value={proto.fontSizeStyle ?? "tshirt"}
                 onChange={(v: "tshirt" | "px") => setProto({ fontSizeStyle: v })}
                 format={(v) => (v === "tshirt" ? "Small, Medium, Large" : "Pixel sizes")}
                 keywords={`font size text size small medium large pixel basic tab ${kw}`}
+              />
+              <Toggle
+                label="Corner radius option"
+                checked={proto.showRadius ?? false}
+                onChange={(v: boolean) => setProto({ showRadius: v })}
+                keywords={`corner radius rounded hide show advanced basic dropdown ${kw}`}
+              />
+              <Segmented
+                label="Colors shown"
+                options={["four", "fourOnly", "rows3", "full"] as const}
+                value={proto.colorSet ?? "four"}
+                onChange={(v: "four" | "fourOnly" | "rows3" | "full") => setProto({ colorSet: v })}
+                format={(v) => (v === "four" ? "4 colors + more" : v === "fourOnly" ? "4 colors only" : v === "rows3" ? "3 rows" : "Full grid")}
+                keywords={`colors brand primary selected hover rows grid rail simple advanced ${kw}`}
+              />
+              <Note>
+                {(proto.colorSet ?? "four") === "four"
+                  ? "Brand, Primary, Selected, and Hover. Text and icons follow on their own; the rest is under More colors."
+                  : proto.colorSet === "fourOnly"
+                    ? "Brand, Primary, Selected, and Hover, and nothing else. No More colors; text, icons, and the rail follow on their own."
+                  : proto.colorSet === "rows3"
+                    ? "Default, Hover, and Selected rows; Rail colors behind a button."
+                    : "Every row, Rail included."}
+              </Note>
+              <Toggle
+                label="Top bar keeps platform color"
+                checked={proto.topbarFixed ?? false}
+                onChange={(v: boolean) => setProto({ topbarFixed: v })}
+                keywords={`top bar header color colors fixed plain white theme topbar ${kw}`}
+              />
+              <Note>On: themes color only the sidebar and rail; the top bar and the area around the page stay as they are. Off: themes and Advanced can color the top bar.</Note>
+              <Toggle
+                label="Descriptions under font fields"
+                checked={proto.basicHints ?? false}
+                onChange={(v: boolean) => setProto({ basicHints: v })}
+                keywords={`font size corner radius hint description helper text advanced basic ${kw}`}
               />
               <Segmented
                 label="Only for new navigation"

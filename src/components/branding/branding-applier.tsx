@@ -10,6 +10,7 @@ import {
   fontById,
   googleFontsHref,
   isDefaultTheme,
+  PLAIN_TOPBAR,
   minimalTheme,
   resolveAppearance,
   isLightSurface,
@@ -207,11 +208,12 @@ export function useLiveChrome(): LiveChrome {
   const resolved = (st: typeof live) => minimalTheme(resolveTheme(st, activeThemeAccount), !minimal, keepGradient);
   const mode = useModeFor(resolved(live));
   const { railStep, darkStrength } = proto;
+  const topbarFixed = proto.topbarFixed ?? false;
   return React.useMemo(() => {
     const theme = resolved(live);
     const chrome = isDefaultTheme(theme)
       ? null
-      : deriveChrome(theme, mode, { railStep, darkStrength });
+      : deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed });
     return {
       accountId: activeThemeAccount,
       theme,
@@ -220,7 +222,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, minimal, keepGradient]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, minimal, keepGradient]);
 }
 
 /**
@@ -432,6 +434,7 @@ export function BrandingApplier(): null {
       delete root.dataset.brandingMode;
       delete root.dataset.brandingGradient;
       delete root.dataset.brandingFont;
+      delete root.dataset.brandingTopbar;
     };
     if (!chrome) {
       clear();
@@ -449,9 +452,15 @@ export function BrandingApplier(): null {
     root.dataset.brandingMode = mode;
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
+    // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
+    // platform's own ground) leaves the whole top bar area unbranded: no colored
+    // gaps or canvas ground around a plain bar (branding.css "Mapping: top bar").
+    const plainTop = (proto.topbarFixed ?? false) || chrome.topbar.bg.toUpperCase() === PLAIN_TOPBAR[mode].toUpperCase();
+    if (plainTop) root.dataset.brandingTopbar = "plain";
+    else delete root.dataset.brandingTopbar;
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
-  }, [chrome, mode, font, proto.fontScope]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and

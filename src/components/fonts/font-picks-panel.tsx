@@ -13,7 +13,7 @@
 
 import * as React from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Minus, Type } from "lucide-react";
-import { BRAND_FONTS, SHORT_FONT_IDS, type BrandFont } from "@/design/branding";
+import { BRAND_FONTS, type BrandFont } from "@/design/branding";
 import { cn } from "@/lib/utils";
 
 export const NOTES: Record<string, string> = {
@@ -47,7 +47,9 @@ export const MORE: { label: string; hint: string; ids: string[] }[] = [
 ];
 
 export const byId = (id: string) => BRAND_FONTS.find((f) => f.id === id);
-export const TODAY = SHORT_FONT_IDS.map(byId).filter(Boolean) as BrandFont[];
+// The list as it was when the team reviewed it (Dec 8, 2026); pinned so the board doesn't shift.
+const REVIEWED_IDS = ["inter", "system", "roboto", "open-sans", "lato", "poppins", "montserrat", "merriweather"];
+export const TODAY = REVIEWED_IDS.map(byId).filter(Boolean) as BrandFont[];
 const ALL = [...TODAY, ...(MORE.flatMap((g) => g.ids.map(byId)).filter(Boolean) as BrandFont[])];
 
 /** One stylesheet for every candidate, so switching is instant. */

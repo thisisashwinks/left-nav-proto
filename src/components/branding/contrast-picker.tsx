@@ -10,6 +10,8 @@
  *    badge sit at the top; the shade field draws where AA starts, and dots
  *    the area that fails.
  *  - passingShades / nearestPassing: the shades both use, and "Fix colors".
+ *  - ContrastInlineFix: a "Use #hex" button under a failing field (default).
+ *  - Copy is plain English (readability()); ratios only with proto showRatio.
  *
  * Proto contrastHelp ("flags" default, "fix", "both", "off") and
  * contrastPicker (on by default) decide which show.
@@ -17,8 +19,8 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Check, Pipette, X } from "lucide-react";
-import { contrast, normalizeHex } from "@/design/branding";
+import { AlertTriangle, Check, Pipette, X } from "lucide-react";
+import { contrast, INK, normalizeHex, WHITE } from "@/design/branding";
 import { cn } from "@/lib/utils";
 
 /** What a color is read against: the other color of its pair and the ratio it needs. */
@@ -28,6 +30,12 @@ export interface ContrastAgainst {
   min: number;
   /** Show a failing pill on this cell (foreground cells); the picker header shows either way. */
   flag?: boolean;
+  /**
+   * This color is a background whose text adjusts on its own (Dec 9, 2026), so the picker
+   * hatches only colors that neither white nor dark text can be read on. Unset: true for
+   * background cells (no `flag`), false for text, icon, and accent cells.
+   */
+  adapts?: boolean;
 }
 
 /* ---------------------------------------------------------------- color math */
@@ -109,6 +117,31 @@ export function nearestPassing(hex: string, bg: string, min: number): string {
 
 export const fmtRatio = (r: number) => `${(Math.floor(r * 100) / 100).toFixed(2)}`;
 
+/**
+ * Plain English for a ratio (Dec 8, 2026): customers pushed back on
+ * "accessibility" and AA, so the UI says how easy a color is to read.
+ * Text needs 4.5 ("read"); icons and the accent need 3 ("see").
+ */
+export function readability(ratio: number, min: number): { label: string; ok: boolean } {
+  const verb = min >= 4.5 ? "read" : "see";
+  if (ratio >= Math.max(7, min * 1.5)) return { label: `Very easy to ${verb}`, ok: true };
+  if (ratio >= min) return { label: `Easy to ${verb}`, ok: true };
+  if (ratio >= min * 0.67) return { label: `Might be difficult to ${verb}`, ok: false };
+  return { label: `Hard to ${verb}`, ok: false };
+}
+
+/** Proto knobs the contrast UI reads; passed in so this file stays free of the branding context. */
+export interface ContrastLook {
+  /** Show the numeric ratio next to the plain label (off by default). */
+  showRatio?: boolean;
+  /** How the picker marks colors: a cross-hatch on the hard-to-read area (default, "don't pick here"), a one-way hash, dots on it, or dots on the easy-to-read area. */
+  area?: "cross" | "hash" | "dots" | "reversed";
+  /** The picker's top row: nothing (default), plain words ("Easy to read"), or the ratio with an AA badge. */
+  header?: "none" | "words" | "ratio";
+  /** What the hatch measures: "steady" (default) stays put while you pick; "live" follows the paired color as it changes. */
+  hatch?: "steady" | "live";
+}
+
 /* ---------------------------------------------------------------- popover */
 
 /** A portalled popover under (or above) `anchor`; closes on a click outside or Escape. */
@@ -167,7 +200,7 @@ function Popover({ anchor, onClose, width, children, label }: { anchor: HTMLElem
 /* ---------------------------------------------------------------- C: the flag */
 
 /** The failing pill inside a hex field, and its popover of passing shades. */
-export function ContrastFlag({ value, against, label, onPick }: { value: string; against: ContrastAgainst; label: string; onPick: (hex: string) => void }) {
+export function ContrastFlag({ value, against, label, onPick, look }: { value: string; against: ContrastAgainst; label: string; onPick: (hex: string) => void; look?: ContrastLook }) {
   const [open, setOpen] = React.useState(false);
   const btn = React.useRef<HTMLButtonElement>(null);
   const ratio = contrast(value, against.color);
@@ -180,19 +213,17 @@ export function ContrastFlag({ value, against, label, onPick }: { value: string;
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${label} contrast ${fmtRatio(ratio)} to 1, below ${against.min} to 1. Show passing shades`}
-        title="Hard to read. Show passing shades"
+        aria-label={`${label}: ${readability(ratio, against.min).label.toLowerCase()}. Show easier-to-read shades`}
+        title="Show easier-to-read shades"
         onClick={() => setOpen((o) => !o)}
         className="motion-tap flex h-[20px] shrink-0 items-center rounded-full bg-[var(--hr-error-50)] px-[6px] text-[11px] leading-[16px] font-semibold text-[var(--hr-error-700)] tabular-nums shadow-[inset_0_0_0_1px_var(--hr-error-200)] hover:bg-[var(--hr-error-100)]"
       >
-        {fmtRatio(ratio).replace(/0$/, "")}:1
+        {look?.showRatio ? `${fmtRatio(ratio).replace(/0$/, "")}:1` : readability(ratio, against.min).label.replace(/^Might be difficult/, "Hard")}
       </button>
       {open && btn.current ? (
-        <Popover anchor={btn.current} onClose={() => setOpen(false)} width={260} label={`Passing shades for ${label.toLowerCase()}`}>
-          <p className="text-[13px] leading-[18px] font-semibold text-pg-heading">Passing shades</p>
-          <p className="mb-[8px] text-[12px] leading-[16px] text-pg-muted">
-            {label} needs {against.min}:1 on its background. Same color, lighter or darker.
-          </p>
+        <Popover anchor={btn.current} onClose={() => setOpen(false)} width={260} label={`Easier-to-read shades for ${label.toLowerCase()}`}>
+          <p className="text-[13px] leading-[18px] font-semibold text-pg-heading">Easier-to-read shades</p>
+          <p className="mb-[8px] text-[12px] leading-[16px] text-pg-muted">Same color, lighter or darker, so it stands out on its background.</p>
           <div className="flex flex-col gap-[2px]">
             {shades.map((s) => (
               <button
@@ -211,7 +242,9 @@ export function ContrastFlag({ value, against, label, onPick }: { value: string;
                   <span className="block font-mono text-[13px] leading-[18px] text-pg-heading">{s.hex}</span>
                   <span className="block text-[12px] leading-[16px] text-pg-muted">{s.label}</span>
                 </span>
-                <span className="shrink-0 text-[12px] font-semibold text-[var(--hr-success-700)] tabular-nums">{fmtRatio(s.ratio)}:1</span>
+                <span className="shrink-0 text-[12px] font-semibold text-[var(--hr-success-700)] tabular-nums">
+                  {look?.showRatio ? `${fmtRatio(s.ratio)}:1` : readability(s.ratio, against.min).label.replace(/ to (read|see)$/, "")}
+                </span>
               </button>
             ))}
             {shades.length === 0 ? <p className="text-[13px] text-pg-muted">No shade of this color passes. Try another color.</p> : null}
@@ -222,22 +255,83 @@ export function ContrastFlag({ value, against, label, onPick }: { value: string;
   );
 }
 
+/* ------------------------------------------------- inline: one-click fix */
+
+/**
+ * Under a failing field (Dec 8, 2026): the plain label and one button that
+ * applies the nearest easier-to-read shade. No popover.
+ */
+/** The shade the inline fix would apply, or null when the color already reads well. */
+export function inlineFixFor(value: string, against: ContrastAgainst): string | null {
+  if (contrast(value, against.color) >= against.min) return null;
+  const fix = nearestPassing(value, against.color, against.min);
+  return fix.toUpperCase() === value.toUpperCase() ? null : fix;
+}
+
+/**
+ * The fix as a tag inside the field (Dec 8, 2026): "Use" and a swatch of the
+ * nearest easier-to-read shade, no hex. Clicking it applies the shade.
+ */
+export function ContrastFixTag({ value, against, onPick, look }: { value: string; against: ContrastAgainst; onPick: (hex: string) => void; look?: ContrastLook }) {
+  const fix = React.useMemo(() => inlineFixFor(value, against), [value, against]);
+  if (!fix) return null;
+  const r = readability(contrast(value, against.color), against.min);
+  return (
+    <button
+      type="button"
+      onClick={() => onPick(fix)}
+      aria-label={`${r.label}. Use ${fix} instead`}
+      title={`${r.label}${look?.showRatio ? ` (${fmtRatio(contrast(value, against.color))}:1)` : ""}. Click to use this shade.`}
+      className="motion-tap flex h-[22px] shrink-0 items-center gap-[5px] rounded-full bg-[color-mix(in_oklab,var(--hr-warning-500)_14%,var(--pg-surface))] pr-[4px] pl-[7px] text-[12px] leading-[16px] font-medium text-[var(--hr-warning-700)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--hr-warning-500)_40%,transparent)] hover:bg-[color-mix(in_oklab,var(--hr-warning-500)_24%,var(--pg-surface))] focus-visible:outline-2 focus-visible:outline-[var(--hr-primary-600)]"
+    >
+      <AlertTriangle size={12} aria-hidden="true" className="shrink-0" />
+      Use
+      <span aria-hidden="true" className="h-[14px] w-[22px] shrink-0 rounded-[4px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.2)]" style={{ background: fix }} />
+    </button>
+  );
+}
+
+/** The earlier version, a line under the field. Kept for reference; not rendered. */
+export function ContrastInlineFix({ value, against, onPick, look }: { value: string; against: ContrastAgainst; onPick: (hex: string) => void; look?: ContrastLook }) {
+  const ratio = contrast(value, against.color);
+  const fix = React.useMemo(() => (ratio < against.min ? nearestPassing(value, against.color, against.min) : null), [ratio, value, against.color, against.min]);
+  if (!fix || fix.toUpperCase() === value.toUpperCase()) return null;
+  const r = readability(ratio, against.min);
+  return (
+    <div className="flex flex-wrap items-center gap-x-[6px] gap-y-[2px] text-[12px] leading-[16px]">
+      <span className="flex items-center gap-[4px] text-[var(--hr-warning-700)]">
+        <AlertTriangle size={12} aria-hidden="true" className="shrink-0" />
+        {r.label}
+        {look?.showRatio ? <span className="text-pg-muted tabular-nums">({fmtRatio(ratio)}:1)</span> : null}
+      </span>
+      <button
+        type="button"
+        onClick={() => onPick(fix)}
+        className="motion-tap flex h-[20px] items-center gap-[4px] rounded-[4px] font-medium text-[var(--hr-primary-700)] hover:underline focus-visible:outline-2 focus-visible:outline-[var(--hr-primary-600)]"
+      >
+        <span aria-hidden="true" className="size-[10px] shrink-0 rounded-[3px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.2)]" style={{ background: fix }} />
+        Use {fix.toUpperCase()}
+      </button>
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------- the picker */
 
 const FIELD_W = 236;
 const FIELD_H = 200;
 
-/** The boundaries (in brightness) where `min` is reached, per saturation step: [s, vLow?, vHigh?]. */
-function boundary(h: number, against: string, min: number) {
+/** The boundaries (in brightness) where `ok` stops and starts holding, per saturation step: [s, vLow?, vHigh?]. */
+function boundary(h: number, ok: (hex: string) => boolean) {
   const pts: { s: number; lo: number | null; hi: number | null }[] = [];
   for (let i = 0; i <= 40; i++) {
     const s = i / 40;
     // Ratio against brightness is V-shaped: find where each side drops below `min`.
     let lo: number | null = null, hi: number | null = null;
-    let prevPass = contrast(hsvToHex(h, s, 0), against) >= min;
+    let prevPass = ok(hsvToHex(h, s, 0));
     for (let j = 1; j <= 100; j++) {
       const v = j / 100;
-      const pass = contrast(hsvToHex(h, s, v), against) >= min;
+      const pass = ok(hsvToHex(h, s, v));
       if (prevPass && !pass && lo === null) lo = v;
       if (!prevPass && pass) hi = v;
       prevPass = pass;
@@ -255,10 +349,12 @@ export function ContrastPicker({
   onChange,
   onClose,
   label,
+  look,
 }: {
   anchor: HTMLElement;
   value: string;
   against?: ContrastAgainst;
+  look?: ContrastLook;
   onChange: (hex: string) => void;
   onClose: () => void;
   label: string;
@@ -277,8 +373,30 @@ export function ContrastPicker({
     if (out !== normalizeHex(value)?.toUpperCase()) onChange(out);
   };
   const ratio = against ? contrast(hex, against.color) : null;
+  const area = look?.area ?? "cross";
+  const header = look?.header ?? "none";
+  const verb = (against?.min ?? 4.5) >= 4.5 ? "read" : "see";
   const pass = ratio !== null && against ? ratio >= against.min : true;
-  const line = React.useMemo(() => (against ? boundary(h, against.color, against.min) : null), [h, against]);
+  /*
+   * The hatch stays put while you pick (Dec 9, 2026). Picking a background re-picks its text
+   * live, so measuring against "the text right now" made the hatch jump away from the dot.
+   * Steady: a background whose text adapts hatches only colors no text reads on (white or
+   * dark); any other color measures against its pair as it was when the picker opened.
+   */
+  const steady = (look?.hatch ?? "steady") === "steady";
+  const [opened] = React.useState(against);
+  const adapts = steady && !!against && (against.adapts ?? !against.flag);
+  const hatchColor = steady ? (opened ?? against)?.color : against?.color;
+  const hatchMin = against?.min ?? 4.5;
+  const line = React.useMemo(
+    () =>
+      !against
+        ? null
+        : adapts
+          ? boundary(h, (c) => contrast(c, WHITE) >= hatchMin || contrast(c, INK) >= hatchMin)
+          : boundary(h, (c) => contrast(c, hatchColor!) >= hatchMin),
+    [h, !!against, adapts, hatchColor, hatchMin],
+  );
 
   const drag = (el: HTMLElement, at: (x: number, y: number) => void) => (e: React.PointerEvent) => {
     el.setPointerCapture(e.pointerId);
@@ -319,9 +437,9 @@ export function ContrastPicker({
 
   return (
     <Popover anchor={anchor} onClose={onClose} width={FIELD_W + 24} label={`${label} color picker`}>
-      {/* The contrast, first (Figma's own order). */}
+      {/* The top row (Dec 8, 2026): the field's name by default; plain words or the ratio with AA are proto options. */}
       <div className="mb-[10px] flex items-center gap-[8px]">
-        {against ? (
+        {against && header === "ratio" ? (
           <>
             <span aria-hidden="true" className="relative size-[20px] shrink-0 overflow-hidden rounded-full shadow-[inset_0_0_0_1px_var(--pg-border-strong)]" style={{ background: against.color }}>
               <span className="absolute inset-y-0 right-0 w-1/2" style={{ background: hex }} />
@@ -334,11 +452,28 @@ export function ContrastPicker({
                 "flex h-[22px] items-center gap-[4px] rounded-full px-[8px] text-[12px] font-semibold",
                 pass ? "bg-[var(--hr-success-50)] text-[var(--hr-success-700)]" : "bg-[var(--hr-error-50)] text-[var(--hr-error-700)]",
               )}
-              title={pass ? `Passes ${against.min}:1` : `Needs ${against.min}:1`}
             >
               {pass ? <Check size={12} aria-hidden="true" /> : <span aria-hidden="true">⊘</span>}
               AA
             </span>
+          </>
+        ) : against && header === "words" ? (
+          <>
+            <span aria-hidden="true" className="relative size-[20px] shrink-0 overflow-hidden rounded-full shadow-[inset_0_0_0_1px_var(--pg-border-strong)]" style={{ background: against.color }}>
+              <span className="absolute inset-y-0 right-0 w-1/2" style={{ background: hex }} />
+            </span>
+            {/* Plain words, not "AA" (Dec 8, 2026); the ratio only when proto showRatio is on. */}
+            <span
+              role="status"
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-[6px] text-[14px] leading-[20px] font-medium",
+                pass ? "text-[var(--hr-success-700)]" : "text-[var(--hr-error-700)]",
+              )}
+            >
+              {pass ? <Check size={14} aria-hidden="true" className="shrink-0" /> : <AlertTriangle size={14} aria-hidden="true" className="shrink-0" />}
+              <span className="truncate">{readability(ratio!, against.min).label}</span>
+            </span>
+            {look?.showRatio ? <span className="shrink-0 text-[12px] text-pg-muted tabular-nums">{fmtRatio(ratio!)}:1</span> : null}
           </>
         ) : (
           <span className="flex-1 text-[13px] text-pg-muted">{label}</span>
@@ -372,8 +507,25 @@ export function ContrastPicker({
               <pattern id="cp-dots" width="7" height="7" patternUnits="userSpaceOnUse">
                 <circle cx="2" cy="2" r="1" fill="rgba(255,255,255,0.55)" />
               </pattern>
+              {/* Diagonal hash: a white and a dark stroke, so it shows on both the pale and the dark corner. */}
+              <pattern id="cp-hash" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.7)" strokeWidth="1.5" />
+                <line x1="1.5" y1="0" x2="1.5" y2="6" stroke="rgba(16,24,40,0.22)" strokeWidth="1" />
+              </pattern>
+              {/* Cross-hatch (Dec 8, 2026): both diagonals, the usual "don't pick from here" mark. */}
+              <pattern id="cp-cross" width="7" height="7" patternUnits="userSpaceOnUse">
+                <path d="M0,0 L7,7 M7,0 L0,7" stroke="rgba(16,24,40,0.28)" strokeWidth="1.6" />
+                <path d="M0,0 L7,7 M7,0 L0,7" stroke="rgba(255,255,255,0.75)" strokeWidth="0.9" />
+              </pattern>
             </defs>
-            {failPath ? <path d={failPath} fill="url(#cp-dots)" /> : null}
+            {failPath ? (
+              area === "reversed" ? (
+                // Mark where it reads well: the whole field minus the hard-to-read area.
+                <path d={`M0,0 H${FIELD_W} V${FIELD_H} H0 Z ${failPath}`} fillRule="evenodd" fill="url(#cp-dots)" />
+              ) : (
+                <path d={failPath} fill={area === "dots" ? "url(#cp-dots)" : area === "hash" ? "url(#cp-hash)" : "url(#cp-cross)"} />
+              )
+            ) : null}
             {lines.map((d) => (
               <path key={d} d={d} fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="1.5" />
             ))}
@@ -387,7 +539,17 @@ export function ContrastPicker({
       </div>
       {against ? (
         <p className="mt-[6px] text-[12px] leading-[16px] text-pg-muted">
-          Dotted area is below {against.min}:1. Pick outside it.
+          {adapts && !failPath
+            ? "Text adjusts to stay readable on any of these colors."
+            : adapts
+              ? area === "reversed"
+                ? "Text adjusts to stay readable in the dotted area."
+                : `Text can't be read well on colors in the ${area === "dots" ? "dotted" : "hatched"} area.`
+              : area === "reversed"
+            ? `Dotted area is easy to ${verb}. Pick inside it.`
+            : area === "cross"
+              ? `Colors in the hatched area might be difficult to ${verb}.`
+              : `${area === "dots" ? "Dotted" : "Shaded"} area might be difficult to ${verb}. Pick outside it.`}
         </p>
       ) : null}
 

@@ -20,7 +20,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ContrastFlag, ContrastPicker, nearestPassing, type ContrastAgainst } from "./contrast-picker";
+import { ContrastFixTag, ContrastFlag, ContrastPicker, inlineFixFor, nearestPassing, type ContrastAgainst, type ContrastLook } from "./contrast-picker";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, Monitor, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
 import { useBranding, useBrandingOptional } from "@/components/branding/branding-provider";
 import { useModeFor } from "@/components/branding/branding-applier";
@@ -30,6 +30,7 @@ import {
   APPEARANCE_LABELS,
   BRAND_FONTS,
   SHORT_FONT_IDS,
+  HIDDEN_FONT_IDS,
   FONT_CATEGORIES,
   FONT_CATEGORY_LABELS,
   applyPreset,
@@ -200,8 +201,12 @@ function HexField({
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const cproto = useBrandingOptional()?.proto;
-  // Proto contrastHelp: "flags" (default) and "both" show the failing pill; contrastPicker swaps the native picker.
-  const flags = ["flags", "both"].includes(cproto?.contrastHelp ?? "flags");
+  // Proto contrastHelp: "inline" (default) adds a Use #hex button under the field; "flags" and "both" show the pill. contrastPicker swaps the native picker.
+  const help = cproto?.contrastHelp ?? "inline";
+  const flags = help === "flags" || help === "both";
+  const look: ContrastLook = { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "cross", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady" };
+  // Inline mode (default): a failing field gets a warning border and a "Use ▭" tag inside it (Dec 8, 2026).
+  const fixable = help === "inline" && !!against?.flag && !!value && !disabled && inlineFixFor(value, against) !== null;
   const figma = cproto?.contrastPicker ?? true;
   const swatchRef = React.useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = React.useState(false);
@@ -268,6 +273,7 @@ function HexField({
             value={value ?? "#155EEF"}
             {...(against ? { against } : {})}
             label={label}
+            look={look}
             onClose={() => setPicking(false)}
             onChange={(hex) => {
               setDraft(null);
@@ -280,6 +286,7 @@ function HexField({
             FIELD,
             "flex h-[36px] min-w-0 flex-1 items-center gap-[6px] px-[10px]",
             invalid && "shadow-[inset_0_0_0_1.5px_var(--hr-error-500)] focus-within:shadow-[inset_0_0_0_1.5px_var(--hr-error-500)]",
+            !invalid && fixable && "shadow-[inset_0_0_0_1.5px_var(--hr-warning-500)] focus-within:shadow-[inset_0_0_0_1.5px_var(--hr-warning-500)]",
             disabled && "opacity-50",
           )}
         >
@@ -300,11 +307,23 @@ function HexField({
             onBlur={() => setDraft(null)}
             className="min-w-0 flex-1 bg-transparent font-mono text-[14px] leading-[20px] text-pg-heading uppercase outline-none placeholder:font-sans placeholder:normal-case placeholder:text-pg-faint disabled:cursor-not-allowed"
           />
+          {fixable && !invalid ? (
+            <ContrastFixTag
+              value={value!}
+              against={against!}
+              look={look}
+              onPick={(hex) => {
+                setDraft(null);
+                onChange(hex);
+              }}
+            />
+          ) : null}
           {flags && against?.flag && value && !disabled ? (
             <ContrastFlag
               value={value}
               against={against}
               label={label}
+              look={look}
               onPick={(hex) => {
                 setDraft(null);
                 onChange(hex);
@@ -343,7 +362,7 @@ function HexField({
 function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength }),
+    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }),
     [preset, mode, proto.railStep, proto.darkStrength],
   );
   return (
@@ -588,15 +607,17 @@ export function ExtendedThemeFields({ value, onChange, disabled }: ThemeFieldPro
         onChange={(fontSize) => set({ fontSize })}
         disabled={disabled}
       />
-      <ExtraSelect
-        id="extras-radius"
-        label="Corner radius"
-        value={x.radius}
-        options={EXTRA_RADII}
-        defaultPx={7}
-        onChange={(radius) => set({ radius })}
-        disabled={disabled}
-      />
+      {(useBrandingOptional()?.proto.showRadius ?? false) ? (
+        <ExtraSelect
+          id="extras-radius"
+          label="Corner radius"
+          value={x.radius}
+          options={EXTRA_RADII}
+          defaultPx={7}
+          onChange={(radius) => set({ radius })}
+          disabled={disabled}
+        />
+      ) : null}
       <div className="flex flex-col gap-[4px]">
         <FieldLabel htmlFor="extras-text">Text color</FieldLabel>
         <HexField
@@ -727,17 +748,20 @@ function AdvancedBasic({
   gradient = true,
 }: ThemeFieldProps & { fontHint?: string; gradient?: boolean }) {
   const { x, set } = useExtras(value, onChange);
-  const tshirt = (useBrandingOptional()?.proto.fontSizeStyle ?? "tshirt") === "tshirt";
+  const protoB = useBrandingOptional()?.proto;
+  const tshirt = (protoB?.fontSizeStyle ?? "tshirt") === "tshirt";
+  const showRadius = protoB?.showRadius ?? false;
   /*
    * Dec 4, 2026: three even columns, each control with its own hint under it,
    * instead of odd fixed widths and one stray hint. The window gradient moved
    * to Colors when the colors are merged (`gradient` false); otherwise it
    * closes this tab as its own row.
    */
-  const hint = (t: string) => <p className="text-[13px] leading-[18px] text-pg-muted">{t}</p>;
+  // Hints under Font, Font size, and Corner radius: off by default (Dec 8, 2026), proto basicHints brings them back.
+  const hint = (t: string) => (protoB?.basicHints ? <p className="text-[13px] leading-[18px] text-pg-muted">{t}</p> : null);
   return (
     <div className="flex flex-col gap-[16px]">
-      <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-[16px] ${showRadius ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         <div className="flex min-w-0 flex-col gap-[4px]">
           <FieldLabel>Font</FieldLabel>
           <FontField value={value} onChange={onChange} {...(disabled !== undefined ? { disabled } : {})} bare />
@@ -755,10 +779,12 @@ function AdvancedBasic({
           />
           {hint("Sidebar item labels.")}
         </div>
-        <div className="flex min-w-0 flex-col gap-[4px]">
-          <ExtraSelect id="adv-radius" label="Corner radius" value={x.radius} options={EXTRA_RADII} defaultPx={7} onChange={(radius) => set({ radius })} disabled={disabled} />
-          {hint("Sidebar items and highlights.")}
-        </div>
+        {showRadius ? (
+          <div className="flex min-w-0 flex-col gap-[4px]">
+            <ExtraSelect id="adv-radius" label="Corner radius" value={x.radius} options={EXTRA_RADII} defaultPx={7} onChange={(radius) => set({ radius })} disabled={disabled} />
+            {hint("Sidebar items and highlights.")}
+          </div>
+        ) : null}
       </div>
       {gradient ? (
         <div className="border-t border-pg-border pt-[16px]">
@@ -781,6 +807,29 @@ const STATE_FIELDS: Record<StateKey, { bg?: keyof ThemeExtras; text: keyof Theme
   selected: { bg: "selectedBg", text: "selectedText", icon: "selectedIcon" },
 };
 
+/**
+ * Text and icon for a state whose background just changed (Dec 8, 2026): kept
+ * while still readable; otherwise plain readable ink if never hand-picked, or
+ * the nearest readable shade of a hand-picked color (so its hue stays).
+ */
+function followInk(
+  x: ThemeExtras,
+  live: Partial<Record<keyof ThemeExtras, string>>,
+  keys: { text: keyof ThemeExtras; icon: keyof ThemeExtras },
+  bg: string,
+): Partial<ThemeExtras> {
+  const out: Partial<ThemeExtras> = {};
+  const plain = [readableOn("#FFFFFF"), readableOn("#000000")].map((c) => c.toUpperCase());
+  for (const [part, min] of [["text", 4.5], ["icon", 3]] as const) {
+    const key = keys[part];
+    const cur = (x[key] as string | undefined) ?? live[key] ?? readableOn(bg);
+    if (contrast(cur, bg) >= min) continue;
+    const auto = x[key] === undefined || plain.includes(cur.toUpperCase());
+    (out as Record<string, string>)[key] = auto ? readableOn(bg) : nearestPassing(cur, bg, min);
+  }
+  return out;
+}
+
 /** Sidebar item colors per state (Dec 3, 2026): a grid of hex fields. The sidebar itself is the preview. */
 function ItemStateColors({
   value,
@@ -789,6 +838,7 @@ function ItemStateColors({
   cellFor,
   extraRows = [],
   defaultBg,
+  extraButton,
 }: ThemeFieldProps & {
   /** The sidebar's background, so Default text and icon can be checked against it (Dec 8, 2026). */
   defaultBg?: string;
@@ -796,11 +846,16 @@ function ItemStateColors({
   cellFor?: (state: StateKey, part: "bg" | "text" | "icon") => React.ReactNode | undefined;
   /** More rows under Selected, e.g. Rail. */
   extraRows?: { id: string; label: string; cells: [React.ReactNode, React.ReactNode, React.ReactNode] }[];
+  /** Put the extra rows behind a button with this label (proto colorSet "rows3", Dec 8, 2026). */
+  extraButton?: string;
 }) {
   const { x, set } = useExtras(value, onChange);
   const d = useNavStateDefaults();
   const def = (k: keyof ThemeExtras): string | null => d[k] ?? null;
   const val = (k: keyof ThemeExtras) => (x[k] as string | undefined) ?? def(k);
+  const followBg = (state: StateKey, bg: string) =>
+    followInk(x, d, { text: STATE_FIELDS[state].text, icon: STATE_FIELDS[state].icon }, bg);
+  const [extraOpen, setExtraOpen] = React.useState(false);
   const cell = (state: StateKey, part: "bg" | "text" | "icon") => {
     const custom = cellFor?.(state, part);
     if (custom !== undefined) return custom;
@@ -825,7 +880,13 @@ function ItemStateColors({
         label={label}
         value={val(k)}
         {...(against ? { against } : {})}
-        onChange={(hex) => set({ [k]: hex && hex !== def(k) ? hex : undefined } as Partial<ThemeExtras>)}
+        onChange={(hex) => {
+          const patch: Partial<ThemeExtras> = { [k]: hex && hex !== def(k) ? hex : undefined };
+          // A new background carries its row's text and icon with it (Dec 8, 2026): each
+          // moves to its nearest readable shade, and the field shows the new value.
+          if (part === "bg" && hex) Object.assign(patch, followBg(state, hex));
+          set(patch);
+        }}
         // Clear only on a changed color; a default has nothing to clear.
         optional={x[k] !== undefined}
         placeholder="Default"
@@ -861,7 +922,18 @@ function ItemStateColors({
                 {cell(r.id, "icon")}
               </div>
             ))}
-            {extraRows.map((r) => (
+            {extraButton ? (
+              <button
+                type="button"
+                aria-expanded={extraOpen}
+                onClick={() => setExtraOpen((o) => !o)}
+                className="motion-tap flex w-fit items-center gap-[4px] text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline"
+              >
+                {extraButton}
+                <ChevronDown size={16} aria-hidden="true" className={cn("transition-transform", extraOpen && "rotate-180")} />
+              </button>
+            ) : null}
+            {(extraButton && !extraOpen ? [] : extraRows).map((r) => (
               <div
                 key={r.id}
                 role="group"
@@ -1581,9 +1653,13 @@ export function contrastWarnings(
  * mode first, the ratio labelled, and the affected areas on their own line.
  * One issue reads as a sentence; several share one line, worst ratio each.
  */
+/** "a and b", "a, b and c" (no serial comma, as the review asks). */
+const listAnd = (parts: string[]) => (parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
+
 export function contrastSummary(
   theme: BrandingTheme,
   opts?: Parameters<typeof deriveChrome>[2],
+  showRatio = false,
 ): { title: string; areas: string } | null {
   const worst = new Map<ContrastIssue["what"], number>();
   const modes = new Set<Mode>();
@@ -1602,16 +1678,19 @@ export function contrastSummary(
   let title: string;
   if (order.length === 1) {
     const w = order[0]!;
-    const r = fmtRatio(worst.get(w)!);
+    // Plain words (Dec 8, 2026); the ratio only with proto showRatio.
+    const r = showRatio ? ` (${fmtRatio(worst.get(w)!)})` : "";
     title =
       w === "text"
-        ? `${When} text may be hard to read (Contrast ratio: ${r}).`
+        ? `${When} text might be difficult to read${r}.`
         : w === "selected"
-          ? `Selected items may be hard to read in ${when} (Contrast ratio: ${r}).`
-          : `The accent may be hard to see in ${when} (Contrast ratio: ${r}).`;
+          ? `Selected items might be difficult to read in ${when}${r}.`
+          : `The accent might be difficult to see in ${when}${r}.`;
   } else {
     const name = { text: "text", selected: "selected items", accent: "accent" } as const;
-    title = `${When} colors may be hard to read. Contrast ratio: ${order.map((w) => `${name[w]} ${fmtRatio(worst.get(w)!)}`).join(" · ")}.`;
+    title = showRatio
+      ? `${When} colors might be difficult to read: ${order.map((w) => `${name[w]} ${fmtRatio(worst.get(w)!)}`).join(" · ")}.`
+      : `${When} colors might be difficult to read: ${listAnd(order.map((w) => name[w]))}.`;
   }
   // No serial comma, as the review asks (Dec 8, 2026).
   const parts = CHROME_SURFACES.filter((x) => surfaces.has(x)).map(surfaceName);
@@ -1633,8 +1712,8 @@ export function ContrastWarnings({
 }) {
   const { proto } = useBranding();
   const summary = React.useMemo(
-    () => contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength }),
-    [theme, proto.railStep, proto.darkStrength],
+    () => contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }, proto.showRatio ?? false),
+    [theme, proto.railStep, proto.darkStrength, proto.showRatio],
   );
 
   if (!summary) {
@@ -1657,7 +1736,7 @@ export function ContrastWarnings({
         <p className="text-[13px] leading-[18px] text-pg-text">{summary.title}</p>
         <p className="text-[13px] leading-[18px] text-pg-muted">{summary.areas}</p>
       </div>
-      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "flags") ? (
+      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "inline") ? (
         <button
           type="button"
           onClick={onFix}
@@ -1784,7 +1863,7 @@ function FineRow({
 function ThemeCodeField({ value, onChange, disabled }: ThemeFieldProps) {
   const uid = React.useId();
   const { proto } = useBranding();
-  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength };
+  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false };
   const code = React.useMemo(() => themeCode(value, opts), [value, opts.railStep, opts.darkStrength]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -1857,7 +1936,7 @@ function useFineColors({ value, onChange }: ThemeFieldProps) {
     // Without hand-set rail and top bar ink, so `derived` holds the readable defaults.
     const { railText: _a, railIcon: _b, topbarText: _c, topbarIcon: _d, ...extras } = value.extras ?? {};
     void [_a, _b, _c, _d];
-    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength });
+    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false });
   }, [value, mode, proto.railStep, proto.darkStrength]);
   const shown: Record<FineKey, string> = {
     sidebar: d.sidebar.bg,
@@ -1874,7 +1953,9 @@ export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps
   const uid = React.useId();
   const { proto } = useBranding();
   const { mode, shown, setFine } = useFineColors({ value, onChange });
-  const keys: FineKey[] = value.together ? ["sidebar", "accent", "rail"] : ["sidebar", "topbar", "accent", "rail"];
+  // A fixed top bar (proto topbarFixed, off by default) has no color to set here (Dec 8, 2026).
+  const topFixed = proto.topbarFixed ?? false;
+  const keys: FineKey[] = value.together || topFixed ? ["sidebar", "accent", "rail"] : ["sidebar", "topbar", "accent", "rail"];
   const modeLabel = mode === "dark" ? "Dark" : "Light";
 
   return (
@@ -1901,6 +1982,7 @@ export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps
         {keys.map((k) => (
           <FineRow key={k} id={`${uid}-${k}`} k={k} hex={shown[k]} disabled={disabled} onChange={(h) => setFine(k, h)} />
         ))}
+        {topFixed ? null : (
         <label
           className={cn(
             "flex items-center gap-[8px] text-[14px] leading-[20px] text-pg-heading",
@@ -1924,6 +2006,7 @@ export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps
           />
           Top bar matches sidebar
         </label>
+        )}
       </div>
       {/* Theme code (Dec 4, 2026): hidden unless proto themeCode is on. */}
       {proto.themeCode ? (
@@ -1995,7 +2078,11 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
    * every sidebar change; unmatching gives it the plain app top bar.
    */
   const asSidebar = (proto.brandColorRole ?? "sidebar") === "sidebar";
-  const topField = (proto.topbarControl ?? "field") === "field";
+  // Dec 8, 2026: a fixed top bar (proto topbarFixed, off by default) drops its row and checkbox.
+  const topFixed = proto.topbarFixed ?? false;
+  const topField = !topFixed && (proto.topbarControl ?? "field") === "field";
+  // Which colors show up front (Dec 8, 2026): 4 (default), the 3 state rows, or the full grid.
+  const colorSet = proto.colorSet ?? "four";
   const matched = !topField && value.together;
   const plainTop = mode === "dark" ? "#101828" : "#ffffff";
   /** Fine colors with the sidebar set, and the top bar with it while they match. */
@@ -2083,9 +2170,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
                 extras: {
                   ...x,
                   [extraKey]: hex,
-                  ...(extraKey === "selectedBg"
-                    ? { selectedText: x.selectedText ?? readable, selectedIcon: x.selectedIcon ?? readable }
-                    : {}),
+                  // Dec 8, 2026: text and icon follow the new background to their nearest readable shade.
+                  ...(extraKey === "selectedBg" ? followInk(x, live, { text: "selectedText", icon: "selectedIcon" }, hex) : {}),
                 },
               }
             : {}),
@@ -2115,7 +2201,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
     />
   );
   const topbarCell = fineCell("topbar", "Top bar background");
-  const together = topField ? null : (
+  const together = topField || topFixed ? null : (
     <label className={cn("flex items-center gap-[8px] text-[14px] leading-[20px] text-pg-heading", disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
       <input
         type="checkbox"
@@ -2275,8 +2361,88 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
         { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background"), auto("railText", derived.rail.fg, "Rail text"), auto("railIcon", derived.rail.muted, "Rail icon")] as [React.ReactNode, React.ReactNode, React.ReactNode] },
         ...(topField ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, auto("topbarText", derived.topbar.fg, "Top bar text"), auto("topbarIcon", derived.topbar.muted, "Top bar icon")] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
       ]}
+      {...(colorSet === "rows3" ? { extraButton: topField ? "Rail and top bar colors" : "Rail colors" } : {})}
     />
   );
+
+  /*
+   * 4 colors (proto colorSet "four", default, Dec 8, 2026): Brand, Primary,
+   * Selected, and Hover. Text and icons follow each background on their own;
+   * everything else is under "More colors".
+   */
+  const hoverBgNow = (x.hoverBg as string | undefined) ?? live.hoverBg;
+  const selBgNow = (x.selectedBg as string | undefined) ?? live.selectedBg ?? shown.accent;
+  const hoverInk = (x.hoverText as string | undefined) ?? live.hoverText;
+  const setStateBg = (bgKey: "hoverBg" | "selectedBg", hex: string) =>
+    onChange({
+      ...value,
+      presetId: null,
+      extras: {
+        ...x,
+        [bgKey]: hex,
+        ...followInk(x, live, bgKey === "hoverBg" ? { text: "hoverText", icon: "hoverIcon" } : { text: "selectedText", icon: "selectedIcon" }, hex),
+      },
+    });
+  /** A new brand: the sidebar takes it, and Primary moves to a shade of it that stands out (3:1) unless it already does. */
+  const brandFine = (hex: string) => {
+    const f = withSidebar(hex);
+    if (contrast(shown.accent, hex) >= 3) return f;
+    return { ...f, [mode]: { ...f[mode], accent: nearestPassing(hex, hex, 3) } };
+  };
+  const four = (
+    <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2">
+      {(
+        [
+          ["brand", "Brand color", shown.sidebar, ink.sidebar ? { color: ink.sidebar, min: 4.5 } : undefined, (hex: string) => onChange({ ...value, brand: hex, presetId: null, fine: brandFine(hex) })],
+          ["primary", "Primary color", shown.accent, { color: shown.sidebar, min: 3, flag: true }, (hex: string) => setFine("accent", hex)],
+          ["selected", "Selected color", selBgNow, ink.selected ? { color: ink.selected, min: 4.5 } : undefined, (hex: string) => setStateBg("selectedBg", hex)],
+          ["hover", "Hover color", hoverBgNow, hoverInk ? { color: hoverInk, min: 4.5 } : undefined, (hex: string) => setStateBg("hoverBg", hex)],
+        ] as const
+      ).map(([id, label, v, against, set]) => (
+        <div key={id} className="flex min-w-0 flex-col gap-[4px]">
+          <FieldLabel htmlFor={`${uid}-four-${id}`}>{label}</FieldLabel>
+          <HexField
+            id={`${uid}-four-${id}`}
+            label={label}
+            value={v ?? null}
+            {...(against ? { against } : {})}
+            disabled={disabled}
+            onChange={(hex) => hex && set(hex)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+
+  // "fourOnly" (Dec 9, 2026): the 4 colors and nothing more, no More colors disclosure.
+  if (variant === "grid" && (colorSet === "four" || colorSet === "fourOnly")) {
+    return (
+      <div className="flex flex-col gap-[16px]">
+        {four}
+        <p className="-mt-[4px] text-[13px] leading-[18px] text-pg-muted">Text and icons adjust to stay readable.</p>
+        {colorSet === "four" ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="motion-tap flex w-fit items-center gap-[4px] text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline"
+        >
+          More colors
+          <ChevronDown size={16} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
+        </button>
+        ) : null}
+        {colorSet === "four" && open ? (
+          <div className="flex flex-col gap-[12px]">
+            {grid}
+            {together}
+          </div>
+        ) : null}
+        {warnings}
+        {gradientRow}
+        {code}
+      </div>
+    );
+  }
 
   if (variant === "grid") {
     return (
@@ -2441,7 +2607,7 @@ export function FontField({
     () =>
       BRAND_FONTS.filter(
         (f) =>
-          (!short || SHORT_FONT_IDS.includes(f.id) || f.id === value.font) &&
+          (f.id === value.font || (!HIDDEN_FONT_IDS.includes(f.id) && (!short || SHORT_FONT_IDS.includes(f.id)))) &&
           (!q || f.label.toLowerCase().includes(q) || FONT_CATEGORY_LABELS[f.category].toLowerCase().includes(q)),
       ),
     [q, short, value.font],

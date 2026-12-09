@@ -995,6 +995,14 @@ export interface BrandingProto {
   navFlagScope?: "all" | "themes";
   /** Advanced › Font size as Small, Medium, and Large ("tshirt", default) or pixel values (Dec 8, 2026). */
   fontSizeStyle?: "tshirt" | "px";
+  /** Show the Corner radius dropdown in Advanced (off by default; Dec 8, 2026). */
+  showRadius?: boolean;
+  /** The top bar keeps the platform's color whatever the theme (default true; Dec 8, 2026). Off: themes and Advanced can color it. */
+  topbarFixed?: boolean;
+  /** Advanced › Colors up front (Dec 8, 2026): "four" Brand, Primary, Selected, and Hover with More colors (default); "rows3" the Default, Hover, and Selected rows with Rail behind a button; "full" every row. */
+  colorSet?: "four" | "fourOnly" | "rows3" | "full";
+  /** Descriptions under Font, Font size, and Corner radius in Advanced › Basic (off by default; Dec 8, 2026). */
+  basicHints?: boolean;
   /** "Only for new navigation" beside the Themes and Advanced headings: a tag (default) or text after a dash. */
   newNavMark?: "tag" | "text";
   /** "Platform-wide … coming soon" in the Themes and Advanced descriptions. */
@@ -1005,8 +1013,21 @@ export interface BrandingProto {
   advCodeStyle?: "button" | "accordion";
   /** Copy the legacy CSS and JS into the new navigation's empty fields when the Labs flag turns on. Off by default (Dec 8, 2026): it's a talking point, not shown. */
   copyLegacyCode?: boolean;
-  /** Help when a color fails contrast (Dec 8, 2026): "flags" on failing cells with passing shades (default), "fix" a Fix colors button in the warning, "both", or "off". */
-  contrastHelp?: "flags" | "fix" | "both" | "off";
+  /** Help when a color fails contrast (Dec 8, 2026): "inline" a Use #hex button under the field (default), "flags" a pill with a shades popover, "fix" a Fix colors button in the warning, "both" (flags and fix), or "off". */
+  contrastHelp?: "inline" | "flags" | "fix" | "both" | "off";
+  /** Show contrast ratios next to the plain-English labels ("Easy to read"). Off by default: customers read ratios and AA as a certification claim. */
+  showRatio?: boolean;
+  /** How the picker marks colors (Dec 8, 2026): diagonal hash on the hard-to-read area (default), dots on it, or dots on the easy-to-read area. */
+  pickerArea?: "cross" | "hash" | "dots" | "reversed";
+  /** The color picker's top row (Dec 8, 2026): nothing (default), plain words, or the ratio with an AA badge. */
+  pickerHeader?: "none" | "words" | "ratio";
+  /**
+   * What the picker's hatch measures (Dec 9, 2026). "steady" (default): on a background whose
+   * text adjusts on its own, only colors no text can be read on; on a text or icon color, the
+   * background as it was when the picker opened. "live": the color it's paired with right now,
+   * so the hatch moves when the text adjusts mid-drag.
+   */
+  pickerHatch?: "steady" | "live";
   /** A Figma-style picker on every color swatch, with the contrast ratio at the top. On by default. */
   contrastPicker?: boolean;
   /** Legacy navigation › Branding (Dec 4, 2026): shown only while the new navigation is off in Labs. Off: never shown. */
@@ -1163,12 +1184,20 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   labsOffPage: "original", // The original page while the new navigation's flag is off (Dec 8, 2026).
   navFlagScope: "all",
   fontSizeStyle: "tshirt",
+  showRadius: false,
+  topbarFixed: false, // Off by default (Dec 9, 2026): themes color the top bar; keeping the platform color is the option.
+  colorSet: "four",
+  basicHints: false,
   newNavMark: "tag",
   comingSoonNote: true,
   legacyDeprecation: "tag",
   advCodeStyle: "button",
   copyLegacyCode: false,
-  contrastHelp: "flags",
+  contrastHelp: "inline",
+  showRatio: false,
+  pickerArea: "cross",
+  pickerHeader: "none",
+  pickerHatch: "steady",
   contrastPicker: true,
   legacyLogoSection: true,
   brandsLinked: true,
@@ -1209,7 +1238,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
 
 /** Space-separated, for the tuning panel's search. Every branding control carries it. */
 export const BRANDING_KEYWORDS =
-  "branding brand theme theming colors colours palette customize customise logo favicon tab title sidebar rail top bar chrome white label hex preset font typeface gradient color mode appearance dark light system layout save agency edit nav button speed dial fab floating action modal white label customize onboarding setup coachmarks combined separate selective selected sub-accounts scope apply";
+  "branding brand theme theming palette customize customise logo favicon tab title sidebar rail top bar chrome white label hex preset font typeface gradient appearance dark light system layout save agency edit nav button speed dial fab floating action modal white label customize onboarding setup coachmarks combined separate selective selected sub-accounts scope apply";
 
 /* ---------------------------------------------------------------------- */
 /* Colour engine                                                           */
@@ -1346,7 +1375,12 @@ export interface DerivedChrome {
 export interface DeriveOptions {
   railStep: RailStep;
   darkStrength: DarkStrength;
+  /** The top bar keeps the platform's own color (Dec 8, 2026, proto topbarFixed). Unset = false (Dec 9, 2026). */
+  topbarFixed?: boolean;
 }
+
+/** The platform's own top bar ground, per mode: what a plain (unthemed) top bar is. */
+export const PLAIN_TOPBAR: Record<Mode, string> = { light: "#FFFFFF", dark: "#101828" };
 
 function surfaceBg(choice: SurfaceChoice, brand: string, mode: Mode, darkStrength: DarkStrength): string {
   const [h, s, l] = toHsl(brand);
@@ -1443,13 +1477,18 @@ export function deriveChrome(
     railBg = pick("rail") ?? bgOf("rail");
   }
 
+  // Dec 8, 2026: the top bar keeps the platform's color unless proto topbarFixed is off.
+  if (opts.topbarFixed ?? false) topbarBg = PLAIN_TOPBAR[mode];
+
   // Hand-set text and icon colours win over the readable defaults (Dec 4, 2026).
   const ex = theme.extras ?? {};
   const own = (t: SurfaceTokens, text?: string, icon?: string): SurfaceTokens =>
     text || icon ? { ...t, ...(text ? { fg: text, ink: text } : {}), ...(icon ? { muted: icon, subtle: icon } : {}) } : t;
   const rail = own(tokensFor(railBg, accent, mode), ex.railText, ex.railIcon);
   const sidebar = tokensFor(sidebarBg, accent, mode);
-  const topbar = own(tokensFor(topbarBg, accent, mode), ex.topbarText, ex.topbarIcon);
+  const plainTop = opts.topbarFixed ?? false;
+  // A plain top bar ignores hand-set top bar ink too: it is the platform's bar.
+  const topbar = plainTop ? tokensFor(topbarBg, accent, mode) : own(tokensFor(topbarBg, accent, mode), ex.topbarText, ex.topbarIcon);
 
   const issues: ContrastIssue[] = [];
   // Checked as painted (Dec 8, 2026): hand-set item colors count, so a fix clears its warning.
@@ -1459,7 +1498,9 @@ export function deriveChrome(
     ...(ex.selectedBg ? { selBg: ex.selectedBg } : {}),
     ...(ex.selectedText ? { selFg: ex.selectedText } : {}),
   };
-  for (const [k, t] of [["rail", rail], ["sidebar", sidebarSeen], ["topbar", topbar]] as const) {
+  // A plain top bar isn't the agency's to fix, so it never warns.
+  const checked = plainTop ? ([["rail", rail], ["sidebar", sidebarSeen]] as const) : ([["rail", rail], ["sidebar", sidebarSeen], ["topbar", topbar]] as const);
+  for (const [k, t] of checked) {
     const text = contrast(t.fg, t.bg);
     if (text < 4.5) issues.push({ surface: k, what: "text", ratio: text, min: 4.5 });
     const sel = contrast(t.selFg, t.selBg);
@@ -1591,7 +1632,10 @@ const SERIF_TAIL = "ui-serif, Georgia, serif";
 const MONO_TAIL = "ui-monospace, Menlo, monospace";
 
 /** The short font list (proto fontSet "short", Dec 4, 2026): familiar, readable picks. */
-export const SHORT_FONT_IDS: readonly string[] = ["inter", "system", "roboto", "open-sans", "lato", "poppins", "montserrat", "merriweather"];
+// Dec 9, 2026: Roboto, Poppins, and Montserrat swapped for Plus Jakarta Sans, Nunito Sans, and Source Sans 3.
+export const SHORT_FONT_IDS: readonly string[] = ["inter", "system", "plus-jakarta-sans", "open-sans", "lato", "nunito-sans", "source-sans-3", "merriweather"];
+/** Dropped from the font dropdown (Dec 9, 2026). Kept in BRAND_FONTS so saved themes and /fonts still resolve. */
+export const HIDDEN_FONT_IDS: readonly string[] = ["roboto", "poppins", "montserrat"];
 
 export const BRAND_FONTS: readonly BrandFont[] = [
   { id: "inter", label: "Inter", category: "sans", stack: `var(--font-inter), ${SANS_TAIL}` },
@@ -1615,6 +1659,7 @@ export const BRAND_FONTS: readonly BrandFont[] = [
   g("lato", "Lato", "sans", "400;700"),
   g("poppins", "Poppins", "sans"),
   g("montserrat", "Montserrat", "sans"),
+  g("nunito-sans", "Nunito Sans", "sans"),
   g("nunito", "Nunito", "rounded"),
   g("quicksand", "Quicksand", "rounded"),
   g("varela-round", "Varela Round", "rounded", "400"),

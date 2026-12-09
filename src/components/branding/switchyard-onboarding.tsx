@@ -1266,7 +1266,7 @@ function PreviewMock({ theme, height, full = false }: { theme: BrandingTheme; he
   const tile = avatars[AGENCY_ID];
   const mode = useModeFor(theme);
   const d = React.useMemo(
-    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength }),
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }),
     [theme, mode, proto.railStep, proto.darkStrength],
   );
   const logo = { ...agency.logo, ...(tile ? { from: tile.from, to: tile.to, brandTile: true } : {}) };
