@@ -4710,6 +4710,15 @@ function BrandingSection({
                     ? "Default, Hover, and Selected rows; Rail colors behind a button."
                     : "Every row, Rail included."}
               </Note>
+              <Segmented
+                label="Contrast warning position"
+                options={["under", "top", "beside", "bottom"] as const}
+                value={proto.warnPlace ?? "under"}
+                onChange={(v: "under" | "top" | "beside" | "bottom") => setProto({ warnPlace: v })}
+                format={(v) => (v === "under" ? "Under the colors" : v === "top" ? "Top" : v === "beside" ? "Beside the colors" : "Bottom")}
+                keywords={`contrast warning hard to read position top beside under bottom colors color ${kw}`}
+              />
+              <Note>Under the colors: right below the 4 colors, or below the brand color in the other layouts. Beside: a column next to them on wide screens.</Note>
               <Toggle
                 label="Top bar keeps platform color"
                 checked={proto.topbarFixed ?? false}

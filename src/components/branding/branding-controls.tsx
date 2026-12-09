@@ -2288,10 +2288,37 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   ) : (
     <ContrastWarnings theme={value} showPass={false} onFix={fixAll} />
   );
+  /*
+   * Where the contrast warning sits (proto warnPlace, Dec 9, 2026). At the bottom
+   * people missed it, so by default it sits right under the 4 colors (or the brand
+   * color in the other layouts). "beside" puts it in a column next to them.
+   */
+  const warnPlace = proto.warnPlace ?? "under";
+  const hasWarn =
+    !isDefaultTheme(value) &&
+    ((!!fixed && fixed.to === value) ||
+      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }));
+  const warnTop = warnPlace === "top" ? warnings : null;
+  const warnBottom = warnPlace === "bottom" ? warnings : null;
+  const withWarn = (block: React.ReactNode) =>
+    warnPlace === "beside" && hasWarn ? (
+      <div className="grid grid-cols-1 items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_minmax(220px,300px)]">
+        <div className="min-w-0">{block}</div>
+        {warnings}
+      </div>
+    ) : warnPlace === "under" ? (
+      <>
+        {block}
+        {warnings}
+      </>
+    ) : (
+      block
+    );
   if (variant === "one") {
     return (
       <div className="flex flex-col gap-[16px]">
-        {brandField}
+        {warnTop}
+        {withWarn(brandField)}
         <div className="h-px bg-pg-border" />
         <div className="flex flex-col gap-[12px]">
           <FieldLabel hint={`The ${modeWord} sidebar's base colors.`}>Base colors</FieldLabel>
@@ -2333,7 +2360,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
             }
           />
         </div>
-        {warnings}
+        {warnBottom}
         {gradientRow}
         {code}
       </div>
@@ -2418,7 +2445,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   if (variant === "grid" && (colorSet === "four" || colorSet === "fourOnly")) {
     return (
       <div className="flex flex-col gap-[16px]">
-        {four}
+        {warnTop}
+        {withWarn(four)}
         <p className="-mt-[4px] text-[13px] leading-[18px] text-pg-muted">Text and icons adjust to stay readable.</p>
         {colorSet === "four" ? (
         <button
@@ -2437,7 +2465,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
             {together}
           </div>
         ) : null}
-        {warnings}
+        {warnBottom}
         {gradientRow}
         {code}
       </div>
@@ -2447,14 +2475,15 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   if (variant === "grid") {
     return (
       <div className="flex flex-col gap-[16px]">
-        {brandField}
+        {warnTop}
+        {withWarn(brandField)}
         <div className="h-px bg-pg-border" />
         <div className="flex flex-col gap-[12px]">
           {grid}
           {together}
         </div>
         {/* Right under the colors, above the gradient (Dec 8, 2026). */}
-        {warnings}
+        {warnBottom}
         {gradientRow}
         {code}
       </div>
@@ -2463,7 +2492,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
 
   return (
     <div className="flex flex-col gap-[16px]">
-      {brandField}
+      {warnTop}
+      {withWarn(brandField)}
       <button
         type="button"
         aria-expanded={open}
@@ -2479,7 +2509,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
           {together}
         </div>
       ) : null}
-      {warnings}
+      {warnBottom}
       {gradientRow}
       {code}
     </div>

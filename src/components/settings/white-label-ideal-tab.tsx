@@ -912,8 +912,8 @@ function WhiteLabelIdealBody({
   );
   const legacyItems = [
     ...(legacyBrandOn ? [{ id: "wl-legacy-brand", label: "Branding" }] : []),
-    { id: "wl-legacy-theme", label: "Theming" },
-    { id: "wl-legacy-code", label: "Custom CSS and JS" },
+    { id: "wl-legacy-theme", label: "Themes" },
+    { id: "wl-legacy-code", label: "Advanced" },
   ];
   // Brand details, Policies, and Domains first (Dec 4, 2026): they apply to both navigations.
   const groupedNav: NavEntry[] = [
@@ -1082,13 +1082,13 @@ function WhiteLabelIdealBody({
           <LegacyLogoField onSaved={notify} />
         </Group>
       ) : null}
-      <Group key={`g-ltheme-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-theme" off={off("wl-legacy-theme")} title="Theming" sub="A light or dark sidebar for the legacy navigation.">
+      <Group key={`g-ltheme-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-theme" off={off("wl-legacy-theme")} title="Themes" sub="A light or dark sidebar for the legacy navigation.">
         <ThemeChoice value={theme} onChange={setTheme} />
         <div className="flex justify-end">
           <SectionSave what="legacy theme" dirty={theme !== navTheme} onSave={() => setNavTheme(theme)} onCancel={() => setTheme(navTheme)} />
         </div>
       </Group>
-      <Group key={`g-lcode-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-code" off={off("wl-legacy-code")} title="Custom CSS and JS" sub="Runs on the legacy navigation only.">
+      <Group key={`g-lcode-${sectionsMode}-${tabs}`} {...gp} id="wl-legacy-code" off={off("wl-legacy-code")} title="Advanced" sub="Custom CSS and JS. Runs on the legacy navigation only.">
         {navAccess.legacyToggle ? <LegacyToggleRow /> : null}
         {codeWarning}
         {legacyCodeBlocks}

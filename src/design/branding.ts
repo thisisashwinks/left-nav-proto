@@ -1001,6 +1001,8 @@ export interface BrandingProto {
   topbarFixed?: boolean;
   /** Advanced › Colors up front (Dec 8, 2026): "four" Brand, Primary, Selected, and Hover with More colors (default); "rows3" the Default, Hover, and Selected rows with Rail behind a button; "full" every row. */
   colorSet?: "four" | "fourOnly" | "rows3" | "full";
+  /** Where the contrast warning sits in Colors (Dec 9, 2026): under the 4 colors or brand color (default), top, beside them, or bottom. */
+  warnPlace?: "under" | "top" | "beside" | "bottom";
   /** Descriptions under Font, Font size, and Corner radius in Advanced › Basic (off by default; Dec 8, 2026). */
   basicHints?: boolean;
   /** "Only for new navigation" beside the Themes and Advanced headings: a tag (default) or text after a dash. */
@@ -1187,6 +1189,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   showRadius: false,
   topbarFixed: false, // Off by default (Dec 9, 2026): themes color the top bar; keeping the platform color is the option.
   colorSet: "four",
+  warnPlace: "under",
   basicHints: false,
   newNavMark: "tag",
   comingSoonNote: true,
