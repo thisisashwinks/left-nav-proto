@@ -662,6 +662,22 @@ export type AgencyLogoHeight = (typeof AGENCY_LOGO_HEIGHTS)[number];
  * own guidelines and checks.
  */
 export function effectiveBrandingProto(p: BrandingProto): BrandingProto {
+  /*
+   * Color mode in Themes (Dec 10, 2026): dark versions of the logos, by its own
+   * three controls (rectangle, square, sub-account), in every branding version.
+   */
+  if (p.themeMode ?? true) {
+    const base = effectivePhase(p);
+    return {
+      ...base,
+      darkLogosAgency: (p.darkWordmark ?? true) || (p.darkIcon ?? true),
+      darkLogosSub: p.darkSubLogos ?? true,
+    };
+  }
+  return effectivePhase(p);
+}
+
+function effectivePhase(p: BrandingProto): BrandingProto {
   if (p.brandingPhase === "full") return p;
   if (p.brandingPhase === "modal") {
     return {
@@ -1030,6 +1046,8 @@ export interface BrandingProto {
   copyLegacyCode?: boolean;
   /** Help when a color fails contrast (Dec 8, 2026): "inline" a Use #hex button under the field (default), "flags" a pill with a shades popover, "fix" a Fix colors button in the warning, "both" (flags and fix), or "off". */
   contrastHelp?: "inline" | "flags" | "fix" | "both" | "off";
+  /** A warning icon in the "Use" fix tag (Dec 10, 2026; off by default). */
+  fixTagIcon?: boolean;
   /** Show contrast ratios next to the plain-English labels ("Easy to read"). Off by default: customers read ratios and AA as a certification claim. */
   showRatio?: boolean;
   /** How the picker marks colors (Dec 8, 2026): diagonal hash on the hard-to-read area (default), dots on it, or dots on the easy-to-read area. */
@@ -1116,6 +1134,26 @@ export interface BrandingProto {
   /** What the agency had uploaded before Switchyard — sets up the demo. */
   priorLogos: PriorLogos;
   modeScope: BrandingReach;
+  /**
+   * Light, Dark, and System above the theme grid in Themes (Dec 10, 2026, on by
+   * default). Dark paints the rail, sidebar, and top bar in the theme's dark
+   * colors, and the canvas follows: light stays white, dark goes dark.
+   */
+  themeMode?: boolean;
+  /** With themeMode on (Dec 10, 2026): a dark version beside the rectangle logo in White label › Logos. */
+  darkWordmark?: boolean;
+  /** With themeMode on: a dark version beside the square logo in White label › Logos. */
+  darkIcon?: boolean;
+  /** With themeMode on: dark versions of both logos in the sub-account's Business profile. */
+  darkSubLogos?: boolean;
+  /** Light/dark switch in the top bar, right of Ask AI (Dec 10, 2026): agency and sub-accounts ("both", default), one of them, or "none". Needs themeMode. */
+  modeSwitchIn?: "both" | "agency" | "sub" | "none";
+  /** The top bar switch: one icon flipping light and dark ("toggle", default), or a menu with Light, Dark, and System. */
+  modeSwitchStyle?: "toggle" | "menu";
+  /** What the agency's top bar switch changes: the agency user's own view ("me", default), or the agency's mode for everyone, after a confirm. */
+  agencyModeSwitch?: "me" | "everyone";
+  /** Where the primary color reaches (Dec 10, 2026): canvas buttons and selected states too ("app", default), or the chrome only. */
+  primaryReach?: BrandingReach;
   fontScope: BrandingReach;
   saveTarget: BrandingSaveTarget;
   entryPoints: BrandingEntryPoints;
@@ -1212,7 +1250,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   legacyDeprecation: "tag",
   advCodeStyle: "button",
   copyLegacyCode: false,
-  contrastHelp: "off", // Only the warning for now (Dec 10, 2026); the fix tag is an option.
+  fixTagIcon: false,
+  contrastHelp: "inline", // Fix tag in the field by default again (Dec 10, 2026).
   showRatio: false,
   pickerArea: "none", // No hatch for now (Dec 10, 2026); the marks are options.
   pickerHeader: "none",
@@ -1243,6 +1282,14 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   logoCheckBg: true,
   priorLogos: "none",
   modeScope: "chrome",
+  themeMode: true,
+  primaryReach: "app",
+  darkWordmark: true,
+  darkIcon: true,
+  darkSubLogos: true,
+  modeSwitchIn: "both",
+  modeSwitchStyle: "toggle",
+  agencyModeSwitch: "me",
   fontScope: "chrome",
   saveTarget: "agency",
   entryPoints: { settingsPage: true, customizePanel: true, editPalette: true },
@@ -1914,12 +1961,14 @@ export function minimalPresets(logo: readonly BrandingPreset[]): BrandingPreset[
  * theme set offers color mode or the window gradient any more. Minimal also
  * drops the font; Full, Extended, and Advanced keep it.
  */
-export function minimalTheme(t: BrandingTheme, keepFont = false, keepGradient = false): BrandingTheme {
+export function minimalTheme(t: BrandingTheme, keepFont = false, keepGradient = false, keepMode = false): BrandingTheme {
   const font = keepFont ? t.font : DEFAULT_FONT_ID;
   // Advanced options offer the window gradient again (Dec 3, 2026).
   const gradient = keepGradient ? t.gradient : false;
-  if (t.appearance === "light" && t.gradient === gradient && t.font === font) return t;
-  return { ...t, appearance: "light", gradient, font };
+  // Color mode in Themes (proto themeMode, Dec 10, 2026) keeps the theme's own mode.
+  const appearance = keepMode ? t.appearance : "light";
+  if (t.appearance === appearance && t.gradient === gradient && t.font === font) return t;
+  return { ...t, appearance, gradient, font };
 }
 
 /** The initials avatar's tile from one colour: flat, or a short diagonal. */

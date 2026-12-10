@@ -1320,6 +1320,18 @@
   --pg-av-yellow-fg: #fde047;
   --pg-av-teal-bg: #0d2725;
   --pg-av-teal-fg: #5eead4;
+
+  /*
+   * Chart series on the dark plane (Dec 10, 2026). They were only declared
+   * under the light scope, so dark charts drew nothing. Same five steps,
+   * which clear 3:1 on #15151a; a dark grid.
+   */
+  --pg-chart-1: var(--hr-primary-500);
+  --pg-chart-2: var(--hr-teal-600);
+  --pg-chart-3: var(--hr-orange-600);
+  --pg-chart-4: var(--hr-purple-500);
+  --pg-chart-5: var(--hr-pink-600);
+  --pg-chart-grid: #2a2a33;
 }
 
 /* ─── App canvas ────────────────────────────────────────────────────────── */
@@ -2122,4 +2134,19 @@
   --admin-action: var(--brand);
   --admin-action-hover: var(--brand);
   --admin-action-fg: var(--brand-fg);
+}
+
+/*
+ * Dark app, unpainted rail (Dec 10, 2026). The rail strip is transparent over
+ * the app ground, but its sticky plates (the agency row) fill with
+ * --nav-rail-bg: gray 50 in light, which is the same ground, and navy in
+ * dark, which isn't. Zero specificity, so a painted strip's own --rail-fill
+ * (RAIL_SHADE_CLASS) still wins; a branded rail keeps its own color. The rule under the agency row is gray 300,
+ * a light value; dark takes the nav's own divider.
+ */
+:where(:root[data-app-theme="dark"]:not([data-branding="on"])) :where([data-account-rail]) {
+  --rail-fill: var(--app-bg);
+}
+[data-nav-theme="dark"] [data-rail-rule] {
+  background-color: var(--nav-divider);
 }

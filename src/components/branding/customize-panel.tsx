@@ -31,6 +31,7 @@ import {
   ContrastWarnings,
   FontField,
   ThemeEditor,
+  ThemeModeRow,
   ThemePicker,
   ExtendedThemeFields,
   AdvancedThemeFields,
@@ -742,7 +743,16 @@ export function BrandingThemeSection({
           {/* No color mode or window gradient in any theme set (Nov 25, 2026). */}
           {/* No inner "Theme" label: the section or accordion header names it (Dec 2, 2026). */}
           <div className="flex flex-col gap-[16px]">
-            <ThemePicker {...field} columns={4} />
+            <ThemeModeRow {...field} />
+            {/* "Themes" over the grid once Color mode sits above it (Dec 10, 2026). */}
+            {(proto.themeMode ?? true) ? (
+              <div className="flex flex-col gap-[4px]">
+                <span className="text-[14px] leading-[20px] font-medium text-pg-text">Themes</span>
+                <ThemePicker {...field} columns={4} />
+              </div>
+            ) : (
+              <ThemePicker {...field} columns={4} />
+            )}
             {/* Contrast warnings live in Advanced when it's its own section (Dec 7, 2026). */}
             {!inTheme || isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
           </div>

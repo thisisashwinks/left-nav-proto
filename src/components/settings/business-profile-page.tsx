@@ -6,6 +6,7 @@ import type { Account } from "@/components/accounts/accounts-data";
 import { useBrand } from "@/components/accounts/brand-store";
 import { accounts as SEED_ACCOUNTS } from "@/components/accounts/accounts-data";
 import { useBranding } from "@/components/branding/branding-provider";
+import { AppearanceCard } from "@/components/branding/mode-switch";
 import { useNavTemplates } from "@/components/nav/nav-templates";
 import { brandInitials, logoName, trimLogo } from "@/lib/logo-trim";
 import { logoColors } from "@/lib/logo-colors";
@@ -309,6 +310,8 @@ export function BusinessProfilePage({ account }: { account: Account }) {
             </Grid>
           </Card>
 
+          {/* Address, then Appearance under it (Dec 10, 2026). */}
+          <div className="flex w-full min-w-0 flex-1 flex-col gap-[16px]">
           <Card
             title="Business Physical Address"
             info="Used on invoices and for compliance registration."
@@ -356,9 +359,29 @@ export function BusinessProfilePage({ account }: { account: Account }) {
               />
             </Grid>
           </Card>
+          <AppearanceSection />
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Appearance (Dec 10, 2026): the signed-in user's own Light, Dark, or System.
+ * Starts on the agency's mode from White label › Themes; saves on click, like
+ * the top bar switch. Only while Themes offers color mode (proto themeMode).
+ */
+function AppearanceSection() {
+  const { proto } = useBranding();
+  if (!(proto.themeMode ?? true)) return null;
+  return (
+    <Card title="Appearance" info="Just for you. Everyone starts on the color mode your agency picked.">
+      <div className="flex flex-col gap-[4px]">
+        <span className="text-[14px] leading-[20px] font-medium text-pg-text">Color mode</span>
+        <AppearanceCard />
+      </div>
+    </Card>
   );
 }
 

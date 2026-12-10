@@ -6,6 +6,11 @@ import { agency as AGENCY_ACCOUNT, type Account } from "@/components/accounts/ac
 import {
   INK,
   WHITE,
+  accentFor,
+  brandRamp,
+  contrast,
+  fromHsl,
+  toHsl,
   deriveChrome,
   fontById,
   googleFontsHref,
@@ -174,11 +179,37 @@ export function useModeFor(theme: BrandingTheme | null): Mode {
   const { effective } = useTheme();
   const systemDark = useSystemDark();
   const previewMode = ctx?.previewMode ?? null;
-  // Every theme is light (Nov 25, 2026): no theme set offers color mode.
-  if (ctx && theme && !isDefaultTheme(minimalTheme(theme, true))) return "light";
+  // Every theme is light (Nov 25, 2026), unless Themes offers color mode (proto themeMode, Dec 10, 2026).
+  const modeOn = ctx?.proto.themeMode ?? true;
+  const userMode = useUserMode().choice;
+  if (ctx && theme && !modeOn && !isDefaultTheme(minimalTheme(theme, true))) return "light";
   if (previewMode) return previewMode;
+  // The user's own choice wins over the agency's (Dec 10, 2026).
+  if (userMode) return resolveAppearance(userMode, systemDark);
   if (!theme || isDefaultTheme(theme)) return effective.appTheme === "dark" ? "dark" : "light";
   return resolveAppearance(theme.appearance as Appearance, systemDark);
+}
+
+/**
+ * The signed-in user's own color mode for the account they're in (Dec 10,
+ * 2026). `choice` is null while they follow the agency's mode (`agency`),
+ * and always null while Themes has no color mode (proto themeMode off).
+ */
+export function useUserMode(): {
+  key: string;
+  choice: Appearance | null;
+  agency: Appearance;
+  set: (mode: Appearance | null) => void;
+} {
+  const ctx = useBrandingOptional();
+  const { activeThemeAccount } = useTheme();
+  const key = activeThemeAccount ?? AGENCY_ACCOUNT.id;
+  const on = ctx?.proto.themeMode ?? true;
+  const live = ctx?.live ?? null;
+  const agency = (live ? resolveTheme(live, activeThemeAccount).appearance : "light") as Appearance;
+  const setUserMode = ctx?.setUserMode;
+  const set = React.useCallback((mode: Appearance | null) => setUserMode?.(key, mode), [setUserMode, key]);
+  return { key, choice: on ? (ctx?.userModes[key] ?? null) : null, agency, set };
 }
 
 /** The mode the chrome paints in for the active account's live theme. */
@@ -205,7 +236,8 @@ export function useLiveChrome(): LiveChrome {
   const minimal = proto.themeSet === "minimal";
   // Advanced and Extended offer the window gradient (Dec 3, 2026).
   const keepGradient = proto.themeSet === "advanced" || proto.themeSet === "extended";
-  const resolved = (st: typeof live) => minimalTheme(resolveTheme(st, activeThemeAccount), !minimal, keepGradient);
+  const keepMode = proto.themeMode ?? true;
+  const resolved = (st: typeof live) => minimalTheme(resolveTheme(st, activeThemeAccount), !minimal, keepGradient, keepMode);
   const mode = useModeFor(resolved(live));
   const { railStep, darkStrength } = proto;
   const topbarFixed = proto.topbarFixed ?? false;
@@ -222,7 +254,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, minimal, keepGradient]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, minimal, keepGradient, keepMode]);
 }
 
 /**
@@ -249,14 +281,15 @@ export function useSurfacesDark(): { sidebar: boolean; rail: boolean } {
   const railStep = ctx?.proto.railStep ?? "step";
   const darkStrength = ctx?.proto.darkStrength ?? "deep";
   const keepGradient = ctx?.proto.themeSet === "advanced" || ctx?.proto.themeSet === "extended";
-  const theme = live ? minimalTheme(resolveTheme(live, activeThemeAccount), !minimal, keepGradient) : null;
+  const keepMode = ctx?.proto.themeMode ?? true;
+  const theme = live ? minimalTheme(resolveTheme(live, activeThemeAccount), !minimal, keepGradient, keepMode) : null;
   const mode: Mode = useModeFor(theme);
   return React.useMemo(() => {
     if (!theme || isDefaultTheme(theme)) return { sidebar: mode === "dark", rail: mode === "dark" };
     const c = deriveChrome(theme, mode, { railStep, darkStrength });
     return { sidebar: !isLightSurface(c.sidebar.bg), rail: !isLightSurface(c.rail.bg) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, minimal]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, minimal, keepMode]);
 }
 
 export function useBrandLogo(): (account: Account) => Account {
@@ -402,20 +435,60 @@ function useFontLink(fontId: string | null) {
  */
 function useAppModeReach(want: Mode | null) {
   const t = useTheme();
-  const prev = React.useRef<{ appTheme: typeof t.appTheme; darkMode: boolean } | null>(null);
-  const { appTheme, darkMode, setAppTheme, setDarkMode } = t;
+  type Saved = { appTheme: typeof t.appTheme; navTheme: typeof t.navTheme; headerTheme: typeof t.headerTheme; darkMode: boolean };
+  const prev = React.useRef<Saved | null>(null);
+  const { appTheme, navTheme, headerTheme, darkMode, setAppTheme, setNavTheme, setHeaderTheme, setDarkMode } = t;
   React.useEffect(() => {
     if (want) {
-      if (!prev.current) prev.current = { appTheme, darkMode };
+      if (!prev.current) prev.current = { appTheme, navTheme, headerTheme, darkMode };
       if (want === "dark" && !darkMode) setDarkMode(true);
       if (appTheme !== want) setAppTheme(want);
+      /*
+       * Dec 10, 2026: the sidebar and top bar too. With only the page dark,
+       * the nav kept its light tokens on a dark ground: dim text, a white
+       * selected row, white rules. Their own dark tokens fix all of that.
+       */
+      if (navTheme !== want) setNavTheme(want);
+      if (headerTheme !== want) setHeaderTheme(want);
     } else if (prev.current) {
       const p = prev.current;
       prev.current = null;
       setAppTheme(p.appTheme);
+      setNavTheme(p.navTheme);
+      setHeaderTheme(p.headerTheme);
       setDarkMode(p.darkMode);
     }
-  }, [want, appTheme, darkMode, setAppTheme, setDarkMode]);
+  }, [want, appTheme, navTheme, headerTheme, darkMode, setAppTheme, setNavTheme, setHeaderTheme, setDarkMode]);
+}
+
+/**
+ * The HighRise primary ramp on one color's hue: the color at 600, a step
+ * darker at 700. A primary too pale for white button text (4.5:1) is taken
+ * down until it reads.
+ */
+function primaryRampVars(color: string, mode: Mode): Record<string, string> {
+  const [h, s] = toHsl(color);
+  let l = toHsl(color)[2];
+  let primary = color;
+  while (l > 10 && contrast(WHITE, primary) < 4.5) primary = fromHsl(h, s, (l -= 3));
+  const vars: Record<string, string> = {};
+  for (const { step, hex } of brandRamp(primary)) vars[`--hr-primary-${step}`] = hex;
+  vars["--hr-primary-600"] = primary;
+  vars["--hr-primary-700"] = mix(primary, INK, 0.88);
+  /*
+   * Dark mode (Dec 10, 2026): the pale steps are washes on a light page —
+   * selected rows, soft chips. On the dark canvas they'd glare, so they're
+   * mixed into the dark surface instead, and the text steps lighten.
+   */
+  if (mode === "dark") {
+    const ground = "#15151A";
+    for (const [step, t] of [[25, 0.08], [50, 0.14], [100, 0.22], [200, 0.32], [300, 0.5]] as const)
+      vars[`--hr-primary-${step}`] = mix(primary, ground, t);
+    vars["--hr-primary-700"] = mix(primary, WHITE, 0.7);
+    vars["--hr-primary-800"] = mix(primary, WHITE, 0.55);
+    vars["--hr-primary-900"] = mix(primary, WHITE, 0.4);
+  }
+  return vars;
 }
 
 export function BrandingApplier(): null {
@@ -444,6 +517,10 @@ export function BrandingApplier(): null {
     if (chrome.gradient) vars["--brd-gradient"] = chrome.gradient;
     if (chrome.gradientX) vars["--brd-gradient-x"] = chrome.gradientX;
     if (font && font.id !== "inter") vars["--brd-font"] = font.stack;
+    // Dec 10, 2026: the primary color also reaches canvas buttons and selected
+    // states (proto primaryReach "app", default): the HighRise primary ramp
+    // is rebuilt on its hue, with the primary itself at 600.
+    if ((proto.primaryReach ?? "app") === "app") Object.assign(vars, primaryRampVars(theme.fine.light?.accent ?? accentFor(theme, "light"), mode));
     const keys = Object.keys(vars);
     for (const k of written.current) if (!(k in vars)) root.style.removeProperty(k);
     for (const k of keys) root.style.setProperty(k, vars[k]!);
@@ -460,7 +537,8 @@ export function BrandingApplier(): null {
     else delete root.dataset.brandingTopbar;
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and
@@ -539,7 +617,10 @@ export function BrandingApplier(): null {
   );
 
   useFontLink(fontId);
-  useAppModeReach(chrome && proto.modeScope === "app" ? mode : null);
+  // Color mode in Themes (Dec 10, 2026) takes the canvas with it: light stays white, dark goes dark.
+  // A user's own choice takes the canvas too, even on the platform's default theme.
+  const userChoice = useUserMode().choice;
+  useAppModeReach(userChoice || (chrome && (proto.modeScope === "app" || (proto.themeMode ?? true))) ? mode : null);
 
   useTabTitle(assets.tabTitle?.trim() || undefined);
   useFavicon(assets.favicon || undefined);

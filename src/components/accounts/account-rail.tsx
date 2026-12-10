@@ -435,6 +435,7 @@ function RailRule({ align, nudge }: { align: RailRuleAlign; nudge: number }) {
     >
       <span
         aria-hidden="true"
+        data-rail-rule=""
         className="h-px w-full rounded-full bg-[var(--hr-gray-300)]"
       />
     </div>

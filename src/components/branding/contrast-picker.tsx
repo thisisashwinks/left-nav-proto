@@ -140,6 +140,8 @@ export interface ContrastLook {
   header?: "none" | "words" | "ratio";
   /** What the hatch measures: "steady" (default) stays put while you pick; "live" follows the paired color as it changes. */
   hatch?: "steady" | "live";
+  /** The warning icon in the Use fix tag (Dec 10, 2026): hidden by default. */
+  fixIcon?: boolean;
 }
 
 /* ---------------------------------------------------------------- popover */
@@ -284,7 +286,7 @@ export function ContrastFixTag({ value, against, onPick, look }: { value: string
       title={`${r.label}${look?.showRatio ? ` (${fmtRatio(contrast(value, against.color))}:1)` : ""}. Click to use this shade.`}
       className="motion-tap flex h-[22px] shrink-0 items-center gap-[5px] rounded-full bg-[color-mix(in_oklab,var(--hr-warning-500)_14%,var(--pg-surface))] pr-[4px] pl-[7px] text-[12px] leading-[16px] font-medium text-[var(--hr-warning-700)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--hr-warning-500)_40%,transparent)] hover:bg-[color-mix(in_oklab,var(--hr-warning-500)_24%,var(--pg-surface))] focus-visible:outline-2 focus-visible:outline-[var(--hr-primary-600)]"
     >
-      <AlertTriangle size={12} aria-hidden="true" className="shrink-0" />
+      {look?.fixIcon ? <AlertTriangle size={12} aria-hidden="true" className="shrink-0" /> : null}
       Use
       <span aria-hidden="true" className="h-[14px] w-[22px] shrink-0 rounded-[4px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.2)]" style={{ background: fix }} />
     </button>

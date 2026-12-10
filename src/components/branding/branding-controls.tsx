@@ -201,10 +201,10 @@ function HexField({
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const cproto = useBrandingOptional()?.proto;
-  // Proto contrastHelp: "inline" (default) adds a Use #hex button under the field; "flags" and "both" show the pill. contrastPicker swaps the native picker.
-  const help = cproto?.contrastHelp ?? "off";
+  // Proto contrastHelp: "inline" (default, Dec 10, 2026) adds a Use #hex button under the field; "flags" and "both" show the pill. contrastPicker swaps the native picker.
+  const help = cproto?.contrastHelp ?? "inline";
   const flags = help === "flags" || help === "both";
-  const look: ContrastLook = { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "none", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady" };
+  const look: ContrastLook = { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "none", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady", fixIcon: cproto?.fixTagIcon ?? false };
   // Inline mode (default): a failing field gets a warning border and a "Use ▭" tag inside it (Dec 8, 2026).
   const fixable = help === "inline" && !!against?.flag && !!value && !disabled && inlineFixFor(value, against) !== null;
   const figma = cproto?.contrastPicker ?? true;
@@ -1653,8 +1653,6 @@ export function contrastWarnings(
  * mode first, the ratio labelled, and the affected areas on their own line.
  * One issue reads as a sentence; several share one line, worst ratio each.
  */
-/** "a and b", "a, b and c" (no serial comma, as the review asks). */
-const listAnd = (parts: string[]) => (parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
 export function contrastSummary(
   theme: BrandingTheme,
@@ -1662,46 +1660,25 @@ export function contrastSummary(
   showRatio = false,
 ): { title: string; areas: string } | null {
   const worst = new Map<ContrastIssue["what"], number>();
-  const modes = new Set<Mode>();
-  const surfaces = new Set<ChromeSurface>();
   for (const mode of ["light", "dark"] as const) {
     for (const i of deriveChrome(theme, mode, opts).issues) {
-      modes.add(mode);
-      surfaces.add(i.surface);
       worst.set(i.what, Math.min(worst.get(i.what) ?? Infinity, i.ratio));
     }
   }
   if (worst.size === 0) return null;
-  const when = modes.size === 2 ? "light and dark mode" : `${[...modes][0]} mode`;
-  const When = when.charAt(0).toUpperCase() + when.slice(1);
-  const order = (["text", "selected", "accent"] as const).filter((w) => worst.has(w));
-  let title: string;
-  if (order.length === 1) {
-    const w = order[0]!;
-    // Plain words (Dec 8, 2026); the ratio only with proto showRatio.
-    const r = showRatio ? ` (${fmtRatio(worst.get(w)!)})` : "";
-    title =
-      w === "text"
-        ? `${When} text might be difficult to read${r}.`
-        : w === "selected"
-          ? `Selected items might be difficult to read in ${when}${r}.`
-          : `The accent might be difficult to see in ${when}${r}.`;
-  } else {
-    const name = { text: "text", selected: "selected items", accent: "accent" } as const;
-    title = showRatio
-      ? `${When} colors might be difficult to read: ${order.map((w) => `${name[w]} ${fmtRatio(worst.get(w)!)}`).join(" · ")}.`
-      : `${When} colors might be difficult to read: ${listAnd(order.map((w) => name[w]))}.`;
-  }
-  // No serial comma, as the review asks (Dec 8, 2026).
-  const parts = CHROME_SURFACES.filter((x) => surfaces.has(x)).map(surfaceName);
-  const list = parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return { title, areas: `Affected areas: ${list}. Try a lighter or darker shade.` };
+  /*
+   * Plain words (Dec 10, 2026): one line that something may be hard to read,
+   * and what to do. No modes, parts, or areas: the review found them
+   * confusing. The ratio only with proto showRatio.
+   */
+  const r = showRatio ? ` (${fmtRatio(Math.min(...worst.values()))}:1)` : "";
+  return { title: `Some colors may be hard to read${r}. Try a lighter or darker shade.`, areas: "" };
 }
 
 /** Warn-only contrast notes from deriveChrome(theme, mode).issues, for light AND dark. */
 export function ContrastWarnings({
   theme,
-  showPass = true,
+  showPass = false,
   onFix,
 }: {
   theme: BrandingTheme;
@@ -1729,14 +1706,12 @@ export function ContrastWarnings({
   return (
     <div
       role="status"
-      className="flex gap-[8px] rounded-[8px] bg-[color-mix(in_oklab,var(--hr-warning-500)_10%,var(--pg-surface))] px-[12px] py-[8px] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--hr-warning-500)_30%,transparent)]"
+      className="flex w-fit max-w-full items-center gap-[6px] rounded-[6px] bg-[color-mix(in_oklab,var(--hr-warning-500)_10%,var(--pg-surface))] px-[8px] py-[4px] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--hr-warning-500)_30%,transparent)]"
     >
-      <AlertTriangle size={14} aria-hidden="true" className="mt-[2px] shrink-0 text-[var(--hr-warning-600)]" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <p className="text-[13px] leading-[18px] text-pg-text">{summary.title}</p>
-        <p className="text-[13px] leading-[18px] text-pg-muted">{summary.areas}</p>
-      </div>
-      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "off") ? (
+      {/* One short line, sized to its text (Dec 10, 2026). */}
+      <AlertTriangle size={14} aria-hidden="true" className="shrink-0 text-[var(--hr-warning-600)]" />
+      <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-pg-text">{summary.title}</p>
+      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "inline") ? (
         <button
           type="button"
           onClick={onFix}
@@ -1796,11 +1771,24 @@ export function PreviewModeToggle() {
 const APPEARANCE_ICONS: Record<Appearance, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
 export function ColorModeField({ value, onChange, disabled }: ThemeFieldProps) {
+  return <AppearanceRadios value={value.appearance} onChange={(a) => onChange({ ...value, appearance: a })} disabled={disabled} />;
+}
+
+/** Light, Dark, and System as 3 radio buttons; shared by Themes and Business profile (Dec 10, 2026). */
+export function AppearanceRadios({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Appearance;
+  onChange: (a: Appearance) => void;
+  disabled?: boolean;
+}) {
   return (
     <div role="radiogroup" aria-label="Color mode" className="grid grid-cols-3 gap-[8px]">
       {APPEARANCES.map((a) => {
         const Icon = APPEARANCE_ICONS[a];
-        const on = value.appearance === a;
+        const on = value === a;
         return (
           <button
             key={a}
@@ -1808,7 +1796,7 @@ export function ColorModeField({ value, onChange, disabled }: ThemeFieldProps) {
             role="radio"
             aria-checked={on}
             disabled={disabled}
-            onClick={() => onChange({ ...value, appearance: a })}
+            onClick={() => onChange(a)}
             className={cn(
               "motion-tap flex h-[36px] min-w-0 items-center justify-center gap-[6px] rounded-[8px] bg-pg-surface px-[8px] text-[14px] leading-[20px]",
               on
@@ -1822,6 +1810,23 @@ export function ColorModeField({ value, onChange, disabled }: ThemeFieldProps) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Light, Dark, and System above the theme grid (proto themeMode, Dec 10, 2026,
+ * on by default). Null while it's off.
+ */
+export function ThemeModeRow({ value, onChange, disabled }: ThemeFieldProps) {
+  const on = useBranding().proto.themeMode ?? true;
+  if (!on) return null;
+  return (
+    <div className="flex flex-col gap-[4px]">
+      <span className="text-[14px] leading-[20px] font-medium text-pg-text">Color mode</span>
+      <div className="max-w-[360px]">
+        <ColorModeField value={value} onChange={onChange} disabled={disabled} />
+      </div>
     </div>
   );
 }
@@ -2449,7 +2454,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       <div className="flex flex-col gap-[16px]">
         {warnTop}
         {withWarn(four)}
-        <p className="-mt-[4px] text-[13px] leading-[18px] text-pg-muted">Text and icons adjust to stay readable.</p>
+        {/* No "Text and icons adjust to stay readable." line (Dec 10, 2026): only problems get a message. */}
         {colorSet === "four" ? (
         <button
           type="button"
@@ -2995,7 +3000,8 @@ function ThemeEditorBody({
   const tab: ThemeTab = customOn ? tabState : "themes";
   return (
     <div className={cn("flex flex-col", compact ? "gap-[20px]" : "gap-[24px]")}>
-      {/* No color mode or window gradient in any theme set (Nov 25, 2026). */}
+      {/* No window gradient here; color mode only with proto themeMode (Dec 10, 2026). */}
+      <ThemeModeRow {...field} />
       <Section compact={compact} title="Theme">
         <div className="flex flex-col gap-[12px]">
           {customOn ? <Tabs label="Theme" tabs={THEME_TABS} value={tab} onChange={setTab} /> : null}

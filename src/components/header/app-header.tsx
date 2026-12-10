@@ -32,6 +32,7 @@ import { headerConfig, type HeaderActionTone, type HeaderConfig } from "./header
 import { UserAvatar } from "./user-avatar";
 import { AccountMenu } from "./account-menu";
 import { CustomizeThemeHeaderButton } from "@/components/branding/branding-entry";
+import { ModeSwitchHeaderButton } from "@/components/branding/mode-switch";
 import { HelpPanel } from "./help-panel";
 import { useNavTourRestart } from "@/components/nav/nav-tour";
 import { NavTourMenu } from "@/components/nav/nav-tour-menu";
@@ -1019,6 +1020,8 @@ export function AppHeader({
         {entry && headerEntrySide === "right" ? entrySlot : null}
 
         <div className="flex shrink-0 items-center gap-[8px]">
+          {/* Light and dark for this user, right of Ask AI (Dec 10, 2026). */}
+          <ModeSwitchHeaderButton />
           {/*
             The companion apps as standing glyphs, when the axis puts them here.
 

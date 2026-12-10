@@ -4674,13 +4674,13 @@ function BrandingSection({
               <Segmented
                 label="Contrast help"
                 options={["inline", "flags", "fix", "both", "off"] as const}
-                value={proto.contrastHelp ?? "off"}
+                value={proto.contrastHelp ?? "inline"}
                 onChange={(v: "inline" | "flags" | "fix" | "both" | "off") => setProto({ contrastHelp: v })}
                 format={(v) => (v === "inline" ? "Fix tag in the field" : v === "flags" ? "Flags with shades" : v === "fix" ? "Fix colors button" : v === "both" ? "Flags and Fix colors" : "Off")}
                 keywords={`contrast accessibility fix suggest shades flag popover wcag aa readable colors color picker ${kw}`}
               />
               <Note>
-                {(proto.contrastHelp ?? "off") === "inline"
+                {(proto.contrastHelp ?? "inline") === "inline"
                   ? "A hard-to-read field gets a warning border and a Use tag with a swatch of the nearest easier-to-read shade. Click the tag to apply it."
                   : proto.contrastHelp === "flags"
                   ? "A hard-to-read color shows a pill in the field. Click it for easier-to-read shades of the same color."
@@ -4690,6 +4690,14 @@ function BrandingSection({
                       ? "Flags on failing fields, and Fix colors in the warning."
                       : "Only the warning."}
               </Note>
+              {(proto.contrastHelp ?? "inline") === "inline" ? (
+                <Toggle
+                  label="Fix tag icon"
+                  checked={proto.fixTagIcon ?? false}
+                  onChange={(v: boolean) => setProto({ fixTagIcon: v })}
+                  keywords={`fix tag icon warning triangle use swatch contrast color picker ${kw}`}
+                />
+              ) : null}
               <Toggle
                 label="Color picker with contrast"
                 checked={proto.contrastPicker ?? true}
@@ -5000,21 +5008,49 @@ function BrandingSection({
         keywords={`header left inset padding logo name align search bar sidebar header 0 6 px ${kw}`}
       />
       <Note>0: the logo and name line up with the search field. 6: they line up with the row labels below.</Note>
-      <Toggle
-        label="Light and dark logos · agency"
-        checked={proto.darkLogosAgency}
-        onChange={(darkLogosAgency) => setProto({ darkLogosAgency })}
-        keywords={`dark mode logo light logo dark version white logo dark sidebar flip agency upload ${kw}`}
-      />
-      <Toggle
-        label="Light and dark logos · sub-account"
-        checked={proto.darkLogosSub}
-        onChange={(darkLogosSub) => setProto({ darkLogosSub })}
-        keywords={`dark mode logo light logo dark version white logo dark sidebar flip sub-account business profile upload ${kw}`}
-      />
-      <Note>
-        A dark version beside each full logo and sidebar icon. When the sidebar is dark, the full logo switches to it; when the rail is dark, the icon does.
-      </Note>
+      {(proto.themeMode ?? true) ? (
+        <>
+          <Toggle
+            label="Dark logo · rectangle"
+            checked={proto.darkWordmark ?? true}
+            onChange={(v: boolean) => setProto({ darkWordmark: v })}
+            keywords={`dark mode logo rectangle full wordmark dark version white label logos agency color ${kw}`}
+          />
+          <Toggle
+            label="Dark logo · square"
+            checked={proto.darkIcon ?? true}
+            onChange={(v: boolean) => setProto({ darkIcon: v })}
+            keywords={`dark mode logo square icon dark version white label logos agency color ${kw}`}
+          />
+          <Toggle
+            label="Dark logos · sub-account"
+            checked={proto.darkSubLogos ?? true}
+            onChange={(v: boolean) => setProto({ darkSubLogos: v })}
+            keywords={`dark mode logo sub-account business profile dark version color ${kw}`}
+          />
+          <Note>
+            With Color mode in Themes on: a Dark logo slot beside each Light one. When the sidebar is dark, the rectangle logo switches to it; when the rail is dark, the square one does.
+          </Note>
+        </>
+      ) : (
+        <>
+        <Toggle
+          label="Light and dark logos · agency"
+          checked={proto.darkLogosAgency}
+          onChange={(darkLogosAgency) => setProto({ darkLogosAgency })}
+          keywords={`dark mode logo light logo dark version white logo dark sidebar flip agency upload ${kw}`}
+        />
+        <Toggle
+          label="Light and dark logos · sub-account"
+          checked={proto.darkLogosSub}
+          onChange={(darkLogosSub) => setProto({ darkLogosSub })}
+          keywords={`dark mode logo light logo dark version white logo dark sidebar flip sub-account business profile upload ${kw}`}
+        />
+        <Note>
+          A dark version beside each full logo and sidebar icon. When the sidebar is dark, the full logo switches to it; when the rail is dark, the icon does.
+        </Note>
+        </>
+      )}
       <Toggle
         label="Crop on upload"
         checked={proto.logoCrop}
@@ -5386,6 +5422,68 @@ function BrandingSection({
         format={(v) => MORE_OPTIONS_LABELS[v]}
         keywords={`more options logo css js custom code white label ${kw}`}
       />
+      <Toggle
+        label="Color mode in Themes"
+        checked={proto.themeMode ?? true}
+        onChange={(v: boolean) => setProto({ themeMode: v })}
+        keywords={`color mode light dark system appearance themes canvas white label ${kw}`}
+      />
+      <Note>
+        {(proto.themeMode ?? true)
+          ? "Light, Dark, and System above the theme grid. Dark paints the rail, sidebar, and top bar in the theme's dark colors, and the canvas goes dark with them."
+          : "Every theme is light, and Themes has no color mode."}
+      </Note>
+      {(proto.themeMode ?? true) ? (
+        <>
+          <Segmented
+            label="Top bar light/dark switch"
+            options={["both", "agency", "sub", "none"] as const}
+            value={proto.modeSwitchIn ?? "both"}
+            onChange={(v: "both" | "agency" | "sub" | "none") => setProto({ modeSwitchIn: v })}
+            format={(v) => (v === "both" ? "Both" : v === "agency" ? "Agency only" : v === "sub" ? "Sub-accounts only" : "Hidden")}
+            keywords={`top bar header light dark mode switch toggle icon agency sub-account user color ${kw}`}
+          />
+          <Segmented
+            label="Switch shows"
+            options={["toggle", "menu"] as const}
+            value={proto.modeSwitchStyle ?? "toggle"}
+            onChange={(v: "toggle" | "menu") => setProto({ modeSwitchStyle: v })}
+            format={(v) => (v === "toggle" ? "Light and dark" : "Light, dark, and system")}
+            keywords={`top bar light dark system mode switch toggle menu icon color ${kw}`}
+          />
+          <Note>
+            {(proto.modeSwitchStyle ?? "toggle") === "toggle"
+              ? "One icon that flips light and dark."
+              : "The icon shows the current mode and opens Light, Dark, and System."}
+          </Note>
+          <Segmented
+            label="Agency switch changes"
+            options={["me", "everyone"] as const}
+            value={proto.agencyModeSwitch ?? "me"}
+            onChange={(v: "me" | "everyone") => setProto({ agencyModeSwitch: v })}
+            format={(v) => (v === "me" ? "Just their view" : "Everyone, after Apply")}
+            keywords={`agency top bar light dark mode switch apply all sub-accounts everyone color ${kw}`}
+          />
+          <Note>
+            {(proto.agencyModeSwitch ?? "me") === "me"
+              ? "Each user's choice is their own, from the top bar or Business profile › Appearance. It wins over the agency's mode in Themes."
+              : "The agency's switch asks \u201cApply to all sub-accounts?\u201d and sets the mode in Themes for everyone. Users who picked their own mode keep it."}
+          </Note>
+        </>
+      ) : null}
+      <Segmented
+        label="Primary color reaches"
+        options={["app", "chrome"] as const}
+        value={proto.primaryReach ?? "app"}
+        onChange={(v: BrandingReach) => setProto({ primaryReach: v })}
+        format={(v) => BRANDING_REACH_LABELS[v]}
+        keywords={`primary color colors accent buttons selected active states whole app canvas ${kw}`}
+      />
+      <Note>
+        {(proto.primaryReach ?? "app") === "app"
+          ? "Buttons, links, and selected states across the app take the theme's primary color."
+          : "Only the sidebar, rail, and top bar take the primary color. The canvas keeps HighRise blue."}
+      </Note>
       <Segmented
         label="Color mode reaches"
         options={["chrome", "app"] as const}

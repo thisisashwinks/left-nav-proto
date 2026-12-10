@@ -6,6 +6,7 @@ import {
   DEFAULT_BRANDING_PROTO,
   effectiveBrandingProto,
   type AgencyBranding,
+  type Appearance,
   type BrandingProto,
   type BrandingState,
   type BrandingTheme,
@@ -86,6 +87,14 @@ export interface BrandingContextValue {
   previewMode: Mode | null;
   setPreviewMode: (m: Mode | null) => void;
 
+  /**
+   * Each user's own color mode, by account (Dec 10, 2026). Unset = follow the
+   * agency's mode from Themes. Set from the top bar switch or Business profile;
+   * proto state, so a reload clears it.
+   */
+  userModes: Record<string, Appearance>;
+  setUserMode: (accountId: string, mode: Appearance | null) => void;
+
   /** Customize side panel (B) open state. */
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
@@ -122,6 +131,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const [proto, setProtoState] = React.useState<BrandingProto>(DEFAULT_BRANDING_PROTO);
   const [draft, setDraft] = React.useState<BrandingState | null>(null);
   const [previewMode, setPreviewMode] = React.useState<Mode | null>(null);
+  const [userModes, setUserModes] = React.useState<Record<string, Appearance>>({});
   const [panelOpen, setPanelOpen] = React.useState(false);
   const openSettingsRef = React.useRef<(() => void) | null>(null);
   const openCompanyRef = React.useRef<((tab: string, anchorId?: string, direct?: boolean) => void) | null>(null);
@@ -186,6 +196,14 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       },
       previewMode,
       setPreviewMode,
+      userModes,
+      setUserMode: (accountId, mode) =>
+        setUserModes((m) => {
+          const next = { ...m };
+          if (mode) next[accountId] = mode;
+          else delete next[accountId];
+          return next;
+        }),
       panelOpen,
       setPanelOpen,
       openSettings: () => openSettingsRef.current?.(),
@@ -195,7 +213,7 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       proto: effectiveBrandingProto(proto),
       setProto: (patch) => setProtoState((p) => ({ ...p, ...patch })),
     };
-  }, [saved, draft, previewMode, panelOpen, themeModalOpen, onboardingOpen, proto, write]);
+  }, [saved, draft, previewMode, userModes, panelOpen, themeModalOpen, onboardingOpen, proto, write]);
 
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }

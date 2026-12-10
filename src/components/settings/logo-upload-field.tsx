@@ -247,7 +247,10 @@ export function BrandAssetRow({
   const { proto } = useBranding();
   const brand = useBrandOptional();
   // Dark slot: on for this owner and wired to an account.
-  const darkOn = Boolean(darkFor && brand) && (owner === "sub" ? proto.darkLogosSub : proto.darkLogosAgency);
+  // With Color mode in Themes on, the agency's rectangle and square each have their own control (Dec 10, 2026).
+  const kindOn =
+    owner === "sub" || !(proto.themeMode ?? true) || (darkFor?.kind === "wordmark" ? (proto.darkWordmark ?? true) : (proto.darkIcon ?? true));
+  const darkOn = Boolean(darkFor && brand) && kindOn && (owner === "sub" ? proto.darkLogosSub : proto.darkLogosAgency);
   const darkKey = darkFor?.kind === "wordmark" ? "wordmarkDarkSrc" : "logoDarkSrc";
   const darkSrc = darkOn && darkFor ? brand?.uploads[darkFor.accountId]?.[darkKey] : undefined;
   // Which slot the next file is for, and the crop modal while it is open.
