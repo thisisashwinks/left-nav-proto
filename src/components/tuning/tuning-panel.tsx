@@ -4599,6 +4599,21 @@ function BrandingSection({
           {proto.wlGroupStyle === "compact" ? (
             <>
               <Segmented
+                label="Logos section"
+                options={["first", "top", "newNav"] as const}
+                value={proto.logosPlace ?? "first"}
+                onChange={(v: "first" | "top" | "newNav") => setProto({ logosPlace: v })}
+                format={(v) => (v === "first" ? "First in the list" : v === "top" ? "After Domains" : "Under New navigation")}
+                keywords={`logos logo section placement top brand details new navigation group ${kw}`}
+              />
+              <Note>
+                {(proto.logosPlace ?? "first") === "newNav"
+                  ? "Logos is the first item under New navigation."
+                  : (proto.logosPlace ?? "first") === "first"
+                    ? "Logos comes first, above Brand details, outside both navigation groups. Shows once the new navigation is on."
+                    : "Logos comes after Domains, outside both navigation groups. Shows once the new navigation is on."}
+              </Note>
+              <Segmented
                 label="Custom theme placement"
                 options={["advanced", "tab"] as const}
                 value={proto.customThemePlace}
@@ -4776,12 +4791,13 @@ function BrandingSection({
               />
               <Segmented
                 label="Only for new navigation"
-                options={["tag", "text"] as const}
-                value={proto.newNavMark ?? "tag"}
-                onChange={(v: "tag" | "text") => setProto({ newNavMark: v })}
-                format={(v) => (v === "tag" ? "Tag" : "Text after a dash")}
-                keywords={`only for new navigation tag label heading themes advanced platform wide ${kw}`}
+                options={["off", "tag", "text"] as const}
+                value={proto.newNavMark ?? "off"}
+                onChange={(v: "off" | "tag" | "text") => setProto({ newNavMark: v })}
+                format={(v) => (v === "off" ? "Hidden" : v === "tag" ? "Tag" : "Text after a dash")}
+                keywords={`only for new navigation tag tags label heading themes advanced platform wide hidden ${kw}`}
               />
+              <Note>Beside the Themes and Advanced headings. Hidden by default.</Note>
               <Toggle
                 label="Platform-wide coming soon note"
                 checked={proto.comingSoonNote ?? true}

@@ -148,8 +148,17 @@ function WhiteLabelIdealBody({
   const advInThemes = compact && (wlProto?.advancedIn ?? "section") === "themes";
   const codeInMenu = wlProto?.codeInMenu ?? true;
   const legacyBrandOn = !newNavOn && (wlProto?.legacyLogoSection ?? true);
+  /*
+   * Dec 10, 2026 (default): Logos sits up top with Brand details, Policies,
+   * and Domains, outside both navigation groups. Compact layout only, and only
+   * once the new navigation is on (it's the new navigation's logo).
+   */
+  const logosAt = wlProto?.logosPlace ?? "first";
+  const logosTop = compact && newNavOn && logosAt !== "newNav";
+  // First in the list (Dec 10, 2026, default), or after Domains.
+  const logosFirst = logosTop && logosAt === "first";
   // Grouped opens on its first item, Brand details (Dec 4, 2026).
-  const [activeSec, setActiveSec] = React.useState(grouped ? "wl-details" : "wl-brand");
+  const [activeSec, setActiveSec] = React.useState(grouped && !logosFirst ? "wl-details" : "wl-brand");
   const sectionOf = (id: string) =>
     grouped && !compact && id === "wl-advanced"
       ? "wl-theme"
@@ -917,9 +926,11 @@ function WhiteLabelIdealBody({
   ];
   // Brand details, Policies, and Domains first (Dec 4, 2026): they apply to both navigations.
   const groupedNav: NavEntry[] = [
+    ...(logosFirst ? [{ id: "wl-brand", label: "Logos" }] : []),
     { id: "wl-details", label: "Brand details" },
     { id: "wl-policies", label: "Policies" },
     { id: "wl-domains", label: "Domains" },
+    ...(logosTop && !logosFirst ? [{ id: "wl-brand", label: "Logos" }] : []),
     { divider: true },
     ...(!newNavOn ? [] : [{ heading: "New navigation" }]),
     ...(compact
@@ -927,7 +938,7 @@ function WhiteLabelIdealBody({
           ...(!newNavOn
             ? []
             : [
-                { id: "wl-brand", label: "Logos" },
+                ...(logosTop ? [] : [{ id: "wl-brand", label: "Logos" }]),
                 ...(newNavFull && themeSlot ? [{ id: "wl-theme", label: "Themes" }] : []),
                 ...(!newNavFull
                   ? []
@@ -989,8 +1000,9 @@ function WhiteLabelIdealBody({
    * legacy part says it's going away (a tag, a sentence, or nothing).
    */
   const soonNote = wlProto?.comingSoonNote ?? true;
+  const markStyle = wlProto?.newNavMark ?? "off";
   const newNavMark =
-    (wlProto?.newNavMark ?? "tag") === "tag" ? (
+    markStyle === "off" ? null : markStyle === "tag" ? (
       <Tag tone="primary">Only for new navigation</Tag>
     ) : (
       <span className="font-normal text-pg-muted">– only for new navigation</span>
@@ -1015,8 +1027,26 @@ function WhiteLabelIdealBody({
   );
   // Open at rest (Dec 4, 2026): Brand details, Policies, Domains, Logos, and Themes.
   // Collapsed: Advanced, Custom CSS and JS, and everything under Legacy navigation.
+  const logosGroup = (
+    <Group
+      id="wl-brand"
+      key={`g-brand-${sectionsMode}`}
+      off={off("wl-brand")}
+      saveTop={saveTop}
+      accordion={acc}
+      defaultOpen
+      cards={cards}
+      title={compact ? "Logos" : "Branding"}
+      sub="Your logos and initials in the new navigation's sidebar."
+      save={logoSave}
+    >
+      {logosNode}
+      {avatarNode}
+    </Group>
+  );
   const groupedBody = (
     <>
+      {logosFirst ? logosGroup : null}
       <Group key={`g-details-${sectionsMode}-${tabs}`} {...gp} defaultOpen id="wl-details" off={off("wl-details")} title="Brand details" sub="Your brand name and contact details, on both navigations." save={detailsSave}>
         {brandFieldsNode}
       </Group>
@@ -1026,25 +1056,12 @@ function WhiteLabelIdealBody({
       <Group key={`g-domains-${sectionsMode}-${tabs}`} {...gp} defaultOpen id="wl-domains" off={off("wl-domains")} title="Domains" sub="Where your platform lives.">
         {domainsBody}
       </Group>
+      {logosTop && !logosFirst ? logosGroup : null}
 
       {newNavOn ? (<>
       <div aria-hidden="true" className="my-[4px] h-px bg-pg-border" />
       <GroupEyebrow label="New navigation" count={newCount} />
-      <Group
-        id="wl-brand"
-        key={`g-brand-${sectionsMode}`}
-        off={off("wl-brand")}
-        saveTop={saveTop}
-        accordion={acc}
-        defaultOpen
-        cards={cards}
-        title={compact ? "Logos" : "Branding"}
-        sub="Your logos and initials in the new navigation's sidebar."
-        save={logoSave}
-      >
-        {logosNode}
-        {avatarNode}
-      </Group>
+      {logosTop ? null : logosGroup}
       {newNavFull && themeSlot ? (
         <div className={cn(!cards && !acc && "border-t border-pg-border py-[24px]", acc && "contents")}>{placedThemeSlot}</div>
       ) : null}

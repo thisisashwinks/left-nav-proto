@@ -1016,8 +1016,10 @@ export interface BrandingProto {
   warnPlace?: "under" | "top" | "beside" | "bottom";
   /** Descriptions under Font, Font size, and Corner radius in Advanced › Basic (off by default; Dec 8, 2026). */
   basicHints?: boolean;
-  /** "Only for new navigation" beside the Themes and Advanced headings: a tag (default) or text after a dash. */
-  newNavMark?: "tag" | "text";
+  /** "Only for new navigation" beside the Themes and Advanced headings: hidden (default, Dec 10, 2026), a tag, or text after a dash. */
+  newNavMark?: "off" | "tag" | "text";
+  /** Where Logos sits in White label (Dec 10, 2026): first in the list (default), after Domains in the top group, or under New navigation. */
+  logosPlace?: "first" | "top" | "newNav";
   /** "Platform-wide … coming soon" in the Themes and Advanced descriptions. */
   comingSoonNote?: boolean;
   /** The legacy navigation part says it will be deprecated: a tag (default), a sentence, or nothing. */
@@ -1204,7 +1206,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   fourLayout: "stacked",
   warnPlace: "under",
   basicHints: false,
-  newNavMark: "tag",
+  newNavMark: "off",
+  logosPlace: "first",
   comingSoonNote: true,
   legacyDeprecation: "tag",
   advCodeStyle: "button",
