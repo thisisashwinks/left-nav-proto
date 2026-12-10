@@ -3894,6 +3894,19 @@ export const NAV_TOUR_SPOTLIGHT_LABELS: Record<NavTourSpotlight, string> = {
  *  card    The original "Personalize this layout" card beside Edit, and no
  *          coach marks at all — the baseline the tours are measured against.
  */
+/**
+ * What the sidebar shows with nothing pinned (Ashwin, Dec 10). With recents
+ * gone the block is the only way into All products, so hiding it hides that
+ * too — hence the two alternatives.
+ */
+export const EMPTY_PINS = ["hide", "empty", "navItem"] as const;
+export type EmptyPins = (typeof EMPTY_PINS)[number];
+export const EMPTY_PINS_LABELS: Record<EmptyPins, string> = {
+  hide: "Hide all",
+  empty: "Empty state",
+  navItem: "All products at bottom",
+};
+
 export const NAV_TOUR_STYLES = ["flows", "single", "card", "off"] as const;
 export type NavTourStyle = (typeof NAV_TOUR_STYLES)[number];
 
@@ -8170,6 +8183,8 @@ export interface ThemeState {
    * Off by default — the sidebar block already holds every pin.
    */
   panelPinnedSection: boolean;
+  /** Sidebar with nothing pinned. See EMPTY_PINS. */
+  emptyPins: EmptyPins;
   /**
    * Whether the agency nav header repeats the rail's logo. Agency scope only.
    * See AGENCY_NAV_MARK_DEFAULT.
@@ -9516,6 +9531,7 @@ export const DEFAULT_THEME: ThemeState = {
   panelPinnedTab: false,
   pinPeek: false,
   panelPinnedSection: false,
+  emptyPins: "hide",
   agencyNavMark: AGENCY_NAV_MARK_DEFAULT,
   subAccountNavMark: SUB_ACCOUNT_NAV_MARK_DEFAULT,
   headerAgencyMark: HEADER_AGENCY_PLATE_DEFAULT ? "above" : "off",

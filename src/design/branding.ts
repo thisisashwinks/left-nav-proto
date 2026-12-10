@@ -993,6 +993,15 @@ export interface BrandingProto {
    * adds Themes, Advanced, and Custom code.
    */
   navFlagScope?: "all" | "themes";
+  /**
+   * The Labs flag "Customize theming and branding for the new navigation"
+   * (Dec 10, 2026). "hidden" (default): no such flag; the new navigation
+   * (Switchyard) on means White label shows the new UI with its submenu
+   * straight away, off means the old page. "shown": the flag is in Labs, and
+   * with Switchyard on but the flag off, White label is the in-between page
+   * with the "run your CSS and JS on the new navigation" switch.
+   */
+  navBrandingFlag?: "hidden" | "shown";
   /** Advanced › Font size as Small, Medium, and Large ("tshirt", default) or pixel values (Dec 8, 2026). */
   fontSizeStyle?: "tshirt" | "px";
   /** Show the Corner radius dropdown in Advanced (off by default; Dec 8, 2026). */
@@ -1001,6 +1010,8 @@ export interface BrandingProto {
   topbarFixed?: boolean;
   /** Advanced › Colors up front (Dec 8, 2026): "four" Brand, Primary, Selected, and Hover with More colors (default); "rows3" the Default, Hover, and Selected rows with Rail behind a button; "full" every row. */
   colorSet?: "four" | "fourOnly" | "rows3" | "full";
+  /** How the 4 colors sit (Dec 10, 2026): Brand on its own row with Primary, Selected, and Hover in a row below ("stacked", default), or a 2 by 2 grid. */
+  fourLayout?: "stacked" | "grid";
   /** Where the contrast warning sits in Colors (Dec 9, 2026): under the 4 colors or brand color (default), top, beside them, or bottom. */
   warnPlace?: "under" | "top" | "beside" | "bottom";
   /** Descriptions under Font, Font size, and Corner radius in Advanced › Basic (off by default; Dec 8, 2026). */
@@ -1020,7 +1031,7 @@ export interface BrandingProto {
   /** Show contrast ratios next to the plain-English labels ("Easy to read"). Off by default: customers read ratios and AA as a certification claim. */
   showRatio?: boolean;
   /** How the picker marks colors (Dec 8, 2026): diagonal hash on the hard-to-read area (default), dots on it, or dots on the easy-to-read area. */
-  pickerArea?: "cross" | "hash" | "dots" | "reversed";
+  pickerArea?: "none" | "cross" | "hash" | "dots" | "reversed";
   /** The color picker's top row (Dec 8, 2026): nothing (default), plain words, or the ratio with an AA badge. */
   pickerHeader?: "none" | "words" | "ratio";
   /**
@@ -1185,10 +1196,12 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   codeInMenu: true,
   labsOffPage: "original", // The original page while the new navigation's flag is off (Dec 8, 2026).
   navFlagScope: "all",
+  navBrandingFlag: "hidden",
   fontSizeStyle: "tshirt",
   showRadius: false,
   topbarFixed: false, // Off by default (Dec 9, 2026): themes color the top bar; keeping the platform color is the option.
-  colorSet: "four",
+  colorSet: "fourOnly", // 4 colors only by default (Dec 10, 2026).
+  fourLayout: "stacked",
   warnPlace: "under",
   basicHints: false,
   newNavMark: "tag",
@@ -1196,9 +1209,9 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   legacyDeprecation: "tag",
   advCodeStyle: "button",
   copyLegacyCode: false,
-  contrastHelp: "inline",
+  contrastHelp: "off", // Only the warning for now (Dec 10, 2026); the fix tag is an option.
   showRatio: false,
-  pickerArea: "cross",
+  pickerArea: "none", // No hatch for now (Dec 10, 2026); the marks are options.
   pickerHeader: "none",
   pickerHatch: "steady",
   contrastPicker: true,
@@ -1635,8 +1648,8 @@ const SERIF_TAIL = "ui-serif, Georgia, serif";
 const MONO_TAIL = "ui-monospace, Menlo, monospace";
 
 /** The short font list (proto fontSet "short", Dec 4, 2026): familiar, readable picks. */
-// Dec 9, 2026: Roboto, Poppins, and Montserrat swapped for Plus Jakarta Sans, Nunito Sans, and Source Sans 3.
-export const SHORT_FONT_IDS: readonly string[] = ["inter", "system", "plus-jakarta-sans", "open-sans", "lato", "nunito-sans", "source-sans-3", "merriweather"];
+// Final list from the font picks review (Dec 10, 2026), in this order.
+export const SHORT_FONT_IDS: readonly string[] = ["inter", "open-sans", "outfit", "work-sans", "varela-round", "lora", "merriweather"];
 /** Dropped from the font dropdown (Dec 9, 2026). Kept in BRAND_FONTS so saved themes and /fonts still resolve. */
 export const HIDDEN_FONT_IDS: readonly string[] = ["roboto", "poppins", "montserrat"];
 

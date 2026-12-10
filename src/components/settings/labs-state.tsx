@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useBrandingOptional } from "@/components/branding/branding-provider";
 
 /**
  * Who is on the new navigation, as Labs decides it.
@@ -152,6 +153,7 @@ export function LabsProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const flagHidden = (useBrandingOptional()?.proto.navBrandingFlag ?? "hidden") === "hidden";
   const value = React.useMemo<LabsState>(
     () => ({
       /*
@@ -164,7 +166,8 @@ export function LabsProvider({ children }: { children: React.ReactNode }) {
        */
       agencyOn: agencyOn || trial === "agency",
       setAgencyOn,
-      brandingOn: (agencyOn || trial === "agency") && brandingRaw,
+      // No branding flag in Labs (proto navBrandingFlag "hidden", default, Dec 10, 2026): the new navigation brings it.
+      brandingOn: (agencyOn || trial === "agency") && (flagHidden || brandingRaw),
       setBrandingOn,
       access,
       setAccess,
@@ -198,7 +201,7 @@ export function LabsProvider({ children }: { children: React.ReactNode }) {
         return userOn[id] ?? row.enabled;
       },
     }),
-    [agencyOn, brandingRaw, access, userOn, setUserOn, trial],
+    [agencyOn, brandingRaw, flagHidden, access, userOn, setUserOn, trial],
   );
 
   return <LabsContext value={value}>{children}</LabsContext>;

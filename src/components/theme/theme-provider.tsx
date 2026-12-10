@@ -143,6 +143,7 @@ import type {
   NavTourLayouts,
   NavTourSpotlight,
   NavTourStyle,
+  EmptyPins,
   NavTourTheme,
   NavTourHandsOn,
   NavTourMedia,
@@ -284,6 +285,7 @@ export type AccountTheme = Partial<
     | "panelPinnedTab"
     | "pinPeek"
     | "panelPinnedSection"
+    | "emptyPins"
     | "flyoutTrigger"
     | "l3Disclosure"
     | "l2ClickAction"
@@ -349,6 +351,7 @@ interface ThemeContextValue extends ThemeState {
   setPanelPinnedTab: (enabled: boolean) => void;
   setPinPeek: (enabled: boolean) => void;
   setPanelPinnedSection: (enabled: boolean) => void;
+  setEmptyPins: (value: EmptyPins) => void;
   setAgencyNavMark: (shown: boolean) => void;
   setSubAccountNavMark: (v: boolean) => void;
   setHeaderAgencyMark: (v: HeaderAgencyMark) => void;
@@ -873,6 +876,7 @@ export function ThemeProvider({
       setPinPeek: (pinPeek) => setState((s) => ({ ...s, pinPeek })),
       setPanelPinnedSection: (panelPinnedSection) =>
         setState((s) => ({ ...s, panelPinnedSection })),
+      setEmptyPins: (emptyPins) => setState((s) => ({ ...s, emptyPins })),
       setAgencyNavMark: (agencyNavMark) =>
         setState((s) => ({ ...s, agencyNavMark })),
       setSubAccountNavMark: (subAccountNavMark) =>

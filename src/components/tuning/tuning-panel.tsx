@@ -142,6 +142,8 @@ import {
   NAV_TOUR_SPOTLIGHT_LABELS,
   NAV_TOUR_STYLES,
   NAV_TOUR_STYLE_LABELS,
+  EMPTY_PINS,
+  EMPTY_PINS_LABELS,
   NAV_TOUR_THEMES,
   NAV_TOUR_THEME_LABELS,
   NAV_TOUR_HANDS_ONS,
@@ -532,6 +534,7 @@ import {
   type NavTourLayouts,
   type NavTourSpotlight,
   type NavTourStyle,
+  type EmptyPins,
   type NavTourTheme,
   type NavTourHandsOn,
   type NavTourMedia,
@@ -1025,6 +1028,8 @@ function NavStructureSection({
     setPinPeek,
     panelPinnedSection,
     setPanelPinnedSection,
+    emptyPins,
+    setEmptyPins,
     launchpadCardGap,
     setLaunchpadCardGap,
     launchpadCard,
@@ -3780,6 +3785,22 @@ function NavStructureSection({
             : "Off: All products shows the catalogue only. Pins live in the sidebar."}
       </Note>
 
+      <Segmented
+        label="Nothing pinned"
+        keywords="all products pinned empty state nothing pinned no pins hide nav item bottom"
+        options={EMPTY_PINS}
+        value={emptyPins}
+        onChange={(v: EmptyPins) => setEmptyPins(v)}
+        format={(v) => EMPTY_PINS_LABELS[v]}
+      />
+      <Note>
+        {emptyPins === "empty"
+          ? "The Pinned heading stays with All products on it, over a line saying how to pin."
+          : emptyPins === "navItem"
+            ? "The Pinned block hides and All products becomes a nav item above Settings."
+            : "The Pinned block hides, All products with it."}
+      </Note>
+
       <Stepper
         label="Gap under Launchpad card"
         value={launchpadCardGap}
@@ -4516,6 +4537,19 @@ function BrandingSection({
           : "While the New navigation part is off: the original White label page. With the new navigation on, it has the switch to run your CSS and JS there."}
       </Note>
       <Segmented
+        label="Branding flag in Labs"
+        options={["hidden", "shown"] as const}
+        value={proto.navBrandingFlag ?? "hidden"}
+        onChange={(v: "hidden" | "shown") => setProto({ navBrandingFlag: v })}
+        format={(v) => (v === "hidden" ? "Hidden" : "Shown")}
+        keywords={`labs flag customize theming branding new navigation hide show switchyard toggle white label css js ${kw}`}
+      />
+      <Note>
+        {(proto.navBrandingFlag ?? "hidden") === "hidden"
+          ? "No branding flag in Labs. Switchyard off: the old White label page. Switchyard on: the new page with its submenu, straight away."
+          : "The flag is in Labs. With Switchyard on and the flag off, White label shows the page with the \u201crun your CSS and JS on the new navigation\u201d switch."}
+      </Note>
+      <Segmented
         label="Labs flag for new navigation theming"
         options={["all", "themes"] as const}
         value={proto.navFlagScope ?? "all"}
@@ -4619,19 +4653,19 @@ function BrandingSection({
                 options={["short", "full"] as const}
                 value={proto.fontSet ?? "short"}
                 onChange={(v: "full" | "short") => setProto({ fontSet: v })}
-                format={(v) => (v === "full" ? "Every font, by style" : "Short list of 8")}
+                format={(v) => (v === "full" ? "Every font, by style" : "Short list of 7")}
                 keywords={`font list short full typeface choices basic tab ${kw}`}
               />
               <Segmented
                 label="Contrast help"
                 options={["inline", "flags", "fix", "both", "off"] as const}
-                value={proto.contrastHelp ?? "inline"}
+                value={proto.contrastHelp ?? "off"}
                 onChange={(v: "inline" | "flags" | "fix" | "both" | "off") => setProto({ contrastHelp: v })}
                 format={(v) => (v === "inline" ? "Fix tag in the field" : v === "flags" ? "Flags with shades" : v === "fix" ? "Fix colors button" : v === "both" ? "Flags and Fix colors" : "Off")}
                 keywords={`contrast accessibility fix suggest shades flag popover wcag aa readable colors color picker ${kw}`}
               />
               <Note>
-                {(proto.contrastHelp ?? "inline") === "inline"
+                {(proto.contrastHelp ?? "off") === "inline"
                   ? "A hard-to-read field gets a warning border and a Use tag with a swatch of the nearest easier-to-read shade. Click the tag to apply it."
                   : proto.contrastHelp === "flags"
                   ? "A hard-to-read color shows a pill in the field. Click it for easier-to-read shades of the same color."
@@ -4649,10 +4683,10 @@ function BrandingSection({
               />
               <Segmented
                 label="Picker: mark colors"
-                options={["cross", "hash", "dots", "reversed"] as const}
-                value={proto.pickerArea ?? "cross"}
-                onChange={(v: "cross" | "hash" | "dots" | "reversed") => setProto({ pickerArea: v })}
-                format={(v) => (v === "cross" ? "Cross-hatch on hard to read" : v === "hash" ? "Hash on hard to read" : v === "dots" ? "Dots on hard to read" : "Dots on easy to read")}
+                options={["none", "cross", "hash", "dots", "reversed"] as const}
+                value={proto.pickerArea ?? "none"}
+                onChange={(v: "none" | "cross" | "hash" | "dots" | "reversed") => setProto({ pickerArea: v })}
+                format={(v) => (v === "none" ? "Off" : v === "cross" ? "Cross-hatch on hard to read" : v === "hash" ? "Hash on hard to read" : v === "dots" ? "Dots on hard to read" : "Dots on easy to read")}
                 keywords={`color picker area dotted hash diagonal reversed readable hard to read ${kw}`}
               />
               <Segmented
@@ -4696,20 +4730,28 @@ function BrandingSection({
               <Segmented
                 label="Colors shown"
                 options={["four", "fourOnly", "rows3", "full"] as const}
-                value={proto.colorSet ?? "four"}
+                value={proto.colorSet ?? "fourOnly"}
                 onChange={(v: "four" | "fourOnly" | "rows3" | "full") => setProto({ colorSet: v })}
                 format={(v) => (v === "four" ? "4 colors + more" : v === "fourOnly" ? "4 colors only" : v === "rows3" ? "3 rows" : "Full grid")}
                 keywords={`colors brand primary selected hover rows grid rail simple advanced ${kw}`}
               />
               <Note>
-                {(proto.colorSet ?? "four") === "four"
+                {proto.colorSet === "four"
                   ? "Brand, Primary, Selected, and Hover. Text and icons follow on their own; the rest is under More colors."
-                  : proto.colorSet === "fourOnly"
+                  : (proto.colorSet ?? "fourOnly") === "fourOnly"
                     ? "Brand, Primary, Selected, and Hover, and nothing else. No More colors; text, icons, and the rail follow on their own."
                   : proto.colorSet === "rows3"
                     ? "Default, Hover, and Selected rows; Rail colors behind a button."
                     : "Every row, Rail included."}
               </Note>
+              <Segmented
+                label="4 colors layout"
+                options={["stacked", "grid"] as const}
+                value={proto.fourLayout ?? "stacked"}
+                onChange={(v: "stacked" | "grid") => setProto({ fourLayout: v })}
+                format={(v) => (v === "stacked" ? "Brand on top, 3 below" : "2 by 2 grid")}
+                keywords={`4 colors layout brand top row primary selected hover grid stacked colors color ${kw}`}
+              />
               <Segmented
                 label="Contrast warning position"
                 options={["under", "top", "beside", "bottom"] as const}

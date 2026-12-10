@@ -226,6 +226,7 @@ function MergedList({
     recentsReach,
     pinLimit,
     pinPeek,
+    emptyPins,
   } = useTheme().effective;
   /*
    * Past five pins the run scrolls instead of growing (Ashwin, Dec 4). The
@@ -381,7 +382,13 @@ function MergedList({
 
   const hasMore = pins.length > pinsShown || recents.length > recentsShown;
 
-  if (pins.length === 0 && recents.length === 0) return null;
+  /*
+   * Nothing pinned and no history: the block goes unless the empty state is
+   * on, since its heading is the way into All products. Ashwin, Dec 10.
+   */
+  const emptyState =
+    pins.length === 0 && recents.length === 0 && emptyPins === "empty";
+  if (pins.length === 0 && recents.length === 0 && !emptyState) return null;
 
   /*
    * `index` is the row's place in the PINNED run, and only the pinned run
@@ -431,7 +438,7 @@ function MergedList({
       data-pin-target=""
       className="flex w-full shrink-0 flex-col gap-[var(--t-nav-space,2px)]"
     >
-      {sublabelled ? null : (
+      {sublabelled && !emptyState ? null : (
         <BlockHeading
           /*
             "Pinned" when there is nothing else in the block. The heading names
@@ -443,6 +450,8 @@ function MergedList({
           action={viewAll}
         />
       )}
+
+      {emptyState ? <PinnedEmptyNote /> : null}
 
       {sublabelled && visiblePins.length > 0 ? (
         <BlockHeading text="Pinned" action={viewAll} />
@@ -515,6 +524,21 @@ function MergedList({
         className="my-[6px] ml-[8px] h-px w-[calc(100%-16px)] bg-nav-border"
       />
     </div>
+  );
+}
+
+/**
+ * The Pinned block with nothing in it (proto emptyPins "empty"): one quiet line
+ * under the heading, gone in the collapsed bar where the heading's door is
+ * enough. Copy matches the All products panel's empty state. Ashwin, Dec 10.
+ */
+function PinnedEmptyNote() {
+  const { collapsed } = useNavCollapse();
+  if (collapsed) return null;
+  return (
+    <p className="px-[8px] pb-[4px] text-[13px] leading-[18px] text-nav-fg-subtle">
+      Nothing pinned yet. Pin a product to keep it here.
+    </p>
   );
 }
 

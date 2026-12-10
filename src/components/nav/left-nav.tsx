@@ -657,6 +657,7 @@ export function LeftNav({
     navSections,
     recentsMode,
     recentsReach,
+    emptyPins,
     mergedPinScope,
     getAppPlacement,
     productDirectoryRow,
@@ -2016,11 +2017,23 @@ export function LeftNav({
    * and flip a second switch.
    */
   const recentsCollapsed = recentsMode === "flyout-only";
-  const directoryRowShown =
+  /*
+   * Nothing pinned, with the Pinned block (and the All products link on its
+   * heading) gone: the same standing row takes its place at the foot, opening
+   * the same panel the heading did (proto emptyPins "navItem"). Ashwin, Dec 10.
+   */
+  const pinsDoorRow =
     !agencyScope &&
-    (productTree
-      ? treeRecentsAllProducts && (recentsDoorGone || recentsCollapsed)
-      : productDirectoryRow || recentsDoorGone);
+    merged &&
+    emptyPins === "navItem" &&
+    recentsReach !== "nav" &&
+    state.pinned.length === 0;
+  const directoryRowShown =
+    pinsDoorRow ||
+    (!agencyScope &&
+      (productTree
+        ? treeRecentsAllProducts && (recentsDoorGone || recentsCollapsed)
+        : productDirectoryRow || recentsDoorGone));
   /**
    * The nav's top-level rows, in the order they are drawn.
    *
@@ -7061,9 +7074,11 @@ export function LeftNav({
               {directoryRowShown ? (
                 <NavItemRow
                   item={PRODUCT_DIRECTORY_ITEM}
-                  onSelect={onOpenDirectory}
+                  onSelect={pinsDoorRow ? onOpenLauncher : onOpenDirectory}
                   // Not in the bar: an extra, faded with the labels (Oct 16).
-                  bar="fade"
+                  // Standing in for the Pinned heading, it is the only door,
+                  // so it keeps its tile. Ashwin, Dec 10.
+                  bar={pinsDoorRow ? "tile" : "fade"}
                 />
               ) : null}
               {/*

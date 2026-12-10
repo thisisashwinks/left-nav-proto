@@ -202,9 +202,9 @@ function HexField({
   const [draft, setDraft] = React.useState<string | null>(null);
   const cproto = useBrandingOptional()?.proto;
   // Proto contrastHelp: "inline" (default) adds a Use #hex button under the field; "flags" and "both" show the pill. contrastPicker swaps the native picker.
-  const help = cproto?.contrastHelp ?? "inline";
+  const help = cproto?.contrastHelp ?? "off";
   const flags = help === "flags" || help === "both";
-  const look: ContrastLook = { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "cross", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady" };
+  const look: ContrastLook = { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "none", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady" };
   // Inline mode (default): a failing field gets a warning border and a "Use ▭" tag inside it (Dec 8, 2026).
   const fixable = help === "inline" && !!against?.flag && !!value && !disabled && inlineFixFor(value, against) !== null;
   const figma = cproto?.contrastPicker ?? true;
@@ -1736,7 +1736,7 @@ export function ContrastWarnings({
         <p className="text-[13px] leading-[18px] text-pg-text">{summary.title}</p>
         <p className="text-[13px] leading-[18px] text-pg-muted">{summary.areas}</p>
       </div>
-      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "inline") ? (
+      {onFix && ["fix", "both"].includes(proto.contrastHelp ?? "off") ? (
         <button
           type="button"
           onClick={onFix}
@@ -2082,7 +2082,8 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const topFixed = proto.topbarFixed ?? false;
   const topField = !topFixed && (proto.topbarControl ?? "field") === "field";
   // Which colors show up front (Dec 8, 2026): 4 (default), the 3 state rows, or the full grid.
-  const colorSet = proto.colorSet ?? "four";
+  const colorSet = proto.colorSet ?? "fourOnly";
+  const stacked = (proto.fourLayout ?? "stacked") === "stacked";
   const matched = !topField && value.together;
   const plainTop = mode === "dark" ? "#101828" : "#ffffff";
   /** Fine colors with the sidebar set, and the top bar with it while they match. */
@@ -2416,8 +2417,9 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
     if (contrast(shown.accent, hex) >= 3) return f;
     return { ...f, [mode]: { ...f[mode], accent: nearestPassing(hex, hex, 3) } };
   };
+  // Stacked (proto fourLayout, default, Dec 10, 2026): Brand alone on top, the other 3 in one row below.
   const four = (
-    <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2">
+    <div className={cn("grid grid-cols-1 gap-[16px]", stacked ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
       {(
         [
           ["brand", "Brand color", shown.sidebar, ink.sidebar ? { color: ink.sidebar, min: 4.5 } : undefined, (hex: string) => onChange({ ...value, brand: hex, presetId: null, fine: brandFine(hex) })],
@@ -2426,7 +2428,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
           ["hover", "Hover color", hoverBgNow, hoverInk ? { color: hoverInk, min: 4.5 } : undefined, (hex: string) => setStateBg("hoverBg", hex)],
         ] as const
       ).map(([id, label, v, against, set]) => (
-        <div key={id} className="flex min-w-0 flex-col gap-[4px]">
+        <div key={id} className={cn("flex min-w-0 flex-col gap-[4px]", stacked && id === "brand" && "sm:col-start-1 sm:col-end-2 sm:[grid-row:1]", stacked && id !== "brand" && "sm:[grid-row:2]")}>
           <FieldLabel htmlFor={`${uid}-four-${id}`}>{label}</FieldLabel>
           <HexField
             id={`${uid}-four-${id}`}

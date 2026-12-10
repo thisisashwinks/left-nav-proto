@@ -140,7 +140,8 @@ export function LabsPage() {
     f.id.toLowerCase().includes(q);
 
   // The second flag's name follows what it unlocks (Dec 8, 2026).
-  const agencyFlags = AGENCY_FLAGS.map((f) =>
+  const flagShown = (useBrandingOptional()?.proto.navBrandingFlag ?? "hidden") === "shown";
+  const agencyFlags = AGENCY_FLAGS.filter((f) => f.id !== "nav-branding" || flagShown).map((f) =>
     f.id === "nav-branding"
       ? {
           ...f,

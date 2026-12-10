@@ -135,7 +135,7 @@ export interface ContrastLook {
   /** Show the numeric ratio next to the plain label (off by default). */
   showRatio?: boolean;
   /** How the picker marks colors: a cross-hatch on the hard-to-read area (default, "don't pick here"), a one-way hash, dots on it, or dots on the easy-to-read area. */
-  area?: "cross" | "hash" | "dots" | "reversed";
+  area?: "none" | "cross" | "hash" | "dots" | "reversed";
   /** The picker's top row: nothing (default), plain words ("Easy to read"), or the ratio with an AA badge. */
   header?: "none" | "words" | "ratio";
   /** What the hatch measures: "steady" (default) stays put while you pick; "live" follows the paired color as it changes. */
@@ -373,7 +373,7 @@ export function ContrastPicker({
     if (out !== normalizeHex(value)?.toUpperCase()) onChange(out);
   };
   const ratio = against ? contrast(hex, against.color) : null;
-  const area = look?.area ?? "cross";
+  const area = look?.area ?? "none";
   const header = look?.header ?? "none";
   const verb = (against?.min ?? 4.5) >= 4.5 ? "read" : "see";
   const pass = ratio !== null && against ? ratio >= against.min : true;
@@ -501,7 +501,7 @@ export function ContrastPicker({
         className="relative cursor-crosshair touch-none overflow-hidden rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--hr-primary-600)]"
         style={{ width: FIELD_W, height: FIELD_H, background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${h} 100% 50%))` }}
       >
-        {line ? (
+        {line && area !== "none" ? (
           <svg width={FIELD_W} height={FIELD_H} className="pointer-events-none absolute inset-0" aria-hidden="true">
             <defs>
               <pattern id="cp-dots" width="7" height="7" patternUnits="userSpaceOnUse">
@@ -537,7 +537,7 @@ export function ContrastPicker({
           style={{ left: s * FIELD_W, top: (1 - v) * FIELD_H, background: hex }}
         />
       </div>
-      {against ? (
+      {against && area !== "none" ? (
         <p className="mt-[6px] text-[12px] leading-[16px] text-pg-muted">
           {adapts && !failPath
             ? "Text adjusts to stay readable on any of these colors."
