@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useBranding } from "@/components/branding/branding-provider";
-import { Eye, ImageUp, Trash2, UploadCloud, Wand2 } from "lucide-react";
+import { Eye, ImageUp, Loader2, Trash2, UploadCloud, Wand2 } from "lucide-react";
 import { useLogoFixNote, useLogoFixes, useSurfaceLuminance } from "@/components/nav/brand-mark";
 import { LOGO_MAX_HEIGHT, type FixNoteStyle } from "@/design/branding";
 import { AccountLogo } from "@/components/accounts/account-logo";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { LogoChecklist } from "@/components/settings/logo-checks";
 import { LogoCropModal } from "@/components/settings/logo-crop-modal";
 import { useBrandOptional } from "@/components/accounts/brand-store";
+import { makeDarkLogo } from "@/lib/dark-logo";
 import {
   GuideAccordion,
   LogoGuidelines,
@@ -253,13 +254,53 @@ export function BrandAssetRow({
   const darkOn = Boolean(darkFor && brand) && kindOn && (owner === "sub" ? proto.darkLogosSub : proto.darkLogosAgency);
   const darkKey = darkFor?.kind === "wordmark" ? "wordmarkDarkSrc" : "logoDarkSrc";
   const darkSrc = darkOn && darkFor ? brand?.uploads[darkFor.accountId]?.[darkKey] : undefined;
+  /*
+   * Dark logo made for you (proto darkLogoAuto "auto", default, Dec 11, 2026):
+   * only the light tile until a light logo exists (uploaded, or carried over
+   * from the legacy navigation); then the dark tile appears with a version made
+   * from it. Uploading a dark one replaces it; a new light logo remakes it,
+   * unless the dark one was uploaded by hand.
+   */
+  const autoDark = (proto.darkLogoAuto ?? "auto") === "auto";
+  const genKey = darkFor ? `darkLogoGen:${darkFor.accountId}:${darkFor.kind}` : null;
+  const madeFrom = genKey && typeof window !== "undefined" ? window.localStorage.getItem(genKey) : null;
+  const lightHash = src ? hashSrc(src) : null;
+  const generated = Boolean(darkSrc && madeFrom);
+  const needDark = autoDark && darkOn && Boolean(src) && (!darkSrc || (generated && madeFrom !== lightHash));
+  const making = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!darkFor || !brand || !genKey) return;
+    if (autoDark && !src && darkSrc && madeFrom) {
+      // The light logo went: so does the dark one made from it.
+      brand.clear(darkFor.accountId, darkKey);
+      window.localStorage.removeItem(genKey);
+      return;
+    }
+    if (!needDark || !src || making.current === lightHash) return;
+    making.current = lightHash;
+    makeDarkLogo(src)
+      .then((url) => {
+        if (making.current !== lightHash) return;
+        window.localStorage.setItem(genKey, lightHash!);
+        brand.set(darkFor.accountId, darkKey, url);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (making.current === lightHash) making.current = null;
+      });
+  });
+  const revealDark = darkOn && (!autoDark || Boolean(src));
   // Which slot the next file is for, and the crop modal while it is open.
   const target = React.useRef<"light" | "dark">("light");
   const [cropFor, setCropFor] = React.useState<{ to: "light" | "dark"; file?: File } | null>(null);
   const crop = proto.logoCrop;
 
   const take = (src: string, name: string | undefined, to: "light" | "dark") => {
-    if (to === "dark" && darkFor) brand?.set(darkFor.accountId, darkKey, src);
+    if (to === "dark" && darkFor) {
+      // Uploaded by hand: no longer the made one, so a new light logo leaves it alone.
+      if (genKey) window.localStorage.removeItem(genKey);
+      brand?.set(darkFor.accountId, darkKey, src);
+    }
     else onPick(src, name);
   };
   const read = (file: File | undefined) => {
@@ -392,19 +433,21 @@ export function BrandAssetRow({
         {/* The tiles sit together, 16px apart (Nov 26, 2026). */}
         {swap ?? (
         <div className="flex flex-wrap items-start gap-[16px] @[620px]:shrink-0 @[620px]:flex-nowrap">
-        {(darkOn ? (["light", "dark"] as const) : (["light"] as const)).map((slot) => {
+        {(revealDark ? (["light", "dark"] as const) : (["light"] as const)).map((slot) => {
           const light = slot === "light";
           return (
             <div key={slot} className="flex min-w-0 flex-col gap-[6px]">
               {/* Same style as a form field's label (Nov 26, 2026). Light only: no label (Dec 2, 2026). */}
-              {darkOn ? (
+              {revealDark ? (
                 <span className="text-[13px] leading-[18px] text-pg-text">
                   {aspect === "wide" ? (light ? "Light logo" : "Dark logo") : light ? "Light icon" : "Dark icon"}
                 </span>
               ) : null}
               <UploadTile
                 slot={slot}
-                showSlot={darkOn}
+                showSlot={revealDark}
+                {...(!light && autoDark && needDark ? { busy: true } : {})}
+                {...(!light && autoDark ? { noRemove: true } : {})}
                 assetLabel={label}
                 src={light ? src : darkSrc}
                 wide={aspect === "wide"}
@@ -419,6 +462,12 @@ export function BrandAssetRow({
                 onDrop={(f) => dropTo(slot, f)}
                 onRemove={() => (light ? onRemove() : darkFor && brand?.clear(darkFor.accountId, darkKey))}
               />
+              {!light && autoDark && generated && !needDark ? (
+                <span className="flex items-center gap-[4px] text-[12px] leading-[16px] text-pg-muted">
+                  <Wand2 size={12} aria-hidden="true" className="shrink-0" />
+                  Made from your logo
+                </span>
+              ) : null}
             </div>
           );
         })}
@@ -527,6 +576,13 @@ export function BrandAssetRow({
 }
 
 const DARK_TILE = "#1d2939";
+
+/** A short fingerprint of a logo's data URL: which light logo a made dark version came from. */
+function hashSrc(src: string): string {
+  let h = 5381;
+  for (let i = 0; i < src.length; i += 7) h = ((h << 5) + h + src.charCodeAt(i)) | 0;
+  return `${src.length}:${h >>> 0}`;
+}
 /** Content width of an empty boxed tile: fits the longest ideal-size line on one line. */
 const BOXED_W = 268;
 
@@ -559,7 +615,13 @@ function UploadTile({
   spec,
   boxed = false,
   below = false,
+  busy = false,
+  noRemove = false,
 }: {
+  /** The dark version is being made (proto darkLogoAuto): a spinner in place of the preview. */
+  busy?: boolean;
+  /** No remove button: the made dark version is replaced by uploading, not removed. */
+  noRemove?: boolean;
   /**
    * Shaped tiles, caption below (proto specPlace "below", Dec 2, 2026,
    * default): a rectangle tile for the rectangle logo and a square one for
@@ -638,7 +700,12 @@ function UploadTile({
           )}
           style={{ ...(boxed && !src ? { width: BOXED_W } : { width: boxW, ...(wide && spec && !src && !below ? { minHeight: boxH } : { height: boxH }) }), background: over ? (dark ? "#26324a" : "var(--hr-primary-25,#f5f8ff)") : surface }}
         >
-          {src ? (
+          {busy ? (
+            <span role="status" className="flex items-center gap-[6px] text-[12px] leading-[16px] font-medium text-white/80">
+              <Loader2 size={14} aria-hidden="true" className="shrink-0 animate-spin" />
+              {wide ? "Creating dark version…" : <span className="sr-only">Creating dark version</span>}
+            </span>
+          ) : src ? (
             wide ? (
               <span
                 className={cn("inline-flex max-w-full items-center", plate && "rounded-[6px] px-[8px] py-[4px]")}
@@ -676,7 +743,7 @@ function UploadTile({
             </span>
           ) : null}
         </button>
-        {src ? (
+        {src && !noRemove && !busy ? (
           <button
             type="button"
             onClick={onRemove}

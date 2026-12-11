@@ -60,6 +60,7 @@ import {
   type ChromeSurface,
   type ContrastIssue,
   type Mode,
+  mix,
   type SurfaceChoice,
 } from "@/design/branding";
 import { cn } from "@/lib/utils";
@@ -187,7 +188,13 @@ function HexField({
   placeholder,
   disabled,
   against,
+  fixTo,
 }: {
+  /**
+   * The shade the fix tag offers, worked out by the caller (Dec 11, 2026). Set
+   * (even null) it replaces the field's own check: a hex shows the tag, null none.
+   */
+  fixTo?: string | null;
   id: string;
   label: string;
   value: string | null;
@@ -206,7 +213,10 @@ function HexField({
   const flags = help === "flags" || help === "both";
   const look: ContrastLook = { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "none", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady", fixIcon: cproto?.fixTagIcon ?? false };
   // Inline mode (default): a failing field gets a warning border and a "Use ▭" tag inside it (Dec 8, 2026).
-  const fixable = help === "inline" && !!against?.flag && !!value && !disabled && inlineFixFor(value, against) !== null;
+  const fixable =
+    fixTo !== undefined
+      ? !!fixTo && !!value && !disabled
+      : help === "inline" && !!against?.flag && !!value && !disabled && inlineFixFor(value, against) !== null;
   const figma = cproto?.contrastPicker ?? true;
   const swatchRef = React.useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = React.useState(false);
@@ -310,7 +320,8 @@ function HexField({
           {fixable && !invalid ? (
             <ContrastFixTag
               value={value!}
-              against={against!}
+              against={against ?? { color: "#ffffff", min: 4.5 }}
+              {...(fixTo !== undefined ? { fixTo } : {})}
               look={look}
               onPick={(hex) => {
                 setDraft(null);
@@ -364,6 +375,22 @@ function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
   const d = React.useMemo(
     () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }),
     [preset, mode, proto.railStep, proto.darkStrength],
+  );
+  return (
+    <span
+      aria-hidden="true"
+      className="size-[24px] shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]"
+      style={{ background: `linear-gradient(135deg, ${d.sidebar.bg} 0 50%, ${d.accent} 50% 100%)` }}
+    />
+  );
+}
+
+/** PresetDot for a theme that is no preset: the Advanced tile (Dec 11, 2026). */
+function ThemeDot({ theme, mode }: { theme: BrandingTheme; mode: Mode }) {
+  const { proto } = useBranding();
+  const d = React.useMemo(
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }),
+    [theme, mode, proto.railStep, proto.darkStrength, proto.topbarFixed],
   );
   return (
     <span
@@ -677,10 +704,12 @@ export function AdvancedThemeFields({
   const basic = <AdvancedBasic {...field} {...(fontHint ? { fontHint } : {})} gradient={!merge} />;
   const more = merge ? <MergedColors {...field} variant={merge} /> : <ItemStateColors {...field} />;
   const custom = withCustom && !merge ? <CustomThemeFields {...field} /> : null;
+  // The first tab's name (proto basicTabName, Dec 11, 2026): fonts today, spacing and more later.
+  const basicName = BASIC_TAB_NAMES[useBrandingOptional()?.proto.basicTabName ?? "general"];
   if (layout === "stacked") {
     return (
       <div className="flex flex-col gap-[20px]">
-        <AdvPart title="Basic" hint="Font, gradient, text size, and corners.">
+        <AdvPart title={basicName} hint="Font, gradient, text size, and corners.">
           {basic}
         </AdvPart>
         <div className="border-t border-pg-border pt-[20px]">
@@ -703,7 +732,7 @@ export function AdvancedThemeFields({
       <Tabs
         label="Advanced options"
         tabs={[
-          { id: "basic", label: "Basic" },
+          { id: "basic", label: basicName },
           { id: "more", label: merge ? "Colors" : "Item colors" },
           ...(custom ? [{ id: "custom" as const, label: "Custom theme" }] : []),
         ]}
@@ -839,7 +868,13 @@ function ItemStateColors({
   extraRows = [],
   defaultBg,
   extraButton,
+  headers = ["Background", "Text", "Icon"],
+  noReset = false,
 }: ThemeFieldProps & {
+  /** No "Reset item colors" link: Advanced's footer has Reset colors (Dec 11, 2026). */
+  noReset?: boolean;
+  /** The columns' names (Dec 11, 2026: "Background color", "Text color", "Icon color" under the navigation background). */
+  headers?: [string, string, string];
   /** The sidebar's background, so Default text and icon can be checked against it (Dec 8, 2026). */
   defaultBg?: string;
   /** Replaces a cell (merged colors, Dec 4, 2026): e.g. Default background is the sidebar color. */
@@ -902,7 +937,7 @@ function ItemStateColors({
           {/* Header row, wide only: the columns' names. */}
           <div className="hidden grid-cols-[72px_repeat(3,minmax(0,1fr))] gap-x-[12px] pb-[6px] @[520px]:grid">
             <span />
-            {["Background", "Text", "Icon"].map((h) => (
+            {headers.map((h) => (
               <span key={h} className="text-[13px] leading-[18px] font-medium text-pg-text">
                 {h}
               </span>
@@ -949,7 +984,7 @@ function ItemStateColors({
           </div>
         </div>
       </div>
-      {any ? (
+      {any && !noReset ? (
         <button
           type="button"
           disabled={disabled}
@@ -1247,6 +1282,17 @@ export function PresetGrid({
   suggested?: readonly BrandingPreset[];
 }) {
   const mode = useModeFor(value);
+  const { proto } = useBranding();
+  /*
+   * The Advanced tile (proto advancedSlot, Dec 11, 2026). Changing a color in
+   * Advanced clears presetId, so the picked theme deselects and this tile takes
+   * over, showing those colors. Before that the slot is left blank.
+   * Picking a theme again empties the slot (Dec 11, 2026): the theme is in
+   * force, so there are no Advanced colors to show.
+   */
+  const slotOn = proto.advancedSlot ?? true;
+  const slotLabel = (proto.advancedSlotLabel ?? "advanced") === "custom" ? "Custom" : "Advanced";
+  const isAdvanced = !value.presetId && !isDefaultTheme(value);
   // 6–8 light themes in every theme set (Nov 25, 2026, Ashwin).
   const minimal = true;
   const limit = columns * rows;
@@ -1286,6 +1332,7 @@ export function PresetGrid({
     return (
       <div role="radiogroup" aria-label="Themes" className="grid gap-[8px]" style={grid}>
         {all.map((p) => tile(p, fromLogo.includes(p)))}
+        {slotOn ? advancedTile() : null}
       </div>
     );
   }
@@ -1321,6 +1368,28 @@ export function PresetGrid({
     ) : null}
     </div>
   );
+
+  function advancedTile() {
+    if (!isAdvanced) return <span key="advanced-empty" aria-hidden="true" className="h-[40px]" />;
+    return (
+      <button
+        key="advanced"
+        type="button"
+        role="radio"
+        aria-checked
+        disabled={disabled}
+        title={`${slotLabel} colors`}
+        className={cn(
+          "motion-tap flex h-[40px] min-w-0 items-center gap-[8px] rounded-[8px] bg-pg-surface px-[10px] text-left shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
+          disabled && "cursor-not-allowed opacity-50",
+        )}
+      >
+        <ThemeDot theme={value} mode={mode} />
+        <span className="min-w-0 flex-1 truncate text-[14px] leading-[20px] font-medium text-pg-heading">{slotLabel}</span>
+        <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" />
+      </button>
+    );
+  }
 
   function tile(p: BrandingPreset, recommended = false) {
         const selected = value.presetId === p.id;
@@ -1658,9 +1727,11 @@ export function contrastSummary(
   theme: BrandingTheme,
   opts?: Parameters<typeof deriveChrome>[2],
   showRatio = false,
+  // Dark only where dark mode exists (the /dark-mode route, Dec 11, 2026).
+  modes: readonly Mode[] = ["light", "dark"],
 ): { title: string; areas: string } | null {
   const worst = new Map<ContrastIssue["what"], number>();
-  for (const mode of ["light", "dark"] as const) {
+  for (const mode of modes) {
     for (const i of deriveChrome(theme, mode, opts).issues) {
       worst.set(i.what, Math.min(worst.get(i.what) ?? Infinity, i.ratio));
     }
@@ -1680,17 +1751,22 @@ export function ContrastWarnings({
   theme,
   showPass = false,
   onFix,
+  force = false,
 }: {
+  /** Show the message even when the theme check passes: a field elsewhere shows a fix tag (Dec 11, 2026). */
+  force?: boolean;
   theme: BrandingTheme;
   /** Option A (Dec 8, 2026): a "Fix colors" button that moves every failing color to its nearest passing shade. */
   onFix?: () => void;
   /** Show a quiet "reads well" line when there is nothing to warn about. */
   showPass?: boolean;
 }) {
-  const { proto } = useBranding();
+  const { proto, darkRoute } = useBranding();
   const summary = React.useMemo(
-    () => contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }, proto.showRatio ?? false),
-    [theme, proto.railStep, proto.darkStrength, proto.showRatio],
+    () =>
+      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
+      (force ? { title: "Some colors may be hard to read. Try a lighter or darker shade.", areas: "" } : null),
+    [theme, proto.railStep, proto.darkStrength, proto.showRatio, proto.topbarFixed, darkRoute, force],
   );
 
   if (!summary) {
@@ -2061,7 +2137,8 @@ function readableOn(hex: string): string {
 
 export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldProps & { variant: "one" | "grid" | "finetune" }) {
   const uid = React.useId();
-  const { proto } = useBranding();
+  const { proto, darkRoute } = useBranding();
+  const summaryModes: readonly Mode[] = darkRoute ? ["light", "dark"] : ["light"];
   const { mode, shown, setFine, fineWith, derived } = useFineColors({ value, onChange });
   const [open, setOpen] = React.useState(false);
   const x = value.extras ?? {};
@@ -2087,7 +2164,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const topFixed = proto.topbarFixed ?? false;
   const topField = !topFixed && (proto.topbarControl ?? "field") === "field";
   // Which colors show up front (Dec 8, 2026): 4 (default), the 3 state rows, or the full grid.
-  const colorSet = proto.colorSet ?? "fourOnly";
+  const colorSet = proto.colorSet ?? "navRows";
   const stacked = (proto.fourLayout ?? "stacked") === "stacked";
   const matched = !topField && value.together;
   const plainTop = mode === "dark" ? "#101828" : "#ffffff";
@@ -2303,7 +2380,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const hasWarn =
     !isDefaultTheme(value) &&
     ((!!fixed && fixed.to === value) ||
-      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }));
+      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }, false, summaryModes));
   const warnTop = warnPlace === "top" ? warnings : null;
   const warnBottom = warnPlace === "bottom" ? warnings : null;
   const withWarn = (block: React.ReactNode) =>
@@ -2418,7 +2495,9 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
     });
   /** A new brand: the sidebar takes it, and Primary moves to a shade of it that stands out (3:1) unless it already does. */
   const brandFine = (hex: string) => {
-    const f = withSidebar(hex);
+    // The rail is the sidebar (Dec 11, 2026): a new navigation background colors both.
+    const s0 = withSidebar(hex);
+    const f = { ...s0, [mode]: { ...s0[mode], rail: hex } };
     if (contrast(shown.accent, hex) >= 3) return f;
     return { ...f, [mode]: { ...f[mode], accent: nearestPassing(hex, hex, 3) } };
   };
@@ -2447,6 +2526,206 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       ))}
     </div>
   );
+
+  /*
+   * 2 colors (proto colorSet "two", default, Dec 11, 2026): the navigation
+   * background and the primary color (launchpad, buttons, and selected states).
+   * Hover and selected are worked out from these two, so either change drops
+   * any hand-set item colors and lets them follow again.
+   */
+  const { hoverBg: _hb, hoverText: _ht, hoverIcon: _hi, selectedBg: _sb, selectedText: _st, selectedIcon: _si, ...derivedStates } = x;
+  void [_hb, _ht, _hi, _sb, _st, _si];
+  const two = (
+    <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2">
+      {(
+        [
+          ["nav", "Navigation background color", undefined, shown.sidebar, ink.sidebar ? { color: ink.sidebar, min: 4.5 } : undefined, (hex: string) => onChange({ ...value, brand: hex, presetId: null, fine: brandFine(hex), extras: derivedStates })],
+          ["primary", "Primary color", "Buttons, the launchpad, and selected items.", shown.accent, { color: shown.sidebar, min: 3, flag: true }, (hex: string) => onChange({ ...value, presetId: null, fine: fineWith("accent", hex), extras: derivedStates })],
+        ] as const
+      ).map(([id, label, hint, v, against, set]) => (
+        <div key={id} className="flex min-w-0 flex-col gap-[4px]">
+          <FieldLabel htmlFor={`${uid}-two-${id}`} {...(hint ? { hint } : {})}>{label}</FieldLabel>
+          <HexField
+            id={`${uid}-two-${id}`}
+            label={label}
+            value={v ?? null}
+            {...(against ? { against } : {})}
+            disabled={disabled}
+            onChange={(hex) => hex && set(hex)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+  /*
+   * Navigation background, then rows (proto colorSet "navRows", default,
+   * Dec 11, 2026): the navigation background up front (with Primary beside it
+   * when proto navPrimary is on), and "More colors" opens the rows: Default,
+   * Hover, and Selected (proto moreRows "3", default), or with Rail and Top
+   * bar too ("5"; Top bar only when the top bar can be colored). Columns:
+   * Background color, Text color, Icon color. Default's background is the
+   * navigation background itself.
+   */
+  const navPrimary = proto.navPrimary ?? false;
+  const fiveRows = (proto.moreRows ?? "3") === "5";
+  const rowsOff = proto.moreRows === "off";
+  /*
+   * The navigation background's readability help (proto navWarn, reworked
+   * Dec 11, 2026): one check drives both. When anything in the theme would be
+   * hard to read, the field gets the "Use ▭" fix tag AND the one-line message,
+   * beside the field (default) or under it. The tag offers the nearest shade
+   * of the navigation background that clears the whole theme, since hover,
+   * selected, text, and icons all follow it.
+   */
+  const navWarnBelow = proto.navWarn === "below";
+  const navCandidate = (hex: string): BrandingTheme => ({ ...value, brand: hex, presetId: null, fine: brandFine(hex), extras: derivedStates });
+  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false };
+  // Plain calculation, not a hook: the one-color layout returns earlier (Dec 11, 2026).
+  const navFix = ((): string | null => {
+    if (!hasWarn || (fixed && fixed.to === value)) return null;
+    const base = shown.sidebar;
+    for (let step = 1; step <= 40; step++) {
+      for (const toward of ["#000000", "#ffffff"]) {
+        const c = mix(toward, base, step * 0.02);
+        if (!contrastSummary(navCandidate(c), summaryOpts, false, summaryModes)) return c.toUpperCase();
+      }
+    }
+    return null;
+  })();
+  const navAgainst: ContrastAgainst | undefined = ink.sidebar ? { color: ink.sidebar, min: 4.5 } : undefined;
+  /*
+   * Any fix tag under More colors also brings the message (Dec 11, 2026): the
+   * same check those fields run (inlineFixFor on each text and icon against
+   * its row's background), so a tag never shows without it.
+   */
+  const rowTag = (() => {
+    const v = (k: keyof ThemeExtras) => (x[k] as string | undefined) ?? (live[k] as string | undefined);
+    const rows: [string | undefined, string | undefined, number][] = [
+      [v("textColor"), shown.sidebar, 4.5],
+      [v("iconColor"), shown.sidebar, 3],
+      [v("hoverText"), v("hoverBg"), 4.5],
+      [v("hoverIcon"), v("hoverBg"), 3],
+      [v("selectedText"), v("selectedBg") ?? shown.accent, 4.5],
+      [v("selectedIcon"), v("selectedBg") ?? shown.accent, 3],
+      ...(fiveRows
+        ? ([
+            [(x.railText as string | undefined) ?? derived.rail.fg, shown.rail, 4.5],
+            [(x.railIcon as string | undefined) ?? derived.rail.muted, shown.rail, 3],
+            ...(!topFixed
+              ? ([
+                  [(x.topbarText as string | undefined) ?? derived.topbar.fg, shown.topbar, 4.5],
+                  [(x.topbarIcon as string | undefined) ?? derived.topbar.muted, shown.topbar, 3],
+                ] as [string, string, number][])
+              : []),
+          ] as [string, string, number][])
+        : []),
+    ];
+    return rows.some(([fg, bg, min]) => !!fg && !!bg && inlineFixFor(fg, { color: bg, min }) !== null);
+  })();
+  const navMsg = hasWarn ? warnings : rowTag ? <ContrastWarnings theme={value} showPass={false} force /> : null;
+  const msgBeside = !navWarnBelow;
+  const setNav = (hex: string) => onChange({ ...value, brand: hex, presetId: null, fine: brandFine(hex), extras: derivedStates });
+  const navField = (
+    <HexField
+      id={`${uid}-nr-nav`}
+      label="Navigation background color"
+      value={shown.sidebar}
+      {...(navAgainst ? { against: navAgainst } : {})}
+      fixTo={navFix}
+      disabled={disabled}
+      onChange={(hex) => hex && setNav(hex)}
+    />
+  );
+  const navRowsTop = (
+    <div className={cn("grid grid-cols-1 gap-[16px]", navPrimary && "sm:grid-cols-2")}>
+      <div className="flex min-w-0 flex-col gap-[4px]">
+        <FieldLabel htmlFor={`${uid}-nr-nav`}>Navigation background color</FieldLabel>
+        {/* One tree whether or not the message shows, so the field never remounts
+            and an open color picker stays open while the warning comes and goes. */}
+        <div className={cn("flex gap-x-[12px] gap-y-[8px]", msgBeside ? "flex-wrap items-center" : "flex-col items-start")}>
+          <div className={cn("w-full", (msgBeside || !navPrimary) && "max-w-[360px]")}>{navField}</div>
+          {navMsg}
+        </div>
+      </div>
+      {navPrimary ? (
+        <div className="flex min-w-0 flex-col gap-[4px]">
+          <FieldLabel htmlFor={`${uid}-nr-primary`} hint="Buttons, the launchpad, and selected items.">Primary color</FieldLabel>
+          <HexField
+            id={`${uid}-nr-primary`}
+            label="Primary color"
+            value={shown.accent}
+            against={{ color: shown.sidebar, min: 3, flag: true }}
+            disabled={disabled}
+            onChange={(hex) => hex && onChange({ ...value, presetId: null, fine: fineWith("accent", hex), extras: derivedStates })}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+  const navRowsGrid = (
+    <ItemStateColors
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      defaultBg={shown.sidebar}
+      headers={["Background color", "Text color", "Icon color"]}
+      noReset
+      cellFor={(state, part) =>
+        part === "bg" && state === "default"
+          ? <HexField id={`${uid}-nr-default-bg`} label="Default background color" value={shown.sidebar} {...(ink.sidebar ? { against: { color: ink.sidebar, min: 4.5 } } : {})} disabled={disabled} onChange={(hex) => hex && onChange({ ...value, brand: hex, presetId: null, fine: brandFine(hex) })} />
+          : part === "bg" && state === "selected"
+            ? fineCell("accent", "Selected background color", "selectedBg")
+            : undefined
+      }
+      extraRows={
+        fiveRows
+          ? [
+              { id: "rail", label: "Rail", cells: [fineCell("rail", "Rail background color"), auto("railText", derived.rail.fg, "Rail text color"), auto("railIcon", derived.rail.muted, "Rail icon color")] as [React.ReactNode, React.ReactNode, React.ReactNode] },
+              ...(!topFixed ? [{ id: "topbar", label: "Top bar", cells: [topbarCell, auto("topbarText", derived.topbar.fg, "Top bar text color"), auto("topbarIcon", derived.topbar.muted, "Top bar icon color")] as [React.ReactNode, React.ReactNode, React.ReactNode] }] : []),
+            ]
+          : []
+      }
+    />
+  );
+  // More colors and its rows (proto moreRows): off, 3 rows (default), or 5. Also under 2 colors (Dec 11, 2026).
+  const moreBlock = rowsOff ? null : (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="motion-tap flex w-fit items-center gap-[4px] text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline"
+      >
+        More colors
+        <ChevronDown size={16} aria-hidden="true" className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? navRowsGrid : null}
+    </>
+  );
+  if (variant === "grid" && colorSet === "navRows") {
+    return (
+      <div className="flex flex-col gap-[16px]">
+        {/* The warning sits with the field here (proto navWarn), not by warnPlace. */}
+        {navRowsTop}
+        {moreBlock}
+        {gradientRow}
+        {code}
+      </div>
+    );
+  }
+
+  if (variant === "grid" && colorSet === "two") {
+    return (
+      <div className="flex flex-col gap-[16px]">
+        {warnTop}
+        {withWarn(two)}
+        {moreBlock}
+        {warnBottom}
+        {gradientRow}
+        {code}
+      </div>
+    );
+  }
 
   // "fourOnly" (Dec 9, 2026): the 4 colors and nothing more, no More colors disclosure.
   if (variant === "grid" && (colorSet === "four" || colorSet === "fourOnly")) {
@@ -2883,6 +3162,7 @@ export function ThemePicker({
 }
 
 type ThemeTab = "themes" | "custom";
+const BASIC_TAB_NAMES = { basic: "Basic", style: "Style", general: "General", typography: "Typography" } as const;
 const THEME_TABS = [
   { id: "themes", label: "Themes" },
   { id: "custom", label: "Custom theme" },

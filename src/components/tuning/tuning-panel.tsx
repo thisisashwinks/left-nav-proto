@@ -1030,6 +1030,8 @@ function NavStructureSection({
     setPanelPinnedSection,
     emptyPins,
     setEmptyPins,
+    pinHeadingIconAlways,
+    setPinHeadingIconAlways,
     launchpadCardGap,
     setLaunchpadCardGap,
     launchpadCard,
@@ -3794,11 +3796,32 @@ function NavStructureSection({
         format={(v) => EMPTY_PINS_LABELS[v]}
       />
       <Note>
-        {emptyPins === "empty"
-          ? "The Pinned heading stays with All products on it, over a line saying how to pin."
-          : emptyPins === "navItem"
-            ? "The Pinned block hides and All products becomes a nav item above Settings."
-            : "The Pinned block hides, All products with it."}
+        {emptyPins === "pinIcon"
+          ? "A gray pin icon stands in for the Pinned heading, with All products where it always is."
+          : emptyPins === "bare"
+            ? "The heading keeps All products on its right and drops the Pinned label."
+            : emptyPins === "leftLabel"
+              ? "The heading becomes one row: All products on the left, the chevron on the right."
+              : emptyPins === "empty"
+                ? "The Pinned heading stays with All products on it, over a line saying how to pin."
+                : emptyPins === "navItem"
+                  ? "The Pinned block hides and All products becomes a nav item above Settings."
+                  : "The Pinned block hides, All products with it."}
+      </Note>
+
+      <Toggle
+        label="Pin icon: with pins too"
+        checked={pinHeadingIconAlways}
+        onChange={setPinHeadingIconAlways}
+        disabled={emptyPins !== "pinIcon"}
+        keywords="all products pinned heading pin icon label always nothing pinned"
+      />
+      <Note>
+        {emptyPins !== "pinIcon"
+          ? "Pin icon only."
+          : pinHeadingIconAlways
+            ? "The pin icon replaces Pinned all the time, gray only when nothing is pinned."
+            : "Off: the pin icon shows only when nothing is pinned. With pins, the heading reads Pinned."}
       </Note>
 
       <Stepper
@@ -4195,6 +4218,7 @@ function BrandingSection({
     openSettings,
     resetAll,
     setOnboardingOpen,
+    darkRoute,
   } = useBranding();
   const kw = BRANDING_KEYWORDS;
 
@@ -4751,30 +4775,117 @@ function BrandingSection({
                 keywords={`corner radius rounded hide show advanced basic dropdown ${kw}`}
               />
               <Segmented
-                label="Colors shown"
-                options={["four", "fourOnly", "rows3", "full"] as const}
-                value={proto.colorSet ?? "fourOnly"}
-                onChange={(v: "four" | "fourOnly" | "rows3" | "full") => setProto({ colorSet: v })}
-                format={(v) => (v === "four" ? "4 colors + more" : v === "fourOnly" ? "4 colors only" : v === "rows3" ? "3 rows" : "Full grid")}
-                keywords={`colors brand primary selected hover rows grid rail simple advanced ${kw}`}
+                label="Locked Apply label"
+                options={["apply", "upgrade"] as const}
+                value={proto.applyLockLabel ?? "upgrade"}
+                onChange={(v: "apply" | "upgrade") => setProto({ applyLockLabel: v })}
+                format={(v) => (v === "apply" ? "Apply" : "Upgrade to apply")}
+                keywords={`apply lock upgrade plan 97 297 starter pro themes advanced paywall ${kw}`}
+              />
+              <Note>$97 and $297 agencies: Themes and Advanced stay open to preview; Apply shows a lock and opens the nav-editing upgrade modal. Switch the agency plan to see it.</Note>
+              <Segmented
+                label="Fonts reach"
+                options={["chrome", "app"] as const}
+                value={proto.fontScope}
+                onChange={(v: BrandingReach) => setProto({ fontScope: v })}
+                format={(v) => (v === "chrome" ? "Navigation only" : "Whole platform")}
+                keywords={`font typeface family size whole app platform navigation basic tab ${kw}`}
               />
               <Note>
-                {proto.colorSet === "four"
+                {proto.fontScope === "app"
+                  ? "Font family and font size from the Basic tab apply across the platform too. Size scales the page from the 14px default."
+                  : "Font family and font size change the navigation only (default)."}
+              </Note>
+              <Segmented
+                label="First tab name"
+                options={["basic", "style", "general", "typography"] as const}
+                value={proto.basicTabName ?? "general"}
+                onChange={(v: "basic" | "style" | "general" | "typography") => setProto({ basicTabName: v })}
+                format={(v) => (v === "basic" ? "Basic" : v === "style" ? "Style" : v === "general" ? "General" : "Typography")}
+                keywords={`basic tab name rename style general typography fonts advanced ${kw}`}
+              />
+              <Note>Advanced&apos;s first tab, next to Colors. Fonts today; spacing and more may join it, so Typography would need renaming later.</Note>
+              <Toggle
+                label="Advanced tile in themes"
+                checked={proto.advancedSlot ?? true}
+                onChange={(v: boolean) => setProto({ advancedSlot: v })}
+                keywords={`advanced custom tile slot theme themes grid 8th override colors deselect ${kw}`}
+              />
+              {(proto.advancedSlot ?? true) ? (
+                <Segmented
+                  label="Advanced tile name"
+                  options={["advanced", "custom"] as const}
+                  value={proto.advancedSlotLabel ?? "advanced"}
+                  onChange={(v: "advanced" | "custom") => setProto({ advancedSlotLabel: v })}
+                  format={(v) => (v === "advanced" ? "Advanced" : "Custom")}
+                  keywords={`advanced custom tile name label theme ${kw}`}
+                />
+              ) : null}
+              <Note>7 themes. The 8th slot stays empty until a color changes in Advanced; then it fills with those colors and is the selected theme.</Note>
+              <Segmented
+                label="Colors shown"
+                options={["navRows", "two", "four", "fourOnly", "rows3", "full"] as const}
+                value={proto.colorSet ?? "navRows"}
+                onChange={(v: "navRows" | "two" | "four" | "fourOnly" | "rows3" | "full") => setProto({ colorSet: v })}
+                format={(v) => (v === "navRows" ? "Nav background + rows" : v === "two" ? "2 colors" : v === "four" ? "4 colors + more" : v === "fourOnly" ? "4 colors only" : v === "rows3" ? "3 rows" : "Full grid")}
+                keywords={`colors brand primary selected hover rows grid rail simple advanced two navigation background ${kw}`}
+              />
+              <Note>
+                {(proto.colorSet ?? "navRows") === "navRows"
+                  ? "Navigation background color, then More colors opens the rows: Background color, Text color, and Icon color per row."
+                  : proto.colorSet === "two"
+                  ? "Navigation background and Primary only. Hover, selected, text, and icons are worked out from them."
+                  : proto.colorSet === "four"
                   ? "Brand, Primary, Selected, and Hover. Text and icons follow on their own; the rest is under More colors."
-                  : (proto.colorSet ?? "fourOnly") === "fourOnly"
+                  : proto.colorSet === "fourOnly"
                     ? "Brand, Primary, Selected, and Hover, and nothing else. No More colors; text, icons, and the rail follow on their own."
                   : proto.colorSet === "rows3"
                     ? "Default, Hover, and Selected rows; Rail colors behind a button."
                     : "Every row, Rail included."}
               </Note>
-              <Segmented
-                label="4 colors layout"
-                options={["stacked", "grid"] as const}
-                value={proto.fourLayout ?? "stacked"}
-                onChange={(v: "stacked" | "grid") => setProto({ fourLayout: v })}
-                format={(v) => (v === "stacked" ? "Brand on top, 3 below" : "2 by 2 grid")}
-                keywords={`4 colors layout brand top row primary selected hover grid stacked colors color ${kw}`}
-              />
+              {(proto.colorSet ?? "navRows") === "navRows" || proto.colorSet === "two" ? (
+                <>
+                  {(proto.colorSet ?? "navRows") === "navRows" ? (
+                  <>
+                  <Toggle
+                    label="Primary color beside it"
+                    checked={proto.navPrimary ?? false}
+                    onChange={(v: boolean) => setProto({ navPrimary: v })}
+                    keywords={`primary color navigation background nav both buttons launchpad ${kw}`}
+                  />
+                  <Segmented
+                    label="Nav color warning"
+                    options={["beside", "below"] as const}
+                    value={proto.navWarn ?? "beside"}
+                    onChange={(v: "beside" | "below") => setProto({ navWarn: v })}
+                    format={(v) => (v === "beside" ? "Beside the field" : "Below the field")}
+                    keywords={`warning contrast navigation background fix tag inline beside below message placement ${kw}`}
+                  />
+                  <Note>When a color would be hard to read, the field shows the &ldquo;Use &#9645;&rdquo; fix tag and the one-line message together. The tag picks the nearest shade that clears it. Fields under More colors get the tag only.</Note>
+                  </>
+                  ) : null}
+                  <Segmented
+                    label="Rows under More colors"
+                    options={["off", "3", "5"] as const}
+                    value={proto.moreRows ?? "3"}
+                    onChange={(v: "off" | "3" | "5") => setProto({ moreRows: v })}
+                    format={(v) => (v === "off" ? "Off" : v === "3" ? "3 rows" : "5 rows")}
+                    keywords={`rows more colors default hover selected rail top bar 3 5 ${kw}`}
+                  />
+                  <Note>Off: no More colors. 3 rows: Default, Hover, and Selected. 5 rows adds Rail and Top bar (Top bar only when the top bar isn&apos;t kept fixed).</Note>
+                </>
+              ) : null}
+              {proto.colorSet === "four" || proto.colorSet === "fourOnly" ? (
+                <Segmented
+                  label="4 colors layout"
+                  options={["stacked", "grid"] as const}
+                  value={proto.fourLayout ?? "stacked"}
+                  onChange={(v: "stacked" | "grid") => setProto({ fourLayout: v })}
+                  format={(v) => (v === "stacked" ? "Brand on top, 3 below" : "2 by 2 grid")}
+                  keywords={`4 colors layout brand top row primary selected hover grid stacked colors color ${kw}`}
+                />
+              ) : null}
+              {(proto.colorSet ?? "navRows") !== "navRows" ? (
               <Segmented
                 label="Contrast warning position"
                 options={["under", "top", "beside", "bottom"] as const}
@@ -4783,14 +4894,50 @@ function BrandingSection({
                 format={(v) => (v === "under" ? "Under the colors" : v === "top" ? "Top" : v === "beside" ? "Beside the colors" : "Bottom")}
                 keywords={`contrast warning hard to read position top beside under bottom colors color ${kw}`}
               />
-              <Note>Under the colors: right below the 4 colors, or below the brand color in the other layouts. Beside: a column next to them on wide screens.</Note>
+              ) : null}
+              {(proto.colorSet ?? "navRows") !== "navRows" ? (
+                <Note>Under the colors: right below the 4 colors, or below the brand color in the other layouts. Beside: a column next to them on wide screens.</Note>
+              ) : null}
               <Toggle
                 label="Top bar keeps platform color"
                 checked={proto.topbarFixed ?? false}
                 onChange={(v: boolean) => setProto({ topbarFixed: v })}
                 keywords={`top bar header color colors fixed plain white theme topbar ${kw}`}
               />
-              <Note>On: themes color only the sidebar and rail; the top bar and the area around the page stay as they are. Off: themes and Advanced can color the top bar.</Note>
+              <Note>On: themes color only the sidebar and rail; the top bar keeps the platform color. The gap beside the sidebar takes its color, and the breadcrumb steps in from it. Off: themes and Advanced can color the top bar.</Note>
+              {proto.topbarFixed ? (
+                <>
+                  <Toggle
+                    label="Top bar in the canvas"
+                    checked={proto.topbarInCanvas ?? false}
+                    onChange={(v: boolean) => setProto({ topbarInCanvas: v })}
+                    keywords={`top bar keeps platform color canvas joined card plain header ${kw}`}
+                  />
+                  {proto.topbarInCanvas ? (
+                    <>
+                      <Segmented
+                        label="Top of the canvas"
+                        options={["gap", "flush"] as const}
+                        value={proto.topbarCanvasTop ?? "gap"}
+                        onChange={(v: "gap" | "flush") => setProto({ topbarCanvasTop: v })}
+                        format={(v) => (v === "gap" ? "Gap at the top" : "Reaches the top")}
+                        keywords={`top bar keeps platform color canvas margin gap space top flush extend ${kw}`}
+                      />
+                      {(proto.topbarCanvasTop ?? "gap") === "gap" ? (
+                        <Segmented
+                          label="Around the canvas"
+                          options={["nav", "gray"] as const}
+                          value={proto.topbarCanvasGround ?? "nav"}
+                          onChange={(v: "gray" | "nav") => setProto({ topbarCanvasGround: v })}
+                          format={(v) => (v === "gray" ? "Gray" : "Navigation color")}
+                          keywords={`top bar keeps platform color canvas gap ground gray navigation background color fill ${kw}`}
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
+                  <Note>The top bar joins the page in one card, like when Ask AI is docked. Gap at the top: an 8px space above the card, filled with the navigation color or left gray. Reaches the top: no space, the card meets the top edge.</Note>
+                </>
+              ) : null}
               <Toggle
                 label="Descriptions under font fields"
                 checked={proto.basicHints ?? false}
@@ -5008,7 +5155,9 @@ function BrandingSection({
         keywords={`header left inset padding logo name align search bar sidebar header 0 6 px ${kw}`}
       />
       <Note>0: the logo and name line up with the search field. 6: they line up with the row labels below.</Note>
-      {(proto.themeMode ?? true) ? (
+      {!darkRoute ? (
+        <Note>Dark logos live at /dark-mode.</Note>
+      ) : (proto.themeMode ?? true) ? (
         <>
           <Toggle
             label="Dark logo · rectangle"
@@ -5028,6 +5177,19 @@ function BrandingSection({
             onChange={(v: boolean) => setProto({ darkSubLogos: v })}
             keywords={`dark mode logo sub-account business profile dark version color ${kw}`}
           />
+          <Segmented
+            label="Dark logo"
+            options={["auto", "manual"] as const}
+            value={proto.darkLogoAuto ?? "auto"}
+            onChange={(v: "auto" | "manual") => setProto({ darkLogoAuto: v })}
+            format={(v) => (v === "auto" ? "Made after upload" : "Upload both")}
+            keywords={`dark mode logo auto generate image model made upload reveal transform ${kw}`}
+          />
+          <Note>
+            {(proto.darkLogoAuto ?? "auto") === "auto"
+              ? "Made after upload: only the light tile, no labels, until a light logo is there (uploaded or from the legacy navigation). Then the dark tile appears with a version made from it; uploading replaces it. Stand-in for an image model."
+              : "Upload both: light and dark tiles from the start."}
+          </Note>
           <Note>
             With Color mode in Themes on: a Dark logo slot beside each Light one. When the sidebar is dark, the rectangle logo switches to it; when the rail is dark, the square one does.
           </Note>
@@ -5096,7 +5258,7 @@ function BrandingSection({
       <Note>
         {proto.sidebarAvatar
           ? "On: White label and onboarding show Sidebar avatar (initials and background) under the sidebar icon."
-          : "Off: the Sidebar avatar editor is hidden."}
+          : "Off (default): no initials or background to edit, only the logo upload. The initials tile takes the logo's color, else the theme's."}
       </Note>
       <Toggle
         label="Sub-account avatar editor"
@@ -5422,6 +5584,8 @@ function BrandingSection({
         format={(v) => MORE_OPTIONS_LABELS[v]}
         keywords={`more options logo css js custom code white label ${kw}`}
       />
+      {darkRoute ? (
+        <>
       <Toggle
         label="Color mode in Themes"
         checked={proto.themeMode ?? true}
@@ -5471,6 +5635,10 @@ function BrandingSection({
           </Note>
         </>
       ) : null}
+        </>
+      ) : (
+        <Note>Color mode, the top bar light/dark switch, Appearance, and dark logos live at /dark-mode. This URL has no dark mode.</Note>
+      )}
       <Segmented
         label="Primary color reaches"
         options={["app", "chrome"] as const}
@@ -5484,6 +5652,7 @@ function BrandingSection({
           ? "Buttons, links, and selected states across the app take the theme's primary color."
           : "Only the sidebar, rail, and top bar take the primary color. The canvas keeps HighRise blue."}
       </Note>
+      {darkRoute ? (
       <Segmented
         label="Color mode reaches"
         options={["chrome", "app"] as const}
@@ -5492,14 +5661,7 @@ function BrandingSection({
         format={(v) => BRANDING_REACH_LABELS[v]}
         keywords={`light dark system appearance whole app ${kw}`}
       />
-      <Segmented
-        label="Font reaches"
-        options={["chrome", "app"] as const}
-        value={proto.fontScope}
-        onChange={(v: BrandingReach) => setProto({ fontScope: v })}
-        format={(v) => BRANDING_REACH_LABELS[v]}
-        keywords={`font typeface whole app ${kw}`}
-      />
+      ) : null}
       <MultiSegmented
         label="Entry points"
         options={BRANDING_ENTRY_KEYS}
@@ -5583,6 +5745,7 @@ function BrandingSection({
         format={(id) => BRANDING_PRESETS.find((p) => p.id === id)?.label ?? id}
         keywords={`quick ${kw}`}
       />
+      {darkRoute ? (
       <Segmented
         label="Branding preview mode"
         options={BRANDING_PREVIEW_CHOICES}
@@ -5591,6 +5754,7 @@ function BrandingSection({
         format={(v) => BRANDING_PREVIEW_CHOICE_LABELS[v]}
         keywords={`light dark ${kw}`}
       />
+      ) : null}
       <ActionRow
         label="Branding settings"
         action="Open"

@@ -1037,11 +1037,14 @@ function WhiteLabelIdealBody({
       defaultOpen
       cards={cards}
       title={compact ? "Logos" : "Branding"}
-      sub="Your logos and initials in the new navigation's sidebar."
+      sub={wlProto?.sidebarAvatar === false ? "Your logos in the new navigation's sidebar." : "Your logos and initials in the new navigation's sidebar."}
       save={logoSave}
     >
-      {logosNode}
-      {avatarNode}
+      {/* Its own section: no rule under the last row, nothing follows it (Dec 11, 2026). */}
+      <div className="flex flex-col gap-[20px] [&>*:last-child]:border-b-0 [&>*:last-child]:pb-0">
+        {logosNode}
+        {avatarNode}
+      </div>
     </Group>
   );
   const groupedBody = (

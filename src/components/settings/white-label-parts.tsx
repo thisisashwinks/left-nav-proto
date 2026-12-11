@@ -45,7 +45,7 @@ export function Section({
   /** Left end of the footer — e.g. "Reset to default" (Nov 20). */
   footerStart?: React.ReactNode;
   /** The primary button's label. Default "Save changes". */
-  saveLabel?: string;
+  saveLabel?: React.ReactNode;
   /**
    * Inside an accordion that already names it (Nov 26, 2026): no title
    * column and no card of its own, just the fields and the footer.
@@ -151,7 +151,7 @@ export function HeaderSave({
   dirty: boolean;
   onCancel: () => void;
   onSave?: (() => void) | undefined;
-  label?: string;
+  label?: React.ReactNode;
   /** A rule before the buttons, when another action shares the header. */
   divider?: boolean;
 }) {

@@ -286,6 +286,7 @@ export type AccountTheme = Partial<
     | "pinPeek"
     | "panelPinnedSection"
     | "emptyPins"
+    | "pinHeadingIconAlways"
     | "flyoutTrigger"
     | "l3Disclosure"
     | "l2ClickAction"
@@ -352,6 +353,7 @@ interface ThemeContextValue extends ThemeState {
   setPinPeek: (enabled: boolean) => void;
   setPanelPinnedSection: (enabled: boolean) => void;
   setEmptyPins: (value: EmptyPins) => void;
+  setPinHeadingIconAlways: (enabled: boolean) => void;
   setAgencyNavMark: (shown: boolean) => void;
   setSubAccountNavMark: (v: boolean) => void;
   setHeaderAgencyMark: (v: HeaderAgencyMark) => void;
@@ -877,6 +879,8 @@ export function ThemeProvider({
       setPanelPinnedSection: (panelPinnedSection) =>
         setState((s) => ({ ...s, panelPinnedSection })),
       setEmptyPins: (emptyPins) => setState((s) => ({ ...s, emptyPins })),
+      setPinHeadingIconAlways: (pinHeadingIconAlways) =>
+        setState((s) => ({ ...s, pinHeadingIconAlways })),
       setAgencyNavMark: (agencyNavMark) =>
         setState((s) => ({ ...s, agencyNavMark })),
       setSubAccountNavMark: (subAccountNavMark) =>

@@ -200,8 +200,10 @@ export const DEFAULT_FONT_ID = "inter";
  *   Bold     the sidebar IS the colour — deep, saturated, Slack-style — with
  *            white ink, and a light, clean accent for the indicators.
  *
- * Dark mode is never an inversion: every theme gets its own deep, tinted
- * dark sidebar (L 6–13) and a lifted accent that clears 3:1 on it.
+ * Dark mode is never an inversion: every theme gets its own tinted dark
+ * sidebar and a lifted accent that clears 3:1 on it. Dec 11, 2026: lifted
+ * from L 6–13 to HSL L 19–25 with real saturation, so the sidebar stays
+ * clearly apart from the dark canvas (#15151a), at least 1.3:1.
  *
  * Rail = sidebar on every preset (Ashwin, Nov 19).
  */
@@ -211,37 +213,37 @@ export const BRANDING_PRESETS: readonly BrandingPreset[] = [
   // sidebar is the colour, with a light accent.
   { id: "highrise", label: "Default", brand: "#155eef", accent: null, chrome: "light" },
   { id: "mist", label: "Mist", brand: "#1d4f91", accent: "#1d4f91", chrome: "brand",
-    fine: presetFine(["#edf3fa", "#1d4f91", ""], ["#0b1726", "#8db6ec", ""]) },
+    fine: presetFine(["#edf3fa", "#1d4f91", ""], ["#162d4b", "#8db6ec", ""]) },
   { id: "plum", label: "Plum", brand: "#3f0e40", accent: "#e1b3e2", chrome: "brand",
-    fine: presetFine(["#3f0e40", "#e1b3e2", ""], ["#1e081f", "#e1b3e2", ""]) },
+    fine: presetFine(["#3f0e40", "#e1b3e2", ""], ["#4b144d", "#e1b3e2", ""]) },
   { id: "sage", label: "Sage", brand: "#2f5d3a", accent: "#2f5d3a", chrome: "brand",
-    fine: presetFine(["#eef3ee", "#2f5d3a", ""], ["#0f1b13", "#8cc59b", ""]) },
+    fine: presetFine(["#eef3ee", "#2f5d3a", ""], ["#1f412b", "#8cc59b", ""]) },
   { id: "midnight", label: "Midnight", brand: "#1c2433", accent: "#86aefc", chrome: "brand",
-    fine: presetFine(["#1c2433", "#86aefc", ""], ["#0e131c", "#86aefc", ""]) },
+    fine: presetFine(["#1c2433", "#86aefc", ""], ["#212e45", "#86aefc", ""]) },
   { id: "lavender", label: "Lavender", brand: "#553c9a", accent: "#553c9a", chrome: "brand",
-    fine: presetFine(["#f3f0fa", "#553c9a", ""], ["#16112a", "#b8a5f0", ""]) },
+    fine: presetFine(["#f3f0fa", "#553c9a", ""], ["#30255b", "#b8a5f0", ""]) },
   { id: "forest", label: "Forest", brand: "#163a2b", accent: "#86d3ac", chrome: "brand",
-    fine: presetFine(["#163a2b", "#86d3ac", ""], ["#0b1d15", "#86d3ac", ""]) },
+    fine: presetFine(["#163a2b", "#86d3ac", ""], ["#1b4633", "#86d3ac", ""]) },
   { id: "slate", label: "Slate", brand: "#1e293b", accent: "#1e293b", chrome: "brand",
-    fine: presetFine(["#f1f5f9", "#1e293b", ""], ["#0f172a", "#94a3b8", ""]) },
+    fine: presetFine(["#f1f5f9", "#1e293b", ""], ["#1c2b4f", "#94a3b8", ""]) },
   { id: "zinc", label: "Zinc", brand: "#18181b", accent: "#18181b", chrome: "brand",
-    fine: presetFine(["#f4f4f5", "#18181b", ""], ["#18181b", "#d4d4d8", ""]) },
+    fine: presetFine(["#f4f4f5", "#18181b", ""], ["#35353b", "#d4d4d8", ""]) },
   { id: "blush", label: "Blush", brand: "#9f1239", accent: "#9f1239", chrome: "brand",
-    fine: presetFine(["#fbf0f2", "#9f1239", ""], ["#200b10", "#f9a8b8", ""]) },
+    fine: presetFine(["#fbf0f2", "#9f1239", ""], ["#501b28", "#f9a8b8", ""]) },
   { id: "indigo", label: "Indigo", brand: "#24275a", accent: "#a9b4fb", chrome: "brand",
-    fine: presetFine(["#24275a", "#a9b4fb", ""], ["#121430", "#a9b4fb", ""]) },
+    fine: presetFine(["#24275a", "#a9b4fb", ""], ["#23275d", "#a9b4fb", ""]) },
   { id: "sand", label: "Sand", brand: "#57401f", accent: "#7a4a12", chrome: "brand",
-    fine: presetFine(["#f6f2ea", "#7a4a12", ""], ["#1b160f", "#e2bd7e", ""]) },
+    fine: presetFine(["#f6f2ea", "#7a4a12", ""], ["#41331f", "#e2bd7e", ""]) },
   { id: "lagoon", label: "Lagoon", brand: "#0d3b47", accent: "#79d4e2", chrome: "brand",
-    fine: presetFine(["#0d3b47", "#79d4e2", ""], ["#071f26", "#79d4e2", ""]) },
+    fine: presetFine(["#0d3b47", "#79d4e2", ""], ["#13404e", "#79d4e2", ""]) },
   { id: "apricot", label: "Apricot", brand: "#9a3412", accent: "#9a3412", chrome: "brand",
-    fine: presetFine(["#fcf2ea", "#9a3412", ""], ["#1f1109", "#fdba8c", ""]) },
+    fine: presetFine(["#fcf2ea", "#9a3412", ""], ["#4b2916", "#fdba8c", ""]) },
   { id: "oxblood", label: "Oxblood", brand: "#4a1219", accent: "#f2a9b0", chrome: "brand",
-    fine: presetFine(["#4a1219", "#f2a9b0", ""], ["#250a0d", "#f2a9b0", ""]) },
+    fine: presetFine(["#4a1219", "#f2a9b0", ""], ["#54171e", "#f2a9b0", ""]) },
   { id: "espresso", label: "Espresso", brand: "#2e221b", accent: "#e3c19b", chrome: "brand",
-    fine: presetFine(["#2e221b", "#e3c19b", ""], ["#17110d", "#e3c19b", ""]) },
+    fine: presetFine(["#2e221b", "#e3c19b", ""], ["#412d1f", "#e3c19b", ""]) },
   { id: "ink", label: "Ink", brand: "#111113", accent: "#e4e4e7", chrome: "brand",
-    fine: presetFine(["#111113", "#e4e4e7", ""], ["#09090b", "#e4e4e7", ""]) },
+    fine: presetFine(["#111113", "#e4e4e7", ""], ["#32323e", "#e4e4e7", ""]) },
 ];
 
 export function themeFromPreset(p: BrandingPreset): BrandingTheme {
@@ -768,10 +770,10 @@ export const MINIMAL_PRESET_IDS = [
   "lavender",
   "blush",
   "slate",
-  "apricot",
   "sand",
 ] as const;
-export const MINIMAL_MAX_THEMES = 8;
+/** 7 themes at all times (Dec 11, 2026): Apricot is out; the 8th slot is the Advanced tile. */
+export const MINIMAL_MAX_THEMES = 7;
 
 /**
  * Shape of the sidebar icon's preview on White label, Business profile, and
@@ -1024,8 +1026,24 @@ export interface BrandingProto {
   showRadius?: boolean;
   /** The top bar keeps the platform's color whatever the theme (default true; Dec 8, 2026). Off: themes and Advanced can color it. */
   topbarFixed?: boolean;
-  /** Advanced › Colors up front (Dec 8, 2026): "four" Brand, Primary, Selected, and Hover with More colors (default); "rows3" the Default, Hover, and Selected rows with Rail behind a button; "full" every row. */
-  colorSet?: "four" | "fourOnly" | "rows3" | "full";
+  /** Advanced › Colors up front (Dec 8, 2026): "navRows" Navigation background, then Default, Hover, and Selected rows behind More colors (default, Dec 11, 2026); "two" Navigation background and Primary, hover and selected worked out from them (Dec 11, 2026); "four" Brand, Primary, Selected, and Hover with More colors (default); "rows3" the Default, Hover, and Selected rows with Rail behind a button; "full" every row. */
+  colorSet?: "navRows" | "two" | "four" | "fourOnly" | "rows3" | "full";
+  /** Advanced's first tab name (Dec 11, 2026): "general" (default), "basic", "style", or "typography". Fonts now; spacing may join later. */
+  basicTabName?: "basic" | "style" | "general" | "typography";
+  /** With topbarFixed: the top bar joins the page in one card (Dec 11, 2026), off by default. */
+  topbarInCanvas?: boolean;
+  /** With topbarInCanvas: the gap around the card takes the navigation background color (default, Dec 11, 2026) or stays grey. */
+  topbarCanvasGround?: "gray" | "nav";
+  /** With topbarInCanvas: the card sits under an 8px gap at the top, like docked Ask AI (default), or reaches the top edge (Dec 11, 2026). */
+  topbarCanvasTop?: "gap" | "flush";
+  /** Apply on Themes and Advanced for $97 and $297 agencies (Dec 11, 2026): a lock with "Upgrade to apply" (default) or "Apply". */
+  applyLockLabel?: "apply" | "upgrade";
+  /** With colorSet "navRows": Primary color beside the navigation background (off by default; Dec 11, 2026). */
+  navPrimary?: boolean;
+  /** With colorSet "navRows": the rows behind More colors, Default, Hover, and Selected ("3", default) or with Rail and Top bar ("5"). */
+  moreRows?: "off" | "3" | "5";
+  /** Navigation background (colorSet "navRows", Dec 11, 2026): when anything is hard to read, the fix tag and the message show together, the message beside the field (default) or under it. */
+  navWarn?: "beside" | "below";
   /** How the 4 colors sit (Dec 10, 2026): Brand on its own row with Primary, Selected, and Hover in a row below ("stacked", default), or a 2 by 2 grid. */
   fourLayout?: "stacked" | "grid";
   /** Where the contrast warning sits in Colors (Dec 9, 2026): under the 4 colors or brand color (default), top, beside them, or bottom. */
@@ -1036,6 +1054,13 @@ export interface BrandingProto {
   newNavMark?: "off" | "tag" | "text";
   /** Where Logos sits in White label (Dec 10, 2026): first in the list (default), after Domains in the top group, or under New navigation. */
   logosPlace?: "first" | "top" | "newNav";
+  /**
+   * The 8th tile in the theme grid (Dec 11, 2026): empty until Advanced colors
+   * are changed, then it fills with them and is the selected theme (on by default).
+   */
+  advancedSlot?: boolean;
+  /** That tile's name: "Advanced" (default) or "Custom". */
+  advancedSlotLabel?: "advanced" | "custom";
   /** "Platform-wide … coming soon" in the Themes and Advanced descriptions. */
   comingSoonNote?: boolean;
   /** The legacy navigation part says it will be deprecated: a tag (default), a sentence, or nothing. */
@@ -1146,6 +1171,12 @@ export interface BrandingProto {
   darkIcon?: boolean;
   /** With themeMode on: dark versions of both logos in the sub-account's Business profile. */
   darkSubLogos?: boolean;
+  /**
+   * Dark logos (Dec 11, 2026): "auto" (default) shows only the light tile until
+   * a light logo exists, then reveals the dark tile with a version made from it,
+   * replaceable by upload. "manual": both tiles from the start, upload each.
+   */
+  darkLogoAuto?: "auto" | "manual";
   /** Light/dark switch in the top bar, right of Ask AI (Dec 10, 2026): agency and sub-accounts ("both", default), one of them, or "none". Needs themeMode. */
   modeSwitchIn?: "both" | "agency" | "sub" | "none";
   /** The top bar switch: one icon flipping light and dark ("toggle", default), or a menu with Light, Dark, and System. */
@@ -1219,7 +1250,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   modalGuides: "side",
   cropDelete: false,
   agencyLogoAlign: "left",
-  sidebarAvatar: true,
+  sidebarAvatar: false, // Hidden by default (Dec 11, 2026): the tile takes the logo or theme color.
   centerOn: "row",
   railInitialsForSquare: true,
   headerNameAlign: "left",
@@ -1240,12 +1271,23 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   fontSizeStyle: "tshirt",
   showRadius: false,
   topbarFixed: false, // Off by default (Dec 9, 2026): themes color the top bar; keeping the platform color is the option.
-  colorSet: "fourOnly", // 4 colors only by default (Dec 10, 2026).
+  colorSet: "navRows", // Navigation background, rows behind More colors (Dec 11, 2026).
+  navPrimary: false,
+  basicTabName: "general",
+  navWarn: "beside",
+  applyLockLabel: "upgrade",
+  topbarInCanvas: false,
+  topbarCanvasGround: "nav",
+  topbarCanvasTop: "gap",
+  moreRows: "3",
   fourLayout: "stacked",
   warnPlace: "under",
   basicHints: false,
   newNavMark: "off",
   logosPlace: "first",
+  advancedSlot: true,
+  darkLogoAuto: "auto",
+  advancedSlotLabel: "advanced",
   comingSoonNote: true,
   legacyDeprecation: "tag",
   advCodeStyle: "button",
@@ -1805,7 +1847,7 @@ export function logoThemes(colors: readonly string[]): BrandingPreset[] {
       chrome: "brand",
       fine: presetFine(
         [fromHsl(h, Math.min(s, 65), 94), deep(h, s, 38), ""],
-        [fromHsl(h, Math.min(s, 40), 12), fromHsl(h, s, 72), ""],
+        [fromHsl(h, Math.min(Math.max(s, 35), 60), 19), fromHsl(h, s, 72), ""],
       ),
     },
     {
@@ -1914,7 +1956,7 @@ function tintTheme(id: string, label: string, color: string): BrandingPreset {
     brand: color,
     accent: deep(38),
     chrome: "brand",
-    fine: presetFine([fromHsl(h, Math.min(s, 65), 94), deep(38), ""], [fromHsl(h, Math.min(s, 40), 12), fromHsl(h, s, 72), ""]),
+    fine: presetFine([fromHsl(h, Math.min(s, 65), 94), deep(38), ""], [fromHsl(h, Math.min(Math.max(s, 35), 60), 19), fromHsl(h, s, 72), ""]),
   };
 }
 export function logoSuggestionThemes(p: LogoThemeInput | null): BrandingPreset[] {
@@ -1931,7 +1973,7 @@ export function logoSuggestionThemes(p: LogoThemeInput | null): BrandingPreset[]
         brand: main,
         accent: fromHsl(h, s, 38),
         chrome: "brand",
-        fine: presetFine([fromHsl(h, 6, 97), fromHsl(h, s, 38), ""], [fromHsl(h, 8, 12), fromHsl(h, s, 72), ""]),
+        fine: presetFine([fromHsl(h, 6, 97), fromHsl(h, s, 38), ""], [fromHsl(h, 8, 22), fromHsl(h, s, 72), ""]),
       },
       tintTheme("logo-1", `Logo · ${hueName(main)}`, main),
     ];
@@ -1947,7 +1989,7 @@ export function logoSuggestionThemes(p: LogoThemeInput | null): BrandingPreset[]
   return picked.slice(0, 3).map((c, i) => tintTheme(`logo-${i + 1}`, `Logo · ${hueName(c)}`, c));
 }
 
-/** The minimal set: logo themes first, then curated light presets, 8 at most. */
+/** The minimal set: logo themes first, then curated light presets, 7 at most. */
 export function minimalPresets(logo: readonly BrandingPreset[]): BrandingPreset[] {
   const curated = MINIMAL_PRESET_IDS.map((id) => BRANDING_PRESETS.find((p) => p.id === id)!).filter(Boolean);
   // Default always leads (Nov 26, 2026): it is how you go back.

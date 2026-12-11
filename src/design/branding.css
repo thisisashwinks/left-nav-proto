@@ -279,6 +279,29 @@
   --feat-btn-fg-hover: var(--bc-fg) !important;
 }
 
+/* Search field in a themed sidebar (Dec 11, 2026): its edge, placeholder,
+   icon, and ⌘K keycap come from the sidebar's own colors, not fixed grays,
+   so the field shows on every theme and any Advanced color. The edge ladder
+   (Theme › Search border) steps through the sidebar text color at 14–44%.
+   Set on the nav's theme scope too, which redeclares the grays inside. */
+:root[data-branding="on"] [data-nav-column],
+:root[data-branding="on"] [data-nav-column] [data-nav-theme] {
+  --nav-entry-line-1: color-mix(in srgb, var(--bc-fg) 14%, var(--bc-bg)) !important;
+  --nav-entry-line-2: color-mix(in srgb, var(--bc-fg) 22%, var(--bc-bg)) !important;
+  --nav-entry-line-3: color-mix(in srgb, var(--bc-fg) 32%, var(--bc-bg)) !important;
+  --nav-entry-line-4: color-mix(in srgb, var(--bc-fg) 44%, var(--bc-bg)) !important;
+  --nav-entry-line: var(--nav-entry-line-3) !important;
+  --sr-kbd-bg: color-mix(in srgb, var(--bc-fg) 5%, var(--bc-bg)) !important;
+  --sr-kbd-border: var(--nav-entry-line-2) !important;
+  --sr-muted: var(--bc-muted) !important;
+  --sr-fg: var(--bc-fg) !important;
+}
+/* Placeholder and search icon: the sidebar's muted ink, which reads on the
+   field (subtle is for pins and hints, and runs too faint here). */
+:root[data-branding="on"] [data-nav-column] :is(button[title="Search"], [data-search-entry]) {
+  --nav-fg-subtle: var(--bc-muted) !important;
+}
+
 /* ─── 2b. Mapping: top bar ─────────────────────────────────────────────── */
 
 /* Every [data-header-theme]: the bar, its row, and the menus it portals.
@@ -286,7 +309,7 @@
    a top bar with no color of its own): then the bar, the gaps around the
    canvas, and the canvas's ground stay exactly as unbranded, and only the
    sidebar and rail carry the theme. */
-:root[data-branding="on"]:not([data-branding-topbar="plain"]) [data-header-theme] {
+:root[data-branding="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined])) [data-header-theme] {
   --hdr-bg: var(--brd-topbar-bg) !important;
   --hdr-border: var(--brd-topbar-line) !important;
   --hdr-entry-border: var(--brd-topbar-entry-border) !important;
@@ -343,7 +366,7 @@
 
 /* The bar's row. On the plane the bar is transparent, so the row paints it;
    inside the joined card the bar paints `--hdr-bg` itself. */
-:root[data-branding="on"]:not([data-branding-topbar="plain"]) [data-page-column] > [data-header-theme] {
+:root[data-branding="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined])) [data-page-column] > [data-header-theme] {
   background-color: var(--brd-topbar-bg) !important;
 }
 
@@ -369,6 +392,50 @@
   background-color: var(--brd-sidebar-bg);
 }
 
+/* Top bar kept plain (proto topbarFixed, Dec 11, 2026): the gap beside the
+   sidebar still takes the sidebar's colour, top to bottom, so the canvas meets
+   the colour with no grey sliver between them. */
+:root[data-branding="on"][data-branding-topbar="plain"] [data-page-column]:not([data-shell-joined]) {
+  background-image: linear-gradient(to right, var(--brd-sidebar-bg) var(--shell-canvas-gap), transparent var(--shell-canvas-gap));
+}
+/* …and the breadcrumb steps in off that strip so it doesn't touch the colour. */
+:root[data-branding="on"][data-branding-topbar="plain"] [data-page-column]:not([data-shell-joined]) nav[aria-label="Breadcrumb"] {
+  padding-left: 12px;
+}
+/* Top bar in the canvas (proto topbarInCanvas): the card sits on the plane,
+   which is grey by default; the sidebar's colour still runs down the gap
+   beside it. With topbarCanvasGround "nav" the whole plane takes the colour. */
+:root[data-branding="on"][data-branding-topbar="plain"] [data-shell-plane][data-topbar-join] [data-nav-column] {
+  box-shadow: var(--shell-canvas-gap) 0 0 0 var(--brd-sidebar-bg) !important;
+}
+:root[data-branding="on"][data-branding-topbar="plain"] [data-shell-plane][data-topbar-join="nav"] {
+  background-color: var(--brd-sidebar-bg) !important;
+}
+/* The joined card's top (proto topbarCanvasTop, Dec 11, 2026; on every theme,
+   Default included, so not gated on branding): an 8px gap
+   above it, as with docked Ask AI (default), or none, meeting the top edge.
+   Attribute-heavy so it outranks the flush-banner rule in globals.css. */
+:root [data-shell-plane][data-topbar-top="gap"] [data-page-column] {
+  margin-top: 8px !important;
+}
+:root [data-shell-plane][data-topbar-top="flush"] [data-page-column] {
+  margin-top: 0 !important;
+}
+/* One canvas, not a card in a card (Dec 11, 2026): the joined card is white to
+   its edges and the page canvas inside gives up its margin, radius, and
+   shadow, as in the two-pane Ask AI dock. */
+:root [data-shell-plane][data-topbar-join] [data-page-column] {
+  background: var(--pg-surface) !important;
+}
+:root [data-shell-plane][data-topbar-join] [data-page-canvas] {
+  margin: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+:root [data-shell-plane][data-topbar-join] :is([data-page-canvas-body], [data-canvas-slot]) {
+  padding: 12px !important;
+}
+
 /* ─── Tooltips ─────────────────────────────────────────────────────────── */
 
 /* RailTooltip stamps the surface its trigger sits on (rail-tooltip.tsx); its
@@ -381,9 +448,22 @@
   background-color: var(--brd-sidebar-tooltip-bg) !important;
   color: var(--brd-sidebar-tooltip-fg) !important;
 }
-:root[data-branding="on"]:not([data-branding-topbar="plain"]) [role="tooltip"][data-brand-tip="topbar"] {
+:root[data-branding="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined])) [role="tooltip"][data-brand-tip="topbar"] {
   background-color: var(--brd-topbar-tooltip-bg) !important;
   color: var(--brd-topbar-tooltip-fg) !important;
+}
+
+/* Top bar inside the canvas card (docked Ask AI, or any joined layout; Dec 11,
+   2026): the bar is part of the page, so it stays plain (the :has() guards on
+   the top bar rules), and the plane around the cards takes the sidebar's
+   colour instead of grey, top gap included. */
+:root[data-branding="on"]:not([data-branding-topbar="plain"]) [data-shell-plane]:has([data-shell-joined]) {
+  background-color: var(--brd-sidebar-bg) !important;
+}
+:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]) [data-shell-plane]:has([data-shell-joined]) {
+  background-color: transparent !important;
+  background-image: var(--brd-gradient) !important;
+  background-attachment: fixed !important;
 }
 
 /* ─── Window gradient (Nov 19, redone Nov 20) ───────────────────────────── */
@@ -394,7 +474,7 @@
    Each paints the same gradient pinned to the viewport (`fixed`), so every
    layer shows its slice and the frame reads as one surface. The canvas card
    keeps its own ground on top. */
-:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"])
+:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined]))
   :is([data-shell-plane], [data-page-column]:not([data-shell-joined]), [data-page-column] > [data-header-theme]) {
   background-color: transparent !important;
   background-image: var(--brd-gradient) !important;
@@ -418,7 +498,7 @@
    theme colour at its left edge to the same deeper shade the sidebar ends
    on, at its far right. Painted on the bar's own box, not the window. */
 /* Doubled attributes: the shared sheet rule above has a higher-specificity :is(). */
-:root[data-branding="on"][data-branding-gradient="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]) [data-page-column] > [data-header-theme][data-header-theme] {
+:root[data-branding="on"][data-branding-gradient="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined])) [data-page-column] > [data-header-theme][data-header-theme] {
   background-image: var(--brd-gradient-x, var(--brd-gradient)) !important;
   background-attachment: scroll !important;
 }
@@ -430,14 +510,14 @@
 /* Inside the joined card the bar paints its own ground over the row; let the
    row's gradient through. Portalled header menus are not under the column,
    so they keep their solid ground. */
-:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]) [data-page-column] [data-header-theme] {
+:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined])) [data-page-column] [data-header-theme] {
   --hdr-bg: transparent !important;
 }
 /* On the sheet (Dec 4, 2026, as Slack): hover is a wash of the ink, not an
    opaque patch of the start colour, so the gradient runs through it. The
    selected row keeps its solid fill — that is what keeps it readable. */
 :root[data-branding="on"][data-branding-gradient="on"] :is([data-nav-column], [data-account-rail]),
-:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]) [data-page-column] > [data-header-theme] {
+:root[data-branding="on"][data-branding-gradient="on"]:not([data-branding-topbar="plain"]):not(:has([data-shell-joined])) [data-page-column] > [data-header-theme] {
   --nav-hover: color-mix(in srgb, var(--bc-fg) 8%, transparent) !important;
   --nav-active: color-mix(in srgb, var(--bc-fg) 12%, transparent) !important;
   --nav-rail-hover: color-mix(in srgb, var(--bc-fg) 10%, transparent) !important;
@@ -473,6 +553,11 @@
    One flag per property, set by BrandingApplier only when that property is
    set, so an unset one keeps the nav's own value. Doubled attribute selectors
    outrank the branding mapping above, which also sets --nav-fg. */
+/* Font size across the platform (proto fontScope "app", Dec 11, 2026): the
+   canvas content scales from the 14px default. */
+:root[data-brx-font-app] #main-content > * {
+  zoom: var(--brx-zoom);
+}
 :root[data-brx-font] :is([data-nav-theme], [data-nav-column], [data-chrome-plane]) {
   --t-nav-font: var(--brx-font) !important;
 }

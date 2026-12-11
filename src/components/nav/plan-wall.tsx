@@ -63,7 +63,14 @@ export function PlanWall({
   block,
   accountName,
   onClose,
+  feature,
 }: {
+  /**
+   * Another feature raising the same wall (Dec 11, 2026): Themes and Advanced
+   * for agencies on $97 and $297. Replaces the first step's title and the
+   * line under it; the video, pricing, and checkout steps stay as they are.
+   */
+  feature?: { title: string; line: React.ReactNode };
   block: EditBlock;
   /** The account the agency was trying to edit, for the second person. */
   accountName: string;
@@ -147,7 +154,7 @@ export function PlanWall({
   /** What the dialog is called at each step — header, and the a11y label. */
   const title =
     step === "video"
-      ? "Editing your navigation"
+      ? (feature?.title ?? "Editing your navigation")
       : step === "pricing"
         ? "Upgrade your plan"
         : step === "checkout" && chosen
@@ -270,6 +277,8 @@ export function PlanWall({
                 )
               ) : step === "done" ? (
                 "Thank you for upgrading your subscription"
+              ) : feature ? (
+                feature.line
               ) : block.kind === "plan" ? (
                 <>
                   Editing {accountName}’s navigation isn’t on{" "}

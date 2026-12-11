@@ -227,6 +227,7 @@ function MergedList({
     pinLimit,
     pinPeek,
     emptyPins,
+    pinHeadingIconAlways,
   } = useTheme().effective;
   /*
    * Past five pins the run scrolls instead of growing (Ashwin, Dec 4). The
@@ -386,9 +387,30 @@ function MergedList({
    * Nothing pinned and no history: the block goes unless the empty state is
    * on, since its heading is the way into All products. Ashwin, Dec 10.
    */
-  const emptyState =
-    pins.length === 0 && recents.length === 0 && emptyPins === "empty";
-  if (pins.length === 0 && recents.length === 0 && !emptyState) return null;
+  const nothing = pins.length === 0 && recents.length === 0;
+  const emptyState = nothing && emptyPins === "empty";
+  /*
+   * The heading kept with nothing under it, so All products stays put
+   * whatever is pinned (Ashwin, Dec 11) — see EMPTY_PINS.
+   */
+  const keepHeading =
+    nothing &&
+    (emptyPins === "empty" ||
+      emptyPins === "pinIcon" ||
+      emptyPins === "bare" ||
+      emptyPins === "leftLabel");
+  if (nothing && !keepHeading) return null;
+  // How the Pinned heading is drawn: a glyph, nothing, or the default text.
+  const headingLook: HeadingLook =
+    emptyPins === "pinIcon" && (nothing || pinHeadingIconAlways)
+      ? nothing
+        ? "pinMuted"
+        : "pin"
+      : nothing && emptyPins === "bare"
+        ? "bare"
+        : nothing && emptyPins === "leftLabel"
+          ? "row"
+          : "text";
 
   /*
    * `index` is the row's place in the PINNED run, and only the pinned run
@@ -438,7 +460,7 @@ function MergedList({
       data-pin-target=""
       className="flex w-full shrink-0 flex-col gap-[var(--t-nav-space,2px)]"
     >
-      {sublabelled && !emptyState ? null : (
+      {sublabelled && !keepHeading ? null : (
         <BlockHeading
           /*
             "Pinned" when there is nothing else in the block. The heading names
@@ -448,13 +470,15 @@ function MergedList({
           */
           text={pinnedOnly ? "Pinned" : MERGED_HEADING_LABELS[mergedHeading]}
           action={viewAll}
+          // The glyph only ever stands in for "Pinned".
+          look={pinnedOnly || nothing ? headingLook : "text"}
         />
       )}
 
       {emptyState ? <PinnedEmptyNote /> : null}
 
       {sublabelled && visiblePins.length > 0 ? (
-        <BlockHeading text="Pinned" action={viewAll} />
+        <BlockHeading text="Pinned" action={viewAll} look={headingLook} />
       ) : null}
       {/*
         Each run is one list for assistive tech; `contents` adds no box —
@@ -550,16 +574,46 @@ function PinnedEmptyNote() {
  * wants a way into the whole list far more than it wants a way to hide what is
  * left, so this one gives the slot to "View all" and drops folding entirely.
  */
+/**
+ * How the Pinned heading draws (proto emptyPins): the text, the pin glyph in
+ * its place (muted with nothing pinned), no label at all, or one full-width
+ * All products row. Ashwin, Dec 11.
+ */
+type HeadingLook = "text" | "pin" | "pinMuted" | "bare" | "row";
+
 function BlockHeading({
   text,
   action,
+  look = "text",
 }: {
   text: string;
   action?: { label: string; onClick: () => void };
+  look?: HeadingLook;
 }) {
   const { collapsed } = useNavCollapse();
   const { recentsHeadingGlyph } = useTheme().effective;
   const lead = action && recentsHeadingGlyph;
+  if (look === "row" && action) {
+    return (
+      <div
+        data-nav-head=""
+        // pl 3px + the link's own 5px puts the label on the headings' 8px.
+        className="relative flex w-full shrink-0 items-center pt-[14px] pr-[4px] pb-[6px] pl-[3px]"
+      >
+        <CollapsedViewAll onOpen={action.onClick} />
+        <button
+          {...fadeProps(collapsed)}
+          type="button"
+          onClick={action.onClick}
+          className={cn(VIEW_ALL_LINK, "w-full justify-between")}
+        >
+          <span className={VIEW_ALL_LINK_TEXT}>{action.label}</span>
+          <ChevronRight size={VIEW_ALL_LINK_ICON} aria-hidden="true" className={VIEW_ALL_LINK_CHEVRON} />
+        </button>
+      </div>
+    );
+  }
+  const glyph = look === "pin" || look === "pinMuted";
   return (
     <div
       data-nav-head=""
@@ -567,14 +621,29 @@ function BlockHeading({
     >
       <span className="flex min-w-0 items-center gap-[var(--t-nav-gap,10px)]">
         {lead ? <ViewAllLead onOpen={action.onClick} /> : null}
-        <span
-          {...fadeProps(collapsed)}
-          role="heading"
-          aria-level={2}
-          className="text-[11px] leading-[13px] font-semibold tracking-[0.4px] whitespace-nowrap text-nav-fg-subtle uppercase"
-        >
-          {text}
-        </span>
+        {look === "bare" ? null : (
+          <span
+            {...fadeProps(collapsed)}
+            role="heading"
+            aria-level={2}
+            {...(glyph ? { "aria-label": text } : {})}
+            className={cn(
+              "text-[11px] leading-[13px] font-semibold tracking-[0.4px] whitespace-nowrap text-nav-fg-subtle uppercase",
+              glyph && "flex items-center",
+            )}
+          >
+            {glyph ? (
+              // Muted on the glyph, not the span the collapse fades.
+              <Pin
+                size={VIEW_ALL_LINK_ICON}
+                aria-hidden="true"
+                className={cn(look === "pinMuted" && "opacity-50")}
+              />
+            ) : (
+              text
+            )}
+          </span>
+        )}
       </span>
       {/*
         The heading's door, at 64px. See CollapsedViewAll — or, with the glyph

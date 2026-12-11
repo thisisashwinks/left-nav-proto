@@ -592,6 +592,27 @@ export function BrandingApplier(): null {
     };
   }, [fontSize, textColor, iconColor, radius, hoverBg, hoverText, hoverIcon, selBg, selText, selIcon]);
 
+  /*
+   * Fonts reach the whole platform (proto fontScope "app", Dec 11, 2026): the
+   * family already does (branding.css "Font"); the size scales the canvas from
+   * the 14px default, since page text is set in fixed pixel sizes.
+   */
+  const sizeApp = proto.fontScope === "app" && fontSize !== undefined && fontSize !== 14 ? fontSize / 14 : null;
+  React.useEffect(() => {
+    const root = document.documentElement;
+    if (sizeApp === null) {
+      delete root.dataset.brxFontApp;
+      root.style.removeProperty("--brx-zoom");
+      return;
+    }
+    root.dataset.brxFontApp = "";
+    root.style.setProperty("--brx-zoom", String(sizeApp));
+    return () => {
+      delete root.dataset.brxFontApp;
+      root.style.removeProperty("--brx-zoom");
+    };
+  }, [sizeApp]);
+
   // Border round uploaded sidebar icons (proto iconEdge, Nov 25, 2026).
   const iconEdge = proto.iconEdge;
   React.useEffect(() => {

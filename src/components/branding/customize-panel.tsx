@@ -25,7 +25,10 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, Building2, ChevronDown, Eye, LayoutTemplate, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, Building2, ChevronDown, Eye, LayoutTemplate, Lock, SlidersHorizontal, X } from "lucide-react";
+import { useNavProfiles } from "@/components/nav/nav-profiles";
+import { PlanWall } from "@/components/nav/plan-wall";
+import { AGENCY_PLAN_NAMES } from "@/design/plans";
 import { useBranding } from "@/components/branding/branding-provider";
 import {
   ContrastWarnings,
@@ -56,8 +59,10 @@ import { useNavLayout } from "@/components/nav/nav-layout-provider";
 import { DEFAULT_TEMPLATE_ID, useNavTemplates } from "@/components/nav/nav-templates";
 import { useTheme } from "@/components/theme/theme-provider";
 import {
+  BRANDING_PRESETS,
   DEFAULT_THEME,
   MORE_OPTIONS_LABELS,
+  applyPreset,
   isDefaultTheme,
   resolveTheme,
   withAgencyTheme,
@@ -673,6 +678,21 @@ export function BrandingThemeSection({
     latest.current = door;
   });
   const field = { value: door.value, onChange: editField, disabled };
+  /*
+   * Reset colors (Dec 11, 2026): bottom left of Advanced's footer, always
+   * there, active once any Advanced color is set. It goes back to the theme
+   * that was picked before (Default if none), keeping font and size.
+   */
+  const [lastPreset, setLastPreset] = React.useState<string>("highrise");
+  if (door.value.presetId && door.value.presetId !== lastPreset) setLastPreset(door.value.presetId);
+  const colorsChanged = !door.value.presetId && !isDefaultTheme(door.value);
+  const resetColors = () => {
+    const p = BRANDING_PRESETS.find((q) => q.id === lastPreset) ?? BRANDING_PRESETS[0]!;
+    const next = applyPreset(door.value, p);
+    const ex = { ...(next.extras ?? {}) } as Record<string, unknown>;
+    for (const k of ["textColor", "iconColor", "hoverBg", "hoverText", "hoverIcon", "selectedBg", "selectedText", "selectedIcon", "railText", "railIcon", "topbarText", "topbarIcon"]) delete ex[k];
+    editField({ ...next, extras: ex });
+  };
   React.useEffect(() => {
     leaveGuard = (go) => {
       if (!latest.current.changed) return false;
@@ -707,7 +727,25 @@ export function BrandingThemeSection({
     stash.current = null;
     door.revert();
   };
-  const applyTheme = canEdit
+  /*
+   * $97 and $297 agencies (Dec 11, 2026): Themes and Advanced stay open to
+   * preview, but Apply carries a lock and opens the same upgrade wall as nav
+   * editing. Proto applyLockLabel: "Upgrade to apply" (default) or "Apply".
+   */
+  const { agencyPlan } = useNavProfiles();
+  const planLocked = agencyPlan !== "elite";
+  const [wallOpen, setWallOpen] = React.useState(false);
+  const applyLabel: React.ReactNode = planLocked ? (
+    <span className="inline-flex items-center gap-[6px]">
+      <Lock size={14} aria-hidden="true" className="shrink-0" />
+      {(proto.applyLockLabel ?? "upgrade") === "upgrade" ? "Upgrade to apply" : "Apply"}
+    </span>
+  ) : (
+    "Apply"
+  );
+  const applyTheme = canEdit && planLocked
+    ? () => setWallOpen(true)
+    : canEdit
     ? () => {
         // "All or selected" is itself the confirmation (Nov 24).
         if (scopeAsk) {
@@ -722,7 +760,7 @@ export function BrandingThemeSection({
       }
     : undefined;
   // For a section header that carries Save and Cancel (proto wlSavePlace).
-  const themeSave = <HeaderSave dirty={door.changed} onCancel={cancelTheme} onSave={applyTheme} label="Apply" />;
+  const themeSave = <HeaderSave dirty={door.changed} onCancel={cancelTheme} onSave={applyTheme} label={applyLabel} />;
   const themeNode = (bare: boolean, hideFooter = false) => (
       <PageSection
         bare={bare}
@@ -736,7 +774,7 @@ export function BrandingThemeSection({
         dirty={door.changed}
         onCancel={cancelTheme}
         onSave={applyTheme}
-        saveLabel="Apply"
+        saveLabel={applyLabel}
       >
         <AdvancedOpenProvider value={shownOpen}>
         <div className="flex flex-col [&>*+*]:mt-[16px] [&>*+*]:border-t [&>*+*]:border-pg-border [&>*+*]:pt-[16px]">
@@ -794,8 +832,17 @@ export function BrandingThemeSection({
               <AdvancedThemeFields {...field} fontHint={reach("font")} />
               {/* Merged colors show it right under the color grid (Dec 8, 2026). */}
               {(proto.colorMerge ?? "grid") !== "tabs" || isDefaultTheme(door.value) ? null : <ContrastWarnings theme={door.value} showPass={false} />}
-              {door.changed && canEdit && !hideFooter ? (
+              {/* Always there (Dec 11, 2026): Apply is disabled until something changes, in either tab. */}
+              {canEdit && !hideFooter ? (
                 <div className="flex justify-end gap-[12px] border-t border-pg-border pt-[12px]">
+                  <button
+                    type="button"
+                    onClick={resetColors}
+                    disabled={!colorsChanged}
+                    className="motion-tap mr-auto h-[36px] rounded-[8px] px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                  >
+                    Reset colors
+                  </button>
                   <button
                     type="button"
                     onClick={cancelTheme}
@@ -806,9 +853,13 @@ export function BrandingThemeSection({
                   <button
                     type="button"
                     onClick={() => applyTheme?.()}
-                    className="motion-tap h-[36px] rounded-[8px] bg-brand px-[14px] text-[14px] font-medium text-white hover:brightness-95 active:scale-[0.98]"
+                    disabled={!door.changed}
+                    className={cn(
+                      "motion-tap h-[36px] rounded-[8px] bg-brand px-[14px] text-[14px] font-medium text-white active:scale-[0.98]",
+                      door.changed ? "hover:brightness-95" : "cursor-not-allowed opacity-50",
+                    )}
                   >
-                    Apply
+                    {applyLabel}
                   </button>
                 </div>
               ) : null}
@@ -834,6 +885,17 @@ export function BrandingThemeSection({
        */}
       {advanced && !inTheme ? (frame ? frame("advanced", advancedNode, themeSave) : advancedNode(false)) : null}
 
+      {wallOpen ? (
+        <PlanWall
+          block={{ kind: "plan", needs: "elite" }}
+          accountName={AGENCY_PLAN_NAMES[agencyPlan]}
+          feature={{
+            title: "Theming your navigation",
+            line: `Applying a theme isn’t on ${AGENCY_PLAN_NAMES[agencyPlan]}. You can preview every theme and color; applying them needs an upgrade.`,
+          }}
+          onClose={() => setWallOpen(false)}
+        />
+      ) : null}
       {confirming ? (
         <Modal
           title="Apply to all sub-accounts?"

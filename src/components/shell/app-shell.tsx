@@ -1616,16 +1616,13 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    */
   const labs = useLabs();
   /*
-   * No Branding in Settings (Dec 8, 2026) unless "Customize theming and
-   * branding for the new navigation" is on in Labs. Memoised: the flyout is
+   * No Branding in Settings (Dec 11, 2026, Ashwin: "Not required"): theming
+   * and logos live in Company setup › White label. Built once: the flyout is
    * compared by identity (see below).
    */
   const settingsFlyout = React.useMemo(
-    () =>
-      labs.brandingOn
-        ? agencySettingsFlyout
-        : { ...agencySettingsFlyout, entries: agencySettingsFlyout.entries.filter((e) => !(e.kind === "item" && e.item.id === "agency-branding")) },
-    [labs.brandingOn],
+    () => ({ ...agencySettingsFlyout, entries: agencySettingsFlyout.entries.filter((e) => !(e.kind === "item" && e.item.id === "agency-branding")) }),
+    [],
   );
   const previewTab = useIsPreviewTab();
   const labsOn = agencyScope ? labs.agencyOn : labs.accountOn(accounts.current.id);
@@ -1914,7 +1911,19 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * Declared after the panel's state because it now depends on it; nothing
    * above this line reads it.
    */
-  const barInCanvas = pageShell !== "plane" || aiDockPane;
+  /*
+   * Top bar kept plain, and moved into the canvas (proto topbarInCanvas, Dec 11,
+   * 2026): a plain bar beside a colored sidebar read as broken, so the bar joins
+   * the page in one card, the way the two-pane dock does it.
+   */
+  const brandingCtx = useBrandingOptional();
+  // Every theme, Default included (Dec 11, 2026): the option is about layout, not color.
+  const topbarJoin =
+    (brandingCtx?.proto.topbarFixed ?? false) && (brandingCtx?.proto.topbarInCanvas ?? false)
+      ? (brandingCtx?.proto.topbarCanvasGround ?? "nav")
+      : null;
+  const topbarTop = topbarJoin ? (brandingCtx?.proto.topbarCanvasTop ?? "gap") : null;
+  const barInCanvas = pageShell !== "plane" || aiDockPane || topbarJoin !== null;
 
   /*
    * What the open panel asks of the entry that opened it.
@@ -3700,6 +3709,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
         // Same reasoning as the nav card: the plane is themed off the nav, and
         // while the legacy nav is up that is the nav it must follow.
         data-shell-plane=""
+        {...(topbarJoin ? { "data-topbar-join": topbarJoin, "data-topbar-top": topbarTop } : {})}
         data-shell-theme={legacyNav ? legacyNavTheme : navTheme}
         /*
           Re-grounds hover and selected for a sidebar with no card. On the

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import {
   DEFAULT_BRANDING,
   DEFAULT_BRANDING_PROTO,
@@ -106,6 +107,11 @@ export interface BrandingContextValue {
   openSettings: () => void;
   registerOpenSettings: (fn: (() => void) | null) => void;
 
+  /**
+   * On the /dark-mode route (Dec 11, 2026): the only place dark mode exists.
+   * Everywhere else every dark-mode axis is forced off — see `withoutDarkMode`.
+   */
+  darkRoute: boolean;
   /** Prototype-control axes. */
   proto: BrandingProto;
   setProto: (patch: Partial<BrandingProto>) => void;
@@ -126,7 +132,31 @@ export function useBranding(): BrandingContextValue {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The route that holds every dark-mode piece (Dec 11, 2026). */
+export const DARK_MODE_ROUTE = "/dark-mode";
+
+/**
+ * Off the /dark-mode route there is no dark mode at all (Dec 11, 2026): no
+ * color mode in Themes, no top bar switch or Appearance card, no dark logos.
+ * The main URL stays frozen while dark mode moves on at its own route.
+ */
+function withoutDarkMode(p: BrandingProto): BrandingProto {
+  return {
+    ...p,
+    themeMode: false,
+    modeSwitchIn: "none",
+    darkWordmark: false,
+    darkIcon: false,
+    darkSubLogos: false,
+    darkLogosAgency: false,
+    darkLogosSub: false,
+    modeScope: "chrome",
+  };
+}
+
 export function BrandingProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const darkRoute = (pathname ?? "").startsWith(DARK_MODE_ROUTE);
   const [saved, setSaved] = React.useState<BrandingState>(DEFAULT_BRANDING);
   const [proto, setProtoState] = React.useState<BrandingProto>(DEFAULT_BRANDING_PROTO);
   const [draft, setDraft] = React.useState<BrandingState | null>(null);
@@ -194,9 +224,10 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       registerOpenCompany: (fn) => {
         openCompanyRef.current = fn;
       },
-      previewMode,
+      // No dark preview off the dark-mode route either.
+      previewMode: darkRoute ? previewMode : null,
       setPreviewMode,
-      userModes,
+      userModes: darkRoute ? userModes : {},
       setUserMode: (accountId, mode) =>
         setUserModes((m) => {
           const next = { ...m };
@@ -210,10 +241,11 @@ export function BrandingProvider({ children }: { children: React.ReactNode }) {
       registerOpenSettings: (fn) => {
         openSettingsRef.current = fn;
       },
-      proto: effectiveBrandingProto(proto),
+      darkRoute,
+      proto: effectiveBrandingProto(darkRoute ? proto : withoutDarkMode(proto)),
       setProto: (patch) => setProtoState((p) => ({ ...p, ...patch })),
     };
-  }, [saved, draft, previewMode, userModes, panelOpen, themeModalOpen, onboardingOpen, proto, write]);
+  }, [saved, draft, previewMode, userModes, panelOpen, themeModalOpen, onboardingOpen, proto, write, darkRoute]);
 
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>;
 }

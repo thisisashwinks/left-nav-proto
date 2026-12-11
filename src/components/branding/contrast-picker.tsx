@@ -274,10 +274,12 @@ export function inlineFixFor(value: string, against: ContrastAgainst): string | 
  * The fix as a tag inside the field (Dec 8, 2026): "Use" and a swatch of the
  * nearest easier-to-read shade, no hex. Clicking it applies the shade.
  */
-export function ContrastFixTag({ value, against, onPick, look }: { value: string; against: ContrastAgainst; onPick: (hex: string) => void; look?: ContrastLook }) {
-  const fix = React.useMemo(() => inlineFixFor(value, against), [value, against]);
+export function ContrastFixTag({ value, against, onPick, look, fixTo }: { value: string; against: ContrastAgainst; onPick: (hex: string) => void; look?: ContrastLook; /** A fix worked out by the caller (Dec 11, 2026), e.g. the shade that clears the whole theme. */ fixTo?: string | null }) {
+  const fix = React.useMemo(() => (fixTo !== undefined ? fixTo : inlineFixFor(value, against)), [value, against, fixTo]);
   if (!fix) return null;
-  const r = readability(contrast(value, against.color), against.min);
+  const own = readability(contrast(value, against.color), against.min);
+  // A caller's fix is about the whole theme, not this pair: say so plainly.
+  const r = fixTo !== undefined ? { ...own, label: "Some colors may be hard to read" } : own;
   return (
     <button
       type="button"

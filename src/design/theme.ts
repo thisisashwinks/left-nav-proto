@@ -3899,12 +3899,23 @@ export const NAV_TOUR_SPOTLIGHT_LABELS: Record<NavTourSpotlight, string> = {
  * gone the block is the only way into All products, so hiding it hides that
  * too — hence the two alternatives.
  */
-export const EMPTY_PINS = ["hide", "empty", "navItem"] as const;
+export const EMPTY_PINS = [
+  "pinIcon",
+  "bare",
+  "leftLabel",
+  "empty",
+  "navItem",
+  "hide",
+] as const;
 export type EmptyPins = (typeof EMPTY_PINS)[number];
 export const EMPTY_PINS_LABELS: Record<EmptyPins, string> = {
-  hide: "Hide all",
+  // The heading stays, so All products never moves (Dec 11). Favored.
+  pinIcon: "Pin icon",
+  bare: "No label",
+  leftLabel: "All products row",
   empty: "Empty state",
   navItem: "All products at bottom",
+  hide: "Hide all",
 };
 
 export const NAV_TOUR_STYLES = ["flows", "single", "card", "off"] as const;
@@ -8186,6 +8197,11 @@ export interface ThemeState {
   /** Sidebar with nothing pinned. See EMPTY_PINS. */
   emptyPins: EmptyPins;
   /**
+   * emptyPins "pinIcon" only: the pin glyph stands in for "Pinned" with pins
+   * too, not just when there are none. Off by default (Ashwin, Dec 11).
+   */
+  pinHeadingIconAlways: boolean;
+  /**
    * Whether the agency nav header repeats the rail's logo. Agency scope only.
    * See AGENCY_NAV_MARK_DEFAULT.
    */
@@ -9531,7 +9547,8 @@ export const DEFAULT_THEME: ThemeState = {
   panelPinnedTab: false,
   pinPeek: false,
   panelPinnedSection: false,
-  emptyPins: "hide",
+  emptyPins: "pinIcon",
+  pinHeadingIconAlways: false,
   agencyNavMark: AGENCY_NAV_MARK_DEFAULT,
   subAccountNavMark: SUB_ACCOUNT_NAV_MARK_DEFAULT,
   headerAgencyMark: HEADER_AGENCY_PLATE_DEFAULT ? "above" : "off",

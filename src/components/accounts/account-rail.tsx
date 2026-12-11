@@ -4,7 +4,7 @@ import { useBrandingOptional } from "@/components/branding/branding-provider";
 import { useBrand } from "@/components/accounts/brand-store";
 import { logoTraits } from "@/lib/logo-traits";
 import { logoColors } from "@/lib/logo-colors";
-import { avatarColorFrom, avatarTile } from "@/design/branding";
+import { avatarColorFrom, avatarTile, isDefaultTheme, resolveTheme } from "@/design/branding";
 import * as React from "react";
 import {
   ArrowLeft,
@@ -2183,11 +2183,30 @@ export function AccountRail({
    */
   const railInitialsOn = useBrandingOptional()?.proto.railInitialsForSquare ?? true;
   const squareLogo = useSquareLogo(railInitialsOn ? session.agency.wordmarkSrc : undefined);
+  /*
+   * Sidebar avatar editor hidden (proto sidebarAvatar off, default Dec 11,
+   * 2026): nobody picks the initials tile's color or initials, so it takes
+   * the logo's main color, else the theme's, and any earlier pick is ignored.
+   */
+  const brandingCtx = useBrandingOptional();
+  const avatarAuto = brandingCtx ? !brandingCtx.proto.sidebarAvatar : false;
+  const { activeThemeAccount } = useTheme();
+  const autoColor = useAutoAvatarColor(avatarAuto ? session.agency.wordmarkSrc : undefined);
+  const themeColor = React.useMemo(() => {
+    if (!avatarAuto || !brandingCtx) return null;
+    const t = resolveTheme(brandingCtx.live, activeThemeAccount);
+    return isDefaultTheme(t) ? null : (t.fine.light?.accent ?? t.accent ?? t.brand);
+  }, [avatarAuto, brandingCtx, activeThemeAccount]);
   // Initials and colour picked on White label › Brand win over the logo's colour (Dec 3, 2026).
-  const customAvatar = useBrand().avatars[session.agency.id]?.custom ?? false;
+  const customAvatar = (useBrand().avatars[session.agency.id]?.custom ?? false) && !avatarAuto;
   const brandedAgency = React.useMemo(() => {
     const a = agencyWordmarkSrc ? { ...session.agency, logoSrc: agencyWordmarkSrc } : session.agency;
-    if (!squareLogo) return a;
+    if (!squareLogo) {
+      const c = autoColor ?? themeColor;
+      if (!avatarAuto || !c || a.logoUploaded) return a;
+      const tile = avatarTile(avatarColorFrom(c), "solid");
+      return { ...a, logo: { ...a.logo, initials: initialsFor(a.name), from: tile.from, to: tile.to, brandTile: true } };
+    }
     // The tile takes the logo's main colour (Dec 1, 2026), so it reads as
     // the agency's brand rather than one more gray account.
     const tint = squareLogo.color && !customAvatar ? avatarTile(avatarColorFrom(squareLogo.color), "solid") : null;
@@ -2202,7 +2221,7 @@ export function AccountRail({
         brandTile: true,
       },
     };
-  }, [session.agency, agencyWordmarkSrc, squareLogo, customAvatar]);
+  }, [session.agency, agencyWordmarkSrc, squareLogo, customAvatar, avatarAuto, autoColor, themeColor]);
 
   const pillTiles = effective.railTileShape === "pill";
   /* The open rail's corners — see RAIL_EXPANDED_SHAPES and `railCorner`. */
@@ -6899,4 +6918,20 @@ function useSquareLogo(src: string | undefined): { color: string | null } | null
     };
   }, [src]);
   return src && found?.src === src && found.square ? { color: found.color } : null;
+}
+
+/** The logo's main color, for the agency's initials tile when nobody picks one (Dec 11, 2026). */
+function useAutoAvatarColor(src: string | undefined): string | null {
+  const [got, setGot] = React.useState<{ src: string; color: string | null } | null>(null);
+  React.useEffect(() => {
+    if (!src) return;
+    let live = true;
+    logoColors(src).then((list) => {
+      if (live) setGot({ src, color: list[0] ?? null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return src && got?.src === src ? got.color : null;
 }
