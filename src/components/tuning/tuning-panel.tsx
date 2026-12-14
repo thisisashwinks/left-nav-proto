@@ -4901,6 +4901,14 @@ function BrandingSection({
                   format={(v) => (v === "one" ? "One color" : "Separate")}
                   keywords={`custom colors custom theme custom theme text icon color merged one separate ink ${kw}`}
                 />
+                {(proto.customLayout ?? "looks") === "looks" ? (
+                  <Toggle
+                    label="Accent field"
+                    checked={proto.customAccentField ?? true}
+                    onChange={(v: boolean) => setProto({ customAccentField: v })}
+                    keywords={`custom colors custom theme accent field show hide off highlight color auto ${kw}`}
+                  />
+                ) : null}
                 <Segmented
                   label="Accent reaches"
                   options={["all", "selected"] as const}

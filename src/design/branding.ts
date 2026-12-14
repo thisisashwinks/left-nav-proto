@@ -1150,6 +1150,8 @@ export interface BrandingProto {
   customLookUi?: "row" | "inField" | "card" | "off";
   /** When Soft and Bold show (Dec 14, 2026): "always" (default), with Soft selected from the start, or once a color is "picked" (the earlier rule). */
   customLookShow?: "always" | "picked";
+  /** The Custom theme's Accent field (Dec 14, 2026): shown (default) or hidden, with the accent left automatic. */
+  customAccentField?: boolean;
   /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow", default), or keep what was set ("keep"). */
   customOnTheme?: "follow" | "keep";
   /** A logo's color: prefills Custom ("custom", default) or adds logo themes to the presets ("preset", the earlier way). */
@@ -1422,6 +1424,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customClosable: true,
   customLookUi: "inField",
   customLookShow: "always",
+  customAccentField: true,
   customOnTheme: "follow",
   navWidget: false,
   navWidgetEdge: "line",

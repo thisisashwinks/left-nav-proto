@@ -3392,13 +3392,14 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   // Same top bar rule as Advanced's colors: it follows the sidebar only while they match.
   const topField = !(proto.topbarFixed ?? false) && (proto.topbarControl ?? "field") === "field";
   const matched = !topField && value.together;
+  const accentField = proto.customAccentField ?? true;
   const lookAccent = (c: CustomColors) => (layout === "looks" && c.look ? looksFor(c)[c.look].accent : null);
   const build = (c: CustomColors): BrandingTheme => {
     const base = value.fine ?? {};
     const m: Partial<Record<FineKey, string>> = { ...base[mode], sidebar: c.bg, rail: c.bg, ...(matched ? { topbar: c.bg } : {}) };
     // Accent (Dec 14, 2026): set by hand, else the look's, else nudged off the background only if it would vanish.
     const auto = lookAccent(c);
-    if (c.accent) m.accent = c.accent;
+    if (c.accent && accentField) m.accent = c.accent;
     else if (auto) m.accent = auto;
     else if (contrast(shown.accent, c.bg) < 3) m.accent = nearestPassing(c.bg, c.bg, 3);
     // One ink (proto customInk "one"): the text color paints the icons too.
@@ -3519,7 +3520,9 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
             ? [{ key: "bg", name: "Background color", v: stash.bgSet ? stash.bg : null, optional: true, placeholder: lookBg.toUpperCase(), set: (h: string | null) => commit({ ...stash, bg: h ?? lookBg, bgSet: !!h }) }]
             : []),
           ...inkDefs,
-          accentDef,
+          // Accent field (proto customAccentField, Dec 14, 2026): off hides it,
+          // and the accent stays automatic.
+          ...(accentField ? [accentDef] : []),
         ];
   const hex = (f: FieldDef) => (
     <HexField
