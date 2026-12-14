@@ -1717,15 +1717,25 @@ function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "
   // (4.5:1) → white text and icons; otherwise the platform's gray-900 ink. An
   // accent too close to the sidebar falls back to the tint, or the row vanishes.
   const solid = selected === "solid" && contrast(accent, bg) >= 1.3;
-  const solidDark = solid && contrast(WHITE, accent) >= 4.5;
+  // Always white text on the solid row (Dec 14, 2026). White needs 3:1 under
+  // the "white3" ink rule (4.5:1 under "best"); an accent too light for that
+  // is walked a shade deeper until white reads, else it stays exact.
+  const solidMin = ink === "white3" ? 3 : 4.5;
+  const solidFill = (() => {
+    if (!solid || contrast(WHITE, accent) >= solidMin) return accent;
+    const [h, s, l0] = toHsl(accent);
+    for (let l = l0; l > 5; l -= 1) { const c = fromHsl(h, s, l); if (contrast(WHITE, c) >= solidMin) return c; }
+    return fromHsl(h, s, 20);
+  })();
+  const solidDark = solid;
   // A lift toward the ink on a mid-tone color can sink that ink below its own
   // bar (Dec 14, 2026): the plate goes the other way there instead (a shade
   // deeper under white text, a shade lighter under dark text).
   const lift = mix(fg, bg, 0.16);
   const away = mix(fg.toLowerCase() === WHITE ? INK : WHITE, bg, 0.16);
   const liftOk = contrast(fg, lift) >= textMin(fg, ink);
-  const selBg = solid ? accent : white ? WHITE : light ? mix(accent, bg, 0.12) : liftOk ? lift : away;
-  const selFg = solid ? (solidDark ? WHITE : "#101828") : white ? "#101828" : light ? accent : fg;
+  const selBg = solid ? solidFill : white ? WHITE : light ? mix(accent, bg, 0.12) : liftOk ? lift : away;
+  const selFg = solid ? WHITE : white ? "#101828" : light ? accent : fg;
   const [h, s] = toHsl(bg);
   const tooltipBg = mode === "light" ? fromHsl(h, Math.min(s, 30), 13) : fromHsl(h, Math.min(s, 20), 92);
   return {
@@ -1740,7 +1750,7 @@ function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "
     selBg,
     selFg,
     ...(white ? { selMuted: "#667085", selSubtle: "#98A2B3" } : {}),
-    ...(solidDark ? { selMuted: WHITE, selSubtle: mix(WHITE, accent, 0.72) } : solid ? { selMuted: "#344054", selSubtle: "#475467" } : {}),
+    ...(solidDark ? { selMuted: WHITE, selSubtle: mix(WHITE, solidFill, 0.72) } : {}),
     indicator: accent,
     buttonBg: accent,
     buttonFg: readableOn(accent),
