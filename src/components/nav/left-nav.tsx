@@ -293,10 +293,12 @@ const LAUNCHPAD_ITEM: NavItem = {
  */
 const LAUNCHPAD_TONE: Record<LaunchpadRowTone, { ink: string; fill: string }> = {
   gray: { ink: "", fill: "bg-brand" },
-  brand: { ink: "text-brand", fill: "bg-brand" },
+  // `lp-ink` / `lp-fill`: hooks for a themed sidebar with accent reach "all"
+  // (branding.css "Accent reach"), where the accent tones take the theme's accent.
+  brand: { ink: "text-brand lp-ink", fill: "bg-brand lp-fill" },
   blue: {
-    ink: "text-[var(--hr-primary-600)] in-data-[nav-theme=dark]:text-[var(--hr-primary-300)]",
-    fill: "bg-[var(--hr-primary-600)] in-data-[nav-theme=dark]:bg-[var(--hr-primary-300)]",
+    ink: "text-[var(--hr-primary-600)] in-data-[nav-theme=dark]:text-[var(--hr-primary-300)] lp-ink",
+    fill: "bg-[var(--hr-primary-600)] in-data-[nav-theme=dark]:bg-[var(--hr-primary-300)] lp-fill",
   },
   green: {
     ink: "text-[var(--hr-success-600)] in-data-[nav-theme=dark]:text-[var(--hr-success-300)]",
@@ -363,7 +365,7 @@ function LaunchpadRowProgressMark({
   const bar = (
     <span
       aria-hidden="true"
-      className="block h-[3px] w-[36px] shrink-0 overflow-hidden rounded-full bg-nav-border"
+      className="lp-track block h-[3px] w-[36px] shrink-0 overflow-hidden rounded-full bg-nav-border"
     >
       <span
         className={cn("block h-full rounded-full motion-move", t.fill)}
@@ -388,7 +390,7 @@ function LaunchpadRowProgressMark({
       viewBox="0 0 18 18"
       className="shrink-0 -rotate-90"
     >
-      <circle cx="9" cy="9" r={r} fill="none" strokeWidth="2" className="stroke-nav-border" />
+      <circle cx="9" cy="9" r={r} fill="none" strokeWidth="2" className="lp-track stroke-nav-border" />
       <circle
         cx="9"
         cy="9"
@@ -526,6 +528,8 @@ interface LeftNavProps {
   agencyMark?: Account | null;
   /** Where the plate goes. */
   onSwitchToAgency?: () => void;
+  /** The agency, for the collapsed bar's head. See NavHeader's `barAgency`. */
+  barAgency?: Account | null;
   /** Recently visited accounts, for the agency scope's Recent block. */
   recentAccounts: Account[];
   onSwitchAccount: (id: string) => void;
@@ -626,6 +630,7 @@ export function LeftNav({
   agencyPlate = null,
   agencyMark = null,
   onSwitchToAgency,
+  barAgency = null,
   recentAccounts,
   onSwitchAccount,
   switcherOpen,
@@ -658,6 +663,7 @@ export function LeftNav({
     recentsMode,
     recentsReach,
     emptyPins,
+    barSwapHover,
     mergedPinScope,
     getAppPlacement,
     productDirectoryRow,
@@ -6219,6 +6225,10 @@ export function LeftNav({
         the avatar turns into it on hover instead. See motion.css.
       */
       {...(barSwap ? { "data-bar-swap": "" } : {})}
+      // Anywhere on the bar reveals the expand icon (proto barSwapHover).
+      {...(barSwap && collapseHere === "header" && barSwapHover === "nav"
+        ? { "data-bar-swap-nav": "" }
+        : {})}
       // Pencil draws strokes over the box instead of adding to it, so every
       // border in the nav is an inset shadow. A real CSS border would steal a
       // pixel of content width and push every measurement off by one.
@@ -6312,6 +6322,7 @@ export function LeftNav({
         agency={agencyScope}
         agencyPlate={agencyPlate}
         agencyMark={agencyMark}
+        barAgency={agencyScope ? null : barAgency}
         {...(onSwitchToAgency ? { onSwitchToAgency } : {})}
         /*
           The toggle decides, in every arrangement. One scope, one answer.

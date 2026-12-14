@@ -1082,6 +1082,7 @@ export function AppHeader({
               {action.dot ? (
                 <span
                   aria-hidden="true"
+                  data-alert-dot=""
                   className="absolute top-[3px] right-[3px] size-[6px] rounded-full bg-hdr-act-alert shadow-[0_0_0_1.5px_var(--hdr)]"
                 />
               ) : null}

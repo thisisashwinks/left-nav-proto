@@ -1124,6 +1124,7 @@ function CollapsedGroup({ count, active, onOpen }: { count: number; active: bool
           <Gift aria-hidden="true" style={ICON_BOX} className={INK} />
           <span
             aria-hidden="true"
+            data-nav-count=""
             className="absolute -top-[6px] -right-[7px] grid h-[13px] min-w-[13px] place-items-center rounded-full bg-[var(--hr-primary-600)] px-[3px] text-[9px] leading-none font-semibold text-white ring-2 ring-nav-bg"
           >
             {count}

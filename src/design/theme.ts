@@ -3899,6 +3899,30 @@ export const NAV_TOUR_SPOTLIGHT_LABELS: Record<NavTourSpotlight, string> = {
  * gone the block is the only way into All products, so hiding it hides that
  * too — hence the two alternatives.
  */
+/**
+ * The collapsed bar under an agency logo (Ashwin, Dec 14): the agency's square
+ * logo or avatar heads the bar, and the sub-account sits under it — as its
+ * initials (default; a second avatar reads as another account) or its avatar.
+ */
+/**
+ * Collapsed, with the toggle on the sub-account row: what reveals the expand
+ * icon in the logo's place — hovering anywhere on the bar (default, Dec 14),
+ * or only the logo itself, as before.
+ */
+export const BAR_SWAP_HOVERS = ["nav", "mark"] as const;
+export type BarSwapHover = (typeof BAR_SWAP_HOVERS)[number];
+export const BAR_SWAP_HOVER_LABELS: Record<BarSwapHover, string> = {
+  nav: "Anywhere on the sidebar",
+  mark: "On the logo",
+};
+
+export const BAR_SUB_MARKS = ["initials", "avatar"] as const;
+export type BarSubMark = (typeof BAR_SUB_MARKS)[number];
+export const BAR_SUB_MARK_LABELS: Record<BarSubMark, string> = {
+  initials: "Initials",
+  avatar: "Avatar",
+};
+
 export const EMPTY_PINS = [
   "pinIcon",
   "bare",
@@ -3909,7 +3933,7 @@ export const EMPTY_PINS = [
 ] as const;
 export type EmptyPins = (typeof EMPTY_PINS)[number];
 export const EMPTY_PINS_LABELS: Record<EmptyPins, string> = {
-  // The heading stays, so All products never moves (Dec 11). Favored.
+  // The heading stays, so All products never moves (Dec 11).
   pinIcon: "Pin icon",
   bare: "No label",
   leftLabel: "All products row",
@@ -8196,6 +8220,10 @@ export interface ThemeState {
   panelPinnedSection: boolean;
   /** Sidebar with nothing pinned. See EMPTY_PINS. */
   emptyPins: EmptyPins;
+  /** Collapsed bar, under an agency logo. See BAR_SUB_MARKS. */
+  barSubMark: BarSubMark;
+  /** Collapsed: what hover shows the expand icon. See BAR_SWAP_HOVERS. */
+  barSwapHover: BarSwapHover;
   /**
    * emptyPins "pinIcon" only: the pin glyph stands in for "Pinned" with pins
    * too, not just when there are none. Off by default (Ashwin, Dec 11).
@@ -9547,7 +9575,10 @@ export const DEFAULT_THEME: ThemeState = {
   panelPinnedTab: false,
   pinPeek: false,
   panelPinnedSection: false,
-  emptyPins: "pinIcon",
+  // All products row by default (Dec 14).
+  emptyPins: "leftLabel",
+  barSubMark: "initials",
+  barSwapHover: "nav",
   pinHeadingIconAlways: false,
   agencyNavMark: AGENCY_NAV_MARK_DEFAULT,
   subAccountNavMark: SUB_ACCOUNT_NAV_MARK_DEFAULT,
@@ -9558,7 +9589,8 @@ export const DEFAULT_THEME: ThemeState = {
   agencyPlateSize: AGENCY_PLATE_SIZE_DEFAULT,
   agencyPlateName: AGENCY_PLATE_NAME_DEFAULT,
   navLeftInset: NAV_LEFT_INSET_DEFAULT,
-  collapseSpot: "split",
+  // On the sub-account row, expanded and collapsed (Dec 14, later).
+  collapseSpot: "header",
   agencyEntry: "card",
   workspaceGlyph: "chevrons",
   selectSpot: "header",

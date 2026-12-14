@@ -662,7 +662,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
     aiFullChrome,
     aiFloating,
     previewBanner,
-    navOnPlane,
+    navOnPlane: navOnPlaneSetting,
     planeSeam,
     planeHead,
     canvasBleed,
@@ -906,6 +906,18 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
     // The resolved child list, for "which page does this product open on".
     childrenOf: navChildrenOf,
   } = useNavLayout();
+  /*
+   * Floating nav, flat page (proto navWidget, Dec 14, 2026; off by default):
+   * the inversion Khoi proposed. The nav and its rail become the one card,
+   * laid on the window like a widget, and the page loses its canvas and lies
+   * on the ground. It rides on the off-plane nav card that already exists.
+   */
+  const navWidget = useBrandingOptional()?.proto.navWidget ?? false;
+  const navWidgetEdge = useBrandingOptional()?.proto.navWidgetEdge ?? "line";
+  const navOnPlane = navOnPlaneSetting && !navWidget;
+  // The floating card's gap from the window (proto navWidgetGap): 8px, like the canvas's gap at the top.
+  const navWidgetGap = useBrandingOptional()?.proto.navWidgetGap ?? "all";
+  const NAV_WIDGET_GAP = 8;
   // The agency's own store, for the capsule's pin list at agency scope.
   const agencyLayout = useAgencyLayout();
   /*
@@ -1813,7 +1825,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * A bounded nav has a gutter again, even on the plane, so everything that
    * docks against its right edge still lands on it.
    */
-  const navGutter = navOnPlane && !navAsCard ? 0 : NAV_FLOAT_GAP;
+  const navGutter = navWidget ? (navWidgetGap === "top" || navWidgetGap === "none" ? 0 : NAV_WIDGET_GAP) : navOnPlane && !navAsCard ? 0 : NAV_FLOAT_GAP;
   const leftOffset = railWidth + navGutter + navWidth;
   /*
    * Where a docked panel's top edge sits, which is not the same question as
@@ -1827,7 +1839,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * the nav header, the breadcrumb and the bar's glyphs rather than 4px
    * above them. See PLANE_HEADS.
    */
-  const panelTop =
+  const panelTop = navWidget ? (navWidgetGap === "none" ? 0 : NAV_WIDGET_GAP) :
     navOnPlane && !navAsCard
       ? planeHead === "bar"
         ? NAV_FLOAT_GAP
@@ -1919,10 +1931,12 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
   const brandingCtx = useBrandingOptional();
   // Every theme, Default included (Dec 11, 2026): the option is about layout, not color.
   const topbarJoin =
-    (brandingCtx?.proto.topbarFixed ?? false) && (brandingCtx?.proto.topbarInCanvas ?? false)
+    (brandingCtx?.proto.topbarFixed ?? false) && (brandingCtx?.proto.topbarInCanvas ?? true)
       ? (brandingCtx?.proto.topbarCanvasGround ?? "nav")
       : null;
-  const topbarTop = topbarJoin ? (brandingCtx?.proto.topbarCanvasTop ?? "gap") : null;
+  const topbarTop = topbarJoin ? (brandingCtx?.proto.topbarCanvasTop ?? "flush") : null;
+  const topbarCorners = topbarJoin ? (brandingCtx?.proto.topbarCanvasCorners ?? "bleed") : null;
+  const topbarAlign = topbarTop === "flush" && (brandingCtx?.proto.topbarAlignNav ?? true);
   const barInCanvas = pageShell !== "plane" || aiDockPane || topbarJoin !== null;
 
   /*
@@ -3709,7 +3723,8 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
         // Same reasoning as the nav card: the plane is themed off the nav, and
         // while the legacy nav is up that is the nav it must follow.
         data-shell-plane=""
-        {...(topbarJoin ? { "data-topbar-join": topbarJoin, "data-topbar-top": topbarTop } : {})}
+        {...(navWidget ? { "data-shell-invert": navWidgetEdge, "data-shell-invert-gap": navWidgetGap } : {})}
+        {...(topbarJoin ? { "data-topbar-join": topbarJoin, "data-topbar-top": topbarTop, "data-topbar-corners": topbarCorners, ...(topbarAlign ? { "data-topbar-align": "nav" } : {}) } : {})}
         data-shell-theme={legacyNav ? legacyNavTheme : navTheme}
         /*
           Re-grounds hover and selected for a sidebar with no card. On the
@@ -4346,6 +4361,8 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
                 : null
             }
             onSwitchToAgency={accounts.switchToAgency}
+            // The collapsed bar's head under an agency logo. Ashwin, Dec 14.
+            barAgency={accounts.agency}
             recentAccounts={recentAccounts}
             onSwitchAccount={accounts.switchTo}
             switcherOpen={switcherOpen}

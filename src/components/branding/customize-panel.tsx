@@ -41,6 +41,7 @@ import {
   AdvancedOpenProvider,
   AdvancedAccordion,
   themeTier,
+  WindowGradientToggle,
 } from "@/components/branding/branding-controls";
 import { HeaderSave, Section as PageSection } from "@/components/settings/white-label-parts";
 import { Modal } from "@/components/page/modal";
@@ -775,6 +776,7 @@ export function BrandingThemeSection({
         onCancel={cancelTheme}
         onSave={applyTheme}
         saveLabel={applyLabel}
+        {...((proto.themeCustom ?? "tile") !== "off" && proto.gradientPlace === "footer" ? { footerStart: <WindowGradientToggle {...field} /> } : {})}
       >
         <AdvancedOpenProvider value={shownOpen}>
         <div className="flex flex-col [&>*+*]:mt-[16px] [&>*+*]:border-t [&>*+*]:border-pg-border [&>*+*]:pt-[16px]">
@@ -825,7 +827,7 @@ export function BrandingThemeSection({
       </PageSection>
   );
   const advancedNode = (bare: boolean, hideFooter = false) => (
-        <PageSection bare={bare} title="Advanced" sub="Font, gradient, text size, corners, and item colors for the sidebar.">
+        <PageSection bare={bare} title="Advanced" sub={(proto.themeCustom ?? "tile") !== "off" ? "Font and font size for the sidebar." : "Font, gradient, text size, corners, and item colors for the sidebar."}>
           <AdvancedOpenProvider value={bare || advOpen}>
             <AdvancedWrap bare={bare} open={advOpen} onToggle={() => setAdvOpen((o) => !o)}>
               {/* Basic and Item colors (Dec 3, 2026). */}
@@ -835,14 +837,15 @@ export function BrandingThemeSection({
               {/* Always there (Dec 11, 2026): Apply is disabled until something changes, in either tab. */}
               {canEdit && !hideFooter ? (
                 <div className="flex justify-end gap-[12px] border-t border-pg-border pt-[12px]">
-                  <button
+                  {/* No Reset colors once colors live in Themes (proto themeCustom, Dec 14, 2026). */}
+                  {(proto.themeCustom ?? "tile") !== "off" ? <span className="mr-auto" /> : <button
                     type="button"
                     onClick={resetColors}
                     disabled={!colorsChanged}
                     className="motion-tap mr-auto h-[36px] rounded-[8px] px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                   >
                     Reset colors
-                  </button>
+                  </button>}
                   <button
                     type="button"
                     onClick={cancelTheme}

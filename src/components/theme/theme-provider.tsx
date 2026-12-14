@@ -144,6 +144,8 @@ import type {
   NavTourSpotlight,
   NavTourStyle,
   EmptyPins,
+  BarSubMark,
+  BarSwapHover,
   NavTourTheme,
   NavTourHandsOn,
   NavTourMedia,
@@ -286,6 +288,8 @@ export type AccountTheme = Partial<
     | "pinPeek"
     | "panelPinnedSection"
     | "emptyPins"
+    | "barSubMark"
+    | "barSwapHover"
     | "pinHeadingIconAlways"
     | "flyoutTrigger"
     | "l3Disclosure"
@@ -353,6 +357,8 @@ interface ThemeContextValue extends ThemeState {
   setPinPeek: (enabled: boolean) => void;
   setPanelPinnedSection: (enabled: boolean) => void;
   setEmptyPins: (value: EmptyPins) => void;
+  setBarSubMark: (value: BarSubMark) => void;
+  setBarSwapHover: (value: BarSwapHover) => void;
   setPinHeadingIconAlways: (enabled: boolean) => void;
   setAgencyNavMark: (shown: boolean) => void;
   setSubAccountNavMark: (v: boolean) => void;
@@ -879,6 +885,8 @@ export function ThemeProvider({
       setPanelPinnedSection: (panelPinnedSection) =>
         setState((s) => ({ ...s, panelPinnedSection })),
       setEmptyPins: (emptyPins) => setState((s) => ({ ...s, emptyPins })),
+      setBarSubMark: (barSubMark) => setState((s) => ({ ...s, barSubMark })),
+      setBarSwapHover: (barSwapHover) => setState((s) => ({ ...s, barSwapHover })),
       setPinHeadingIconAlways: (pinHeadingIconAlways) =>
         setState((s) => ({ ...s, pinHeadingIconAlways })),
       setAgencyNavMark: (agencyNavMark) =>

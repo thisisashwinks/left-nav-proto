@@ -106,8 +106,8 @@ function palette(t: SurfaceTokens, fly: boolean): Record<PaletteKey, string> {
     seam: mix(t.fg, bg, 0.2),
     "sel-bg": t.selBg,
     "sel-fg": t.selFg,
-    "sel-fg-muted": mix(t.selFg, t.selBg, 0.74),
-    "sel-fg-subtle": mix(t.selFg, t.selBg, 0.6),
+    "sel-fg-muted": t.selMuted ?? mix(t.selFg, t.selBg, 0.74),
+    "sel-fg-subtle": t.selSubtle ?? mix(t.selFg, t.selBg, 0.6),
     indicator: t.indicator,
     "button-bg": t.buttonBg,
     "button-fg": t.buttonFg,
@@ -241,11 +241,14 @@ export function useLiveChrome(): LiveChrome {
   const mode = useModeFor(resolved(live));
   const { railStep, darkStrength } = proto;
   const topbarFixed = proto.topbarFixed ?? false;
+  const selected = proto.navSelected ?? "white";
+  // Dec 14, 2026: accent reach "all" also ends the window gradient in an accent shade.
+  const accentGradient = (proto.accentReach ?? "all") === "all";
   return React.useMemo(() => {
     const theme = resolved(live);
     const chrome = isDefaultTheme(theme)
       ? null
-      : deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed });
+      : deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected, accentGradient });
     return {
       accountId: activeThemeAccount,
       theme,
@@ -254,7 +257,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, minimal, keepGradient, keepMode]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, accentGradient, minimal, keepGradient, keepMode]);
 }
 
 /**
@@ -508,6 +511,7 @@ export function BrandingApplier(): null {
       delete root.dataset.brandingGradient;
       delete root.dataset.brandingFont;
       delete root.dataset.brandingTopbar;
+      delete root.dataset.accentReach;
     };
     if (!chrome) {
       clear();
@@ -527,6 +531,9 @@ export function BrandingApplier(): null {
     written.current = keys;
     root.dataset.branding = "on";
     root.dataset.brandingMode = mode;
+    // Dec 14, 2026 (proto accentReach): "all" lets the accent reach the Launchpad
+    // mark and the nav's count badges too (branding.css "Accent reach").
+    root.dataset.accentReach = proto.accentReach ?? "all";
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
@@ -538,7 +545,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and

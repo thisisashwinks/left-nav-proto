@@ -291,8 +291,9 @@
   --nav-entry-line-3: color-mix(in srgb, var(--bc-fg) 32%, var(--bc-bg)) !important;
   --nav-entry-line-4: color-mix(in srgb, var(--bc-fg) 44%, var(--bc-bg)) !important;
   --nav-entry-line: var(--nav-entry-line-3) !important;
-  --sr-kbd-bg: color-mix(in srgb, var(--bc-fg) 5%, var(--bc-bg)) !important;
-  --sr-kbd-border: var(--nav-entry-line-2) !important;
+  /* The ⌘K keycap is bare text on a theme (Dec 14, 2026): no box, no border. */
+  --sr-kbd-bg: transparent !important;
+  --sr-kbd-border: transparent !important;
   --sr-muted: var(--bc-muted) !important;
   --sr-fg: var(--bc-fg) !important;
 }
@@ -420,6 +421,51 @@
 }
 :root [data-shell-plane][data-topbar-top="flush"] [data-page-column] {
   margin-top: 0 !important;
+}
+/* Reaching the top, the bar lines up with the sidebar (proto topbarAlignNav,
+   Dec 14, 2026, default): the sidebar keeps a canvas-gap inset at the top
+   (globals.css, plane head "bar") that the card no longer has, so the bar's
+   row sat 4px above the account name. The bar grows by that inset and pads
+   it, so both midlines meet. A flush banner zeroes the sidebar's inset, and
+   the bar follows. */
+:root [data-nav-plane][data-plane-head="bar"][data-topbar-top="flush"][data-topbar-align="nav"] [data-page-column] header[data-header-theme] {
+  padding-top: var(--shell-canvas-gap);
+  height: calc(48px + var(--shell-canvas-gap));
+}
+:root [data-banner-edge="flush"] + [data-nav-plane][data-plane-head="bar"][data-topbar-top="flush"][data-topbar-align="nav"] [data-page-column] header[data-header-theme] {
+  padding-top: 0;
+  height: 48px;
+}
+/* Ask AI docked beside it reaches the top too (Dec 14, 2026). */
+:root [data-shell-plane][data-topbar-top="flush"][data-ai-pane] [data-ai-panel] {
+  top: 0 !important;
+}
+/* Corners (proto topbarCanvasCorners, Dec 14, 2026). "bleed", the default: the
+   card runs to the window's right and bottom, and only its top-left corner is
+   rounded, so the page reads as one long scroll. With Ask AI docked, both
+   cards keep their top corners and run to the bottom; the assistant does not
+   scroll past it, it just meets the edge. "all": the inset card as before. */
+:root [data-shell-plane][data-topbar-corners="bleed"]:not([data-ai-pane]) [data-page-column] {
+  margin-right: 0 !important;
+  margin-bottom: 0 !important;
+  border-radius: var(--shell-canvas-radius) 0 0 0 !important;
+}
+:root [data-shell-plane][data-topbar-corners="bleed"][data-ai-pane] [data-page-column] {
+  margin-bottom: 0 !important;
+  /* 4, not 8: the assistant moved 4px right to the window edge, so the seam stays 8 (Dec 14, 2026). */
+  margin-right: 4px !important;
+  border-radius: var(--shell-canvas-radius) var(--shell-canvas-radius) 0 0 !important;
+}
+:root [data-shell-plane][data-topbar-corners="bleed"][data-ai-pane] [data-ai-panel] {
+  bottom: 0 !important;
+  /* Meets the window's right edge, like the canvas (Dec 14, 2026). */
+  right: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+/* The card's hairline overlay follows the card's corners. */
+:root [data-shell-plane][data-topbar-corners] [data-page-column] > .inset-0.z-30 {
+  border-radius: inherit !important;
 }
 /* One canvas, not a card in a card (Dec 11, 2026): the joined card is white to
    its edges and the page canvas inside gives up its margin, radius, and
@@ -625,4 +671,105 @@
 :root[data-font-preview] [data-font-picks],
 :root[data-font-preview] [data-font-picks] *:not([data-font-sample]) {
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif !important;
+}
+
+/* ─── Accent reach (Dec 14, 2026, proto accentReach) ─────────────────────
+   "selected" keeps the accent on selected rows, the indicator, and buttons.
+   "all" (default) also hands it to the Launchpad mark (rocket and progress)
+   and the nav's count badges. The progress track steps up to the sidebar's
+   seam (its text at 20%) so it reads on dark sidebars too. The gradient's
+   accent end is derived in branding.ts (windowGradient). */
+:root[data-branding="on"][data-accent-reach="all"] [data-nav-column] .lp-ink {
+  color: var(--bc-indicator) !important;
+}
+:root[data-branding="on"][data-accent-reach="all"] [data-nav-column] .lp-fill {
+  background-color: var(--bc-indicator) !important;
+}
+:root[data-branding="on"][data-accent-reach="all"] [data-nav-column] circle.lp-track {
+  stroke: var(--bc-seam) !important;
+}
+:root[data-branding="on"][data-accent-reach="all"] [data-nav-column] span.lp-track {
+  background-color: var(--bc-seam) !important;
+}
+:root[data-branding="on"][data-accent-reach="all"] [data-nav-column] [data-nav-count] {
+  background-color: var(--bc-button-bg) !important;
+  color: var(--bc-button-fg) !important;
+}
+
+/*
+ * Floating nav, flat page (proto navWidget, Dec 14, 2026; off by default).
+ * The inversion: the nav and its rail are the one card on the window (the
+ * off-plane nav card), and the page gives up its canvas and lies on the
+ * ground. Not gated on branding, so the Default theme gets it too; the
+ * attribute is repeated to outrank the themed plane and top bar rules,
+ * which would otherwise paint the ground in the sidebar's color.
+ */
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert][data-shell-invert] {
+  background: var(--pg-bg) !important;
+}
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert] [data-page-column][data-page-column],
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert] [data-page-canvas][data-page-canvas] {
+  margin: 0 !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert] [data-page-column] > .inset-0.z-30 {
+  display: none !important;
+}
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert] [data-page-column] [data-header-theme][data-header-theme] {
+  background: transparent !important;
+}
+/* The card's edge: a hairline by default (a shadow drew the eye off the page before), or a soft shadow. */
+:root [data-shell-plane][data-shell-invert="line"][data-shell-invert] [data-nav-column][data-nav-column] {
+  box-shadow: 0 0 0 1px var(--pg-border) !important;
+}
+:root [data-shell-plane][data-shell-invert="shadow"][data-shell-invert] [data-nav-column][data-nav-column] {
+  box-shadow: 0 12px 16px -4px rgba(16, 24, 40, 0.08), 0 4px 6px -2px rgba(16, 24, 40, 0.03), 0 0 0 1px rgba(16, 24, 40, 0.04) !important;
+}
+/* The page's own surface is the ground now: the canvas and its sticky header band stop painting white. */
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert] [data-page-column] main > div:first-child,
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert] [data-page-column] main .sticky.top-0.bg-pg-surface {
+  background: var(--pg-bg) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+/* The floating card's gap (proto navWidgetGap, Dec 14, 2026): 8px at the top
+   only, the top and left, or the top, left, and bottom (default). A corner
+   that meets the window's edge goes square; the ones beside the page stay round. */
+:root [data-shell-plane][data-shell-invert][data-shell-invert-gap="top"] [data-nav-column][data-nav-column] {
+  margin: 8px 0 0 0 !important;
+  border-radius: 0 12px 0 0 !important;
+}
+:root [data-shell-plane][data-shell-invert][data-shell-invert-gap="topLeft"] [data-nav-column][data-nav-column] {
+  margin: 8px 0 0 8px !important;
+  border-radius: 12px 12px 0 0 !important;
+}
+:root [data-shell-plane][data-shell-invert][data-shell-invert-gap="all"] [data-nav-column][data-nav-column] {
+  margin: 8px 0 8px 8px !important;
+  border-radius: 12px !important;
+}
+/* The bar steps down with the card's 8px top gap, so its row stays on the
+   sidebar's first row (as "Top bar lines up with the sidebar" does on the plane). */
+:root [data-shell-plane][data-shell-invert][data-shell-invert][data-shell-invert][data-shell-invert]:not([data-shell-invert-gap="none"]) [data-page-column] header[data-header-theme][data-header-theme] {
+  padding-top: 8px !important;
+  height: 56px !important;
+}
+/* A flush banner pulls docked panels up 4px to follow the plane's lost inset;
+   the floating card keeps its own 8px gap under a banner, so they must not move. */
+[data-banner-edge="flush"] + [data-shell-plane][data-shell-invert][data-shell-invert] {
+  --shell-top-shift: 0px;
+}
+
+/* Accent reaches the top bar's alert dot too (proto accentReach "all", Dec 14, 2026). */
+:root[data-branding="on"][data-accent-reach="all"] [data-header-theme] [data-alert-dot] {
+  background-color: var(--brd-accent) !important;
+}
+
+/* No gap: the card meets the window on three sides, so it is square; its edge still parts it from the page. */
+:root [data-shell-plane][data-shell-invert][data-shell-invert-gap="none"] [data-nav-column][data-nav-column] {
+  margin: 0 !important;
+  border-radius: 0 !important;
 }

@@ -10,6 +10,8 @@
 
 import * as React from "react";
 import { Check, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useBrandingOptional } from "@/components/branding/branding-provider";
 
 export type LogoCropAssist = {
   /** Where logo guidelines sit inside the modal. */
@@ -157,6 +159,9 @@ export function GuidelinesList({ kind, fileW, fileH }: { kind: "wide" | "square"
 export type CheckState = boolean | null | "tip";
 
 export function Checklist({ items }: { items: { label: string; ok: CheckState }[] }) {
+  // A missed check, by proto failTone (Dec 14, 2026): yellow cross,
+  // yellow warning mark (default), or the original red cross.
+  const tone = useBrandingOptional()?.proto.failTone ?? "yellowWarn";
   return (
     <ul aria-label="Logo checks" className="flex flex-col gap-[8px]">
       {items.map(({ label, ok }) => (
@@ -171,17 +176,29 @@ export function Checklist({ items }: { items: { label: string; ok: CheckState }[
               <Check size={11} strokeWidth={3} />
             </span>
           ) : ok === false ? (
-            // A cross, not an empty box: an empty box reads as a checkbox to click (Dec 2, 2026).
-            <span aria-hidden="true" className="flex size-[16px] shrink-0 items-center justify-center rounded-full bg-[var(--hr-error-600,#d92d20)] text-white">
-              <X size={11} strokeWidth={3} />
-            </span>
+            tone === "yellowWarn" ? (
+              <span aria-hidden="true" className="flex size-[16px] shrink-0 items-center justify-center rounded-full bg-[var(--hr-warning-500,#f79009)] text-[11px] leading-none font-bold text-white">
+                !
+              </span>
+            ) : (
+              // A cross, not an empty box: an empty box reads as a checkbox to click (Dec 2, 2026).
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-[16px] shrink-0 items-center justify-center rounded-full text-white",
+                  tone === "red" ? "bg-[var(--hr-error-600,#d92d20)]" : "bg-[var(--hr-warning-500,#f79009)]",
+                )}
+              >
+                <X size={11} strokeWidth={3} />
+              </span>
+            )
           ) : (
             <span aria-hidden="true" className="flex size-[16px] shrink-0 items-center justify-center">
               <span className="size-[6px] rounded-full bg-pg-faint" />
             </span>
           )}
           <span>
-            <span className="sr-only">{ok === "tip" ? "Warning: " : ok ? "Passed: " : ok === null ? "Checking: " : "Not yet: "}</span>
+            <span className="sr-only">{ok === "tip" ? "Warning: " : ok ? "Passed: " : ok === null ? "Checking: " : tone === "red" ? "Not yet: " : "Warning: "}</span>
             {label}
           </span>
         </li>

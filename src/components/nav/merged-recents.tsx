@@ -50,6 +50,14 @@ import { useDragTypes } from "@/lib/use-drag-active";
  */
 export const VIEW_ALL_LINK =
   "motion-tap group flex shrink-0 items-center gap-[2px] rounded-[5px] py-[2px] pr-[3px] pl-[5px] text-nav-fg-subtle hover:bg-nav-hover hover:text-nav-fg-muted";
+/*
+ * The Pinned heading's link: 2px more hover pad on every side, given back by
+ * negative margins so the heading keeps its size. Ashwin, Dec 14.
+ */
+const PINNED_LINK = cn(
+  VIEW_ALL_LINK,
+  "-my-[2px] -mr-[2px] -ml-[2px] py-[4px] pr-[5px] pl-[7px]",
+);
 export const VIEW_ALL_LINK_TEXT = "text-[11px] leading-[13px] font-medium whitespace-nowrap";
 export const VIEW_ALL_LINK_ICON = 13;
 export const VIEW_ALL_LINK_CHEVRON = "shrink-0 motion-tap group-hover:translate-x-[1px]";
@@ -605,9 +613,12 @@ function BlockHeading({
           {...fadeProps(collapsed)}
           type="button"
           onClick={action.onClick}
-          className={cn(VIEW_ALL_LINK, "w-full justify-between")}
+          className={cn(PINNED_LINK, "w-full justify-between")}
         >
-          <span className={VIEW_ALL_LINK_TEXT}>{action.label}</span>
+          {/* 12px here, a step up from the link's 11. Ashwin, Dec 14. */}
+          <span className={cn(VIEW_ALL_LINK_TEXT, "text-[12px] leading-[13px]")}>
+            {action.label}
+          </span>
           <ChevronRight size={VIEW_ALL_LINK_ICON} aria-hidden="true" className={VIEW_ALL_LINK_CHEVRON} />
         </button>
       </div>
@@ -655,7 +666,7 @@ function BlockHeading({
           {...fadeProps(collapsed)}
           type="button"
           onClick={action.onClick}
-          className={VIEW_ALL_LINK}
+          className={PINNED_LINK}
         >
           {/*
             Medium, against the heading's semibold.

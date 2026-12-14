@@ -210,6 +210,11 @@ export function LogoCropModal({
   );
   // Any failed check: a red dashed border round the crop stage too (Dec 2, 2026).
   const failed = !!(assist && file && checks.some((c) => c.ok === false));
+  // Yellow unless proto failTone is red: a missed check never blocks Save (Dec 14, 2026).
+  const failInk =
+    (proto?.failTone ?? "yellowWarn") === "red"
+      ? "var(--hr-error-500,#f04438)"
+      : "var(--hr-warning-500,#f79009)";
   const canDelete = !!(assist && proto?.cropDelete);
   // Simplified (proto squareCallout "simple", Dec 4, 2026, default): no Keep / Use choice — Save logo saves it as the rectangle logo.
   const squareInWide = !!(assist?.onUseAsIcon && kind === "wide" && file && aspect < 1.4) && proto?.squareCallout !== "simple";
@@ -369,9 +374,9 @@ export function LogoCropModal({
                   "cursor-grab active:cursor-grabbing",
                   // Inside the stage edge (default) or outside it (proto failBorder, Dec 2, 2026).
                   // Outside: round the whole stage (proto failBorder "outside").
-                  failed && proto?.failBorder === "outside" && "outline-2 outline-offset-[3px] outline-dashed outline-[var(--hr-error-500,#f04438)]",
+                  failed && proto?.failBorder === "outside" && "outline-2 outline-offset-[3px] outline-dashed outline-[var(--fail-ink)]",
                 )}
-                style={{ width: frameW + PAD * 2, height: frameH + PAD * 2, maxWidth: "100%" }}
+                style={{ width: frameW + PAD * 2, height: frameH + PAD * 2, maxWidth: "100%", "--fail-ink": failInk } as React.CSSProperties}
                 onPointerDown={(e) => {
                   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                   drag.current = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y };
@@ -391,7 +396,7 @@ export function LogoCropModal({
                   className={cn(
                     "pointer-events-none absolute border-2 border-dashed",
                     // Inside (default, Dec 3, 2026): the crop frame itself turns red when a check fails.
-                    failed && proto?.failBorder !== "outside" ? "border-[var(--hr-error-500,#f04438)]" : "border-white",
+                    failed && proto?.failBorder !== "outside" ? "border-[var(--fail-ink)]" : "border-white",
                     round && "rounded-full",
                   )}
                   style={{

@@ -1257,6 +1257,17 @@
   [data-bar-avatar] {
   opacity: 0;
 }
+/*
+ * Anywhere on the bar, not just the logo (proto barSwapHover "nav", Dec 14):
+ * hovering any part of the collapsed sidebar shows the expand icon in the
+ * logo's place. Rows keep their own hover and tooltips. Ashwin, Dec 14.
+ */
+[data-nav-collapsed][data-bar-swap][data-bar-swap-nav]:hover [data-nav-slide="toggle"] {
+  opacity: 1;
+}
+[data-nav-collapsed][data-bar-swap][data-bar-swap-nav]:hover [data-bar-avatar] {
+  opacity: 0;
+}
 /* Outside the gesture only — mid-collapse the disc is sliding, and a bare
    `transition` here would replace its slide and snap it into place. */
 [data-nav-collapsed]:not([data-nav-motion]) [data-bar-avatar] {

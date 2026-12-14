@@ -143,6 +143,10 @@ import {
   NAV_TOUR_STYLES,
   NAV_TOUR_STYLE_LABELS,
   EMPTY_PINS,
+  BAR_SUB_MARKS,
+  BAR_SWAP_HOVERS,
+  BAR_SWAP_HOVER_LABELS,
+  BAR_SUB_MARK_LABELS,
   EMPTY_PINS_LABELS,
   NAV_TOUR_THEMES,
   NAV_TOUR_THEME_LABELS,
@@ -535,6 +539,8 @@ import {
   type NavTourSpotlight,
   type NavTourStyle,
   type EmptyPins,
+  type BarSubMark,
+  type BarSwapHover,
   type NavTourTheme,
   type NavTourHandsOn,
   type NavTourMedia,
@@ -1030,6 +1036,10 @@ function NavStructureSection({
     setPanelPinnedSection,
     emptyPins,
     setEmptyPins,
+    barSubMark,
+    setBarSubMark,
+    barSwapHover,
+    setBarSwapHover,
     pinHeadingIconAlways,
     setPinHeadingIconAlways,
     launchpadCardGap,
@@ -3143,6 +3153,37 @@ function NavStructureSection({
       </Note>
 
       <Segmented
+        label="Collapsed: expand icon shows on hover of"
+        keywords="collapsed bar expand icon hover logo anywhere sidebar sub-account row collapse toggle swap"
+        options={BAR_SWAP_HOVERS}
+        value={barSwapHover}
+        onChange={(v: BarSwapHover) => setBarSwapHover(v)}
+        format={(v) => BAR_SWAP_HOVER_LABELS[v]}
+        disabled={collapseSpot !== "header"}
+      />
+      <Note>
+        {collapseSpot !== "header"
+          ? "Sub-account row only."
+          : barSwapHover === "nav"
+            ? "Hovering anywhere on the collapsed sidebar swaps the logo for the expand icon. Rows keep their tooltips."
+            : "Only hovering the logo swaps it for the expand icon."}
+      </Note>
+
+      <Segmented
+        label="Collapsed: sub-account under agency logo"
+        keywords="collapsed bar agency logo square avatar sub-account initials mark gap collapse"
+        options={BAR_SUB_MARKS}
+        value={barSubMark}
+        onChange={(v: BarSubMark) => setBarSubMark(v)}
+        format={(v) => BAR_SUB_MARK_LABELS[v]}
+      />
+      <Note>
+        {barSubMark === "initials"
+          ? "With an agency logo over the name, the collapsed bar shows the agency's square logo (or its avatar) on top and the sub-account's initials under it."
+          : "With an agency logo over the name, the collapsed bar shows the agency's square logo (or its avatar) on top and the sub-account's avatar under it."}
+      </Note>
+
+      <Segmented
         label="Sub-account row alignment"
         keywords="sub account identity row trigger align centre center left logo chevron dropdown"
         options={NAV_IDENTITY_ALIGNS}
@@ -4643,7 +4684,7 @@ function BrandingSection({
                 value={proto.customThemePlace}
                 onChange={(v: "advanced" | "tab") => setProto({ customThemePlace: v })}
                 format={(v) => (v === "advanced" ? "In Advanced" : "Tab beside Themes")}
-                keywords={`custom theme placement advanced tab themes hex colors ${kw}`}
+                keywords={`custom-tab theme placement advanced tab themes hex colors ${kw}`}
               />
               <Note>
                 {proto.customThemePlace === "advanced"
@@ -4658,7 +4699,7 @@ function BrandingSection({
                     value={proto.colorMerge ?? "grid"}
                     onChange={(v: "finetune" | "grid" | "one" | "tabs") => setProto({ colorMerge: v })}
                     format={(v) => (v === "finetune" ? "Brand, then fine-tune" : v === "grid" ? "Brand + one grid" : v === "one" ? "One Colors tab" : "Separate tabs")}
-                    keywords={`merge custom theme item colors brand color fine tune grid colors tab ${kw}`}
+                    keywords={`merge custom-tab theme item colors brand color fine tune grid colors tab ${kw}`}
                   />
                   <Note>
                     {(proto.colorMerge ?? "grid") === "finetune"
@@ -4805,6 +4846,130 @@ function BrandingSection({
                 keywords={`basic tab name rename style general typography fonts advanced ${kw}`}
               />
               <Note>Advanced&apos;s first tab, next to Colors. Fonts today; spacing and more may join it, so Typography would need renaming later.</Note>
+              <Segmented
+                label="Custom colors"
+                options={["tile", "dropdown", "off"] as const}
+                value={proto.themeCustom ?? "tile"}
+                onChange={(v: "tile" | "dropdown" | "off") => setProto({ themeCustom: v })}
+                format={(v) => (v === "tile" ? "Custom tile in themes" : v === "dropdown" ? "Custom colors dropdown" : "Advanced Colors tab")}
+                keywords={`custom colors custom theme custom theme colors tile dropdown background text icon gradient themes advanced colors tab reset ${kw}`}
+              />
+              {(proto.themeCustom ?? "tile") !== "off" ? (<>
+                <Segmented
+                  label="Custom theme layout"
+                  options={["looks", "fields"] as const}
+                  value={proto.customLayout ?? "looks"}
+                  onChange={(v: "looks" | "fields") => setProto({ customLayout: v })}
+                  format={(v) => (v === "looks" ? "Color with Soft and Bold" : "Background, Text, and Icon")}
+                  keywords={`custom colors custom theme custom theme layout looks soft bold brand color card background text icon accent ${kw}`}
+                />
+                {(proto.customLayout ?? "looks") === "looks" ? (
+                  <Segmented
+                    label="Soft and Bold"
+                    options={["row", "inField", "card", "off"] as const}
+                    value={proto.customLookUi ?? "row"}
+                    onChange={(v: "row" | "inField" | "card" | "off") => setProto({ customLookUi: v })}
+                    format={(v) => (v === "row" ? "Chips under the color" : v === "inField" ? "Inside the field" : v === "card" ? "Color card" : "Off")}
+                    keywords={`custom colors custom theme custom theme soft bold looks chips card swatches original background color ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "looks") === "looks" ? (
+                  <Segmented
+                    label="Color field"
+                    options={["merged", "separate"] as const}
+                    value={proto.customBrand ?? "merged"}
+                    onChange={(v: "merged" | "separate") => setProto({ customBrand: v })}
+                    format={(v) => (v === "merged" ? "Background color" : "Brand color, plus Background")}
+                    keywords={`custom colors custom theme custom theme brand color background card separate merged soft bold ${kw}`}
+                  />
+                ) : null}
+                <Segmented
+                  label="Text and icons"
+                  options={["one", "split"] as const}
+                  value={proto.customInk ?? "one"}
+                  onChange={(v: "one" | "split") => setProto({ customInk: v })}
+                  format={(v) => (v === "one" ? "One color" : "Separate")}
+                  keywords={`custom colors custom theme custom theme text icon color merged one separate ink ${kw}`}
+                />
+                <Segmented
+                  label="Accent reaches"
+                  options={["all", "selected"] as const}
+                  value={proto.accentReach ?? "all"}
+                  onChange={(v: "all" | "selected") => setProto({ accentReach: v })}
+                  format={(v) => (v === "all" ? "Everything" : "Selected and buttons")}
+                  keywords={`custom colors custom theme accent primary selected buttons badges launchpad rocket progress gradient shade reach ${kw}`}
+                />
+                <Segmented
+                  label="Logo color"
+                  options={["custom", "preset"] as const}
+                  value={proto.logoColor ?? "custom"}
+                  onChange={(v: "custom" | "preset") => setProto({ logoColor: v })}
+                  format={(v) => (v === "custom" ? "Fills Custom" : "Replaces a theme")}
+                  keywords={`custom colors custom theme logo color recommended suggestion custom theme preset replaces ${kw}`}
+                />
+                <Segmented
+                  label="Picking a theme"
+                  options={["follow", "keep"] as const}
+                  value={proto.customOnTheme ?? "follow"}
+                  onChange={(v: "follow" | "keep") => setProto({ customOnTheme: v })}
+                  format={(v) => (v === "follow" ? "Custom colors follow it" : "Custom colors stay")}
+                  keywords={`custom colors custom theme pick theme follow keep sticky change background preset ${kw}`}
+                />
+                {(proto.themeCustom ?? "tile") === "tile" ? (
+                  <Toggle
+                    label="Custom colors can close"
+                    checked={proto.customClosable ?? true}
+                    onChange={(v: boolean) => setProto({ customClosable: v })}
+                    keywords={`custom colors custom theme custom colors close collapse open panel column edit ${kw}`}
+                  />
+                ) : null}
+                <Note>Color with Soft and Bold: the background color, with Soft (a pale tint) and Bold (a softer mid-tone) offered once a color is picked; Original keeps it as picked. Then Text and icons and Accent, each on Auto until set. Custom colors stay open and editable when another theme is picked, and editing one selects Custom again. Accent reaches Everything: selected, buttons, badges, Launchpad, and the gradient&apos;s shade.</Note>
+              </>) : null}
+              {(proto.themeCustom ?? "tile") === "tile" ? (
+                <Segmented
+                  label="Custom colors space"
+                  options={["resize", "reserve"] as const}
+                  value={proto.customSpace ?? "resize"}
+                  onChange={(v: "resize" | "reserve") => setProto({ customSpace: v })}
+                  format={(v) => (v === "resize" ? "Tiles resize when opened" : "Space always kept")}
+                  keywords={`custom colors custom theme custom colors space column resize reserve empty tiles themes ${kw}`}
+                />
+              ) : null}
+              {(proto.themeCustom ?? "tile") !== "off" ? (
+                <Segmented
+                  label="Window gradient sits"
+                  options={["below", "advanced", "custom", "footer"] as const}
+                  value={proto.gradientPlace ?? "below"}
+                  onChange={(v: "below" | "advanced" | "custom" | "footer") => setProto({ gradientPlace: v })}
+                  format={(v) => (v === "below" ? "Below the themes" : v === "advanced" ? "In Advanced" : v === "custom" ? "With custom colors" : "Footer, left")}
+                  keywords={`custom colors custom theme window gradient position place themes advanced custom colors ${kw}`}
+                />
+              ) : null}
+              <Segmented
+                label="Selected row on themes"
+                options={["white", "tint", "solid"] as const}
+                value={proto.navSelected ?? "white"}
+                onChange={(v: "white" | "tint" | "solid") => setProto({ navSelected: v })}
+                format={(v) => (v === "white" ? "White, gray text" : v === "tint" ? "Theme tint" : "Accent color, white text")}
+                keywords={`custom colors custom theme selected row active item white gray text icon tint accent brand color solid fill exact theme themes sidebar nav ${kw}`}
+              />
+              {(proto.themeCustom ?? "tile") === "tile" ? (
+                <Toggle
+                  label="Themes and Custom theme headings"
+                  checked={proto.themeHeadings ?? true}
+                  onChange={(v: boolean) => setProto({ themeHeadings: v })}
+                  keywords={`custom colors custom theme headings labels section titles themes custom theme ${kw}`}
+                />
+              ) : null}
+              <Toggle
+                label="Avatar flips on a dark sidebar"
+                checked={proto.avatarFlip ?? true}
+                onChange={(v: boolean) => setProto({ avatarFlip: v })}
+                keywords={`avatar tile initials flip dark sidebar white text gradient agency rail ${kw}`}
+              />
+              <Note>When the sidebar turns dark and its text goes white, the agency avatar&apos;s tile and initials flip with it.</Note>
+              <Note>Custom tile (default): 5 themes and Custom, 2 rows; Custom opens Background, Text, and Icon color beside them, and they stay when a theme is picked. Dropdown: every theme, then Custom colors in one row. The window gradient works with every theme. Both drop Advanced&apos;s Colors tab and Reset colors. Advanced Colors tab: the earlier layout, with the options below.</Note>
+              {(proto.themeCustom ?? "tile") === "off" ? (<>
               <Toggle
                 label="Advanced tile in themes"
                 checked={proto.advancedSlot ?? true}
@@ -4822,6 +4987,7 @@ function BrandingSection({
                 />
               ) : null}
               <Note>7 themes. The 8th slot stays empty until a color changes in Advanced; then it fills with those colors and is the selected theme.</Note>
+              </>) : null}
               <Segmented
                 label="Colors shown"
                 options={["navRows", "two", "four", "fourOnly", "rows3", "full"] as const}
@@ -4899,38 +5065,81 @@ function BrandingSection({
                 <Note>Under the colors: right below the 4 colors, or below the brand color in the other layouts. Beside: a column next to them on wide screens.</Note>
               ) : null}
               <Toggle
+                label="Sidebar floats, page lies flat"
+                checked={proto.navWidget ?? false}
+                onChange={(v: boolean) => setProto({ navWidget: v })}
+                keywords="inverted invert floating nav widget card canvas flat page sidebar rail apple maps shell layout sidebar floats page lies flat top bar keeps platform color"
+              />
+              {proto.navWidget ? (
+                <Segmented
+                  label="Sidebar card gap"
+                  options={["none", "top", "topLeft", "all"] as const}
+                  value={proto.navWidgetGap ?? "all"}
+                  onChange={(v: "none" | "top" | "topLeft" | "all") => setProto({ navWidgetGap: v })}
+                  format={(v) => (v === "none" ? "No gap" : v === "top" ? "Top" : v === "topLeft" ? "Top and left" : "Top, left, and bottom")}
+                  keywords="inverted floating nav widget card gap margin space top left bottom sidebar floats page lies flat top bar keeps platform color"
+                />
+              ) : null}
+              {proto.navWidget ? (
+                <Segmented
+                  label="Sidebar card edge"
+                  options={["line", "shadow"] as const}
+                  value={proto.navWidgetEdge ?? "line"}
+                  onChange={(v: "line" | "shadow") => setProto({ navWidgetEdge: v })}
+                  format={(v) => (v === "line" ? "Hairline" : "Soft shadow")}
+                  keywords="inverted floating nav widget card edge border shadow sidebar floats page lies flat top bar keeps platform color"
+                />
+              ) : null}
+              <Note>The nav and its rail become one white card on the window, and the page drops its canvas and sits on the gray ground. Off: the page is the card.</Note>
+              <Toggle
                 label="Top bar keeps platform color"
                 checked={proto.topbarFixed ?? false}
                 onChange={(v: boolean) => setProto({ topbarFixed: v })}
-                keywords={`top bar header color colors fixed plain white theme topbar ${kw}`}
+                keywords={`top bar header color colors fixed plain white theme topbar keeps platform color sidebar floats page lies flat ${kw}`}
               />
               <Note>On: themes color only the sidebar and rail; the top bar keeps the platform color. The gap beside the sidebar takes its color, and the breadcrumb steps in from it. Off: themes and Advanced can color the top bar.</Note>
-              {proto.topbarFixed ? (
+              {(proto.topbarFixed ?? false) ? (
                 <>
                   <Toggle
                     label="Top bar in the canvas"
-                    checked={proto.topbarInCanvas ?? false}
+                    checked={proto.topbarInCanvas ?? true}
                     onChange={(v: boolean) => setProto({ topbarInCanvas: v })}
-                    keywords={`top bar keeps platform color canvas joined card plain header ${kw}`}
+                    keywords={`top bar keeps platform color sidebar floats page lies flat canvas joined card plain header ${kw}`}
                   />
-                  {proto.topbarInCanvas ? (
+                  {(proto.topbarInCanvas ?? true) ? (
                     <>
                       <Segmented
                         label="Top of the canvas"
                         options={["gap", "flush"] as const}
-                        value={proto.topbarCanvasTop ?? "gap"}
+                        value={proto.topbarCanvasTop ?? "flush"}
                         onChange={(v: "gap" | "flush") => setProto({ topbarCanvasTop: v })}
                         format={(v) => (v === "gap" ? "Gap at the top" : "Reaches the top")}
-                        keywords={`top bar keeps platform color canvas margin gap space top flush extend ${kw}`}
+                        keywords={`top bar keeps platform color sidebar floats page lies flat canvas margin gap space top flush extend ${kw}`}
                       />
-                      {(proto.topbarCanvasTop ?? "gap") === "gap" ? (
+                      {(proto.topbarCanvasTop ?? "flush") === "flush" ? (
+                        <Toggle
+                          label="Top bar lines up with the sidebar"
+                          checked={proto.topbarAlignNav ?? true}
+                          onChange={(v: boolean) => setProto({ topbarAlignNav: v })}
+                          keywords={`top bar keeps platform color sidebar floats page lies flat align center middle sidebar account name avatar row reaches top height padding ${kw}`}
+                        />
+                      ) : null}
+                      <Segmented
+                        label="Canvas corners"
+                        options={["bleed", "all"] as const}
+                        value={proto.topbarCanvasCorners ?? "bleed"}
+                        onChange={(v: "bleed" | "all") => setProto({ topbarCanvasCorners: v })}
+                        format={(v) => (v === "bleed" ? "Top left only" : "All corners")}
+                        keywords={`top bar keeps platform color sidebar floats page lies flat canvas corners radius rounded bleed edge bottom right ask ai dock ${kw}`}
+                      />
+                      {(proto.topbarCanvasTop ?? "flush") === "gap" ? (
                         <Segmented
                           label="Around the canvas"
                           options={["nav", "gray"] as const}
                           value={proto.topbarCanvasGround ?? "nav"}
                           onChange={(v: "gray" | "nav") => setProto({ topbarCanvasGround: v })}
                           format={(v) => (v === "gray" ? "Gray" : "Navigation color")}
-                          keywords={`top bar keeps platform color canvas gap ground gray navigation background color fill ${kw}`}
+                          keywords={`top bar keeps platform color sidebar floats page lies flat canvas gap ground gray navigation background color fill ${kw}`}
                         />
                       ) : null}
                     </>
@@ -5089,7 +5298,7 @@ function BrandingSection({
         label="Custom theme tab"
         checked={proto.customTheme}
         onChange={(customTheme) => setProto({ customTheme })}
-        keywords={`custom theme tab themes presets brand color fine-tune theme code simple full phase ${kw}`}
+        keywords={`custom-tab theme tab themes presets brand color fine-tune theme code simple full phase ${kw}`}
       />
       <Note>
         {proto.customTheme
@@ -5294,6 +5503,14 @@ function BrandingSection({
         onChange={(v: "inside" | "outside") => setProto({ failBorder: v })}
         format={(v) => (v === "inside" ? "On the crop frame" : "Around the stage")}
         keywords={`failed logo check red dashed border crop stage inside outside upload modal ${kw}`}
+      />
+      <Segmented
+        label="Failed check look"
+        options={["yellowWarn", "yellowCross", "red"] as const}
+        value={proto.failTone}
+        onChange={(v: "red" | "yellowCross" | "yellowWarn") => setProto({ failTone: v })}
+        format={(v) => (v === "yellowCross" ? "Yellow, crosses" : v === "yellowWarn" ? "Yellow, warnings" : "Red, crosses")}
+        keywords={`failed logo check yellow warning red cross border crop upload modal tone ${kw}`}
       />
       <Segmented
         label="Square logo in rectangle slot"
@@ -6958,6 +7175,14 @@ const SCOPE_LABELS: Record<Scope, string> = {
   canvas: "Canvas",
 };
 
+/** Queries that match as one phrase (Dec 14, 2026), each mapped to the phrase controls carry. */
+const SCOPED_PHRASES: Record<string, string> = {
+  "custom colors": "custom colors",
+  "custom color": "custom colors",
+  "custom theme": "custom theme",
+  "custom colours": "custom colors",
+};
+
 export function TuningPanel() {
   const [open, setOpen] = React.useState(false);
   const [scope, setScope] = React.useState<Scope>("shell");
@@ -7681,6 +7906,12 @@ export function TuningPanel() {
       matches: (...text: (string | undefined)[]) => {
         if (terms.length === 0) return true;
         const hay = text.filter(Boolean).join(" ").toLowerCase();
+        // Scoped phrases (Dec 14, 2026): "custom colors" finds only the custom
+        // colors controls, not every branding control whose keywords say
+        // "customize" and "colors". They match as the whole phrase.
+        const phrase = terms.join(" ");
+        const scoped = SCOPED_PHRASES[phrase];
+        if (scoped) return hay.includes(scoped);
         return terms.every((t) => hay.includes(t));
       },
     };

@@ -3,7 +3,7 @@
 import type * as React from "react";
 import type { Account } from "@/components/accounts/accounts-data";
 import { AccountLogo } from "@/components/accounts/account-logo";
-import { initialsFor } from "@/components/accounts/account-rail";
+import { initialsFor, useRailAgency } from "@/components/accounts/account-rail";
 import { fadeProps, onlyProps, useNavCollapse } from "./nav-collapse";
 import { COLLAPSE_LOCKED_HINT } from "./collapse-toggle";
 import { AGENCY_WORDMARK_SRC } from "@/design/theme";
@@ -91,6 +91,12 @@ interface NavHeaderProps {
   barMark?: boolean;
   /** Edit mode: the disc refuses to collapse. See COLLAPSE_LOCKED_HINT. */
   collapseDisabled?: boolean;
+  /**
+   * The agency, for the collapsed bar when an agency logo stands above the
+   * account's name: its square logo (or avatar) heads the bar, and the
+   * account moves under it. Null at agency scope. Ashwin, Dec 14.
+   */
+  barAgency?: Account | null;
 }
 
 /**
@@ -119,6 +125,7 @@ export function NavHeader({
   collapseSlot = null,
   barMark = false,
   collapseDisabled = false,
+  barAgency = null,
 }: NavHeaderProps) {
   const { collapsed } = useNavCollapse();
   // Read here rather than threaded through LeftNav: these are properties of
@@ -131,6 +138,7 @@ export function NavHeader({
     agencyPlateName,
     navIdentityAlign: themeIdentityAlign,
     railAvatars,
+    barSubMark,
   } = useTheme().effective;
   const agencyWordmarkSrc = AGENCY_WORDMARK_SRC[agencyWordmark];
   // A config `logoSrc` pins the header to one asset for a demo, so it outranks
@@ -177,6 +185,16 @@ export function NavHeader({
   const disc = mark && onToggleCollapsed !== undefined && (canSwitch || !wordmark);
   const freshMark = barMark && !disc;
   /*
+   * An agency logo over the name (the sub-account's fallback, or the plate):
+   * the rectangle cannot shrink to 20px, and fading it left a 60px hole in
+   * the bar. So the agency's square logo, or its avatar, heads the bar, and
+   * the account sits in the hole under it. Ashwin, Dec 14.
+   */
+  // The rail's own agency tile, so the two never disagree.
+  const railAgency = useRailAgency(barAgency ?? account);
+  const barUnderAgency =
+    freshMark && barAgency !== null && (Boolean(agencyFallback) || agencyPlate !== null);
+  /*
    * The bar's mark, as the strip drew it: the account's avatar under the
    * rail's avatar axis — initials where the axis lettering tiles — and the
    * agency's own mark, never lettered, at agency scope. See RAIL_AVATARS.
@@ -214,17 +232,56 @@ export function NavHeader({
         <span
           {...onlyProps(collapsed)}
           data-bar-avatar=""
-          title={account.name}
+          title={barUnderAgency && barAgency ? barAgency.name : account.name}
           // On the header midline, always: the avatar only ever moves left.
           className="absolute top-[14px] left-[22px] flex size-[20px] items-center justify-center"
         >
-          <AccountLogo
-            logo={account.logo}
-            src={logoSrc ?? account.logoSrc}
-            {...barAvatar}
-            size={20}
-            radius={999}
-          />
+          {barUnderAgency && barAgency ? (
+            /*
+              The agency exactly as the rail's tile draws it — its initials
+              and colour, or its square logo. Ashwin, Dec 14.
+            */
+            <AccountLogo
+              logo={railAgency.logo}
+              {...(railAgency.logoSrc ? { src: railAgency.logoSrc } : {})}
+              size={20}
+              radius={5}
+            />
+          ) : (
+            <AccountLogo
+              logo={account.logo}
+              src={logoSrc ?? account.logoSrc}
+              {...barAvatar}
+              size={20}
+              radius={999}
+            />
+          )}
+        </span>
+      ) : null}
+      {/*
+        The account, in the hole the agency logo leaves. Initials by default:
+        a second disc under the agency's reads as another account (proto
+        barSubMark).
+      */}
+      {barUnderAgency ? (
+        <span
+          {...onlyProps(collapsed)}
+          title={account.name}
+          className="absolute top-[48px] left-[22px] flex size-[20px] items-center justify-center"
+        >
+          {barSubMark === "avatar" ? (
+            <AccountLogo
+              logo={account.logo}
+              src={logoSrc ?? account.logoSrc}
+              {...barAvatar}
+              size={20}
+              radius={999}
+            />
+          ) : (
+            <span className="text-[12px] leading-[16px] font-semibold text-nav-fg-muted">
+              {initialsFor(account.name)}
+            </span>
+          )}
         </span>
       ) : null}
       {/*

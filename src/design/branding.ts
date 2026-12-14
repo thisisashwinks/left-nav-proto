@@ -107,6 +107,62 @@ export interface BrandingTheme {
   surfaces: Record<ChromeSurface, SurfaceChoice>;
   /** Extended theme only (Nov 24, 2026). See ThemeExtras. */
   extras?: ThemeExtras;
+  /**
+   * The Custom theme's own colors (proto themeCustom, Dec 14, 2026), kept even
+   * while a preset is picked, so an accidental theme click never loses them.
+   */
+  custom?: CustomColors;
+}
+
+/** Custom theme colors (Dec 14, 2026): hover and selected follow these. */
+export interface CustomColors {
+  bg: string;
+  /** Unset: worked out from the background. */
+  text?: string;
+  icon?: string;
+  /** The brand (selected row, accent) the custom theme carries. Only a background edit changes it, so opening Custom keeps the current look. */
+  brand?: string;
+  /** Looks layout (Dec 14, 2026): the color picked in the card, and the look made from it. No look yet = opening Custom changed nothing. */
+  base?: string;
+  look?: CustomLook;
+  /** Separate brand: the Background row was set by hand, so the look no longer drives it. */
+  bgSet?: boolean;
+  /** Accent set by hand; unset = worked out from the look. */
+  accent?: string;
+  /** A color was picked here (or came from the logo): only then are Soft and Bold offered. */
+  picked?: boolean;
+}
+
+/** The looks a custom color offers. Light only for now; "deep" joins with dark mode. */
+export type CustomLook = "soft" | "bold";
+export const CUSTOM_LOOKS: readonly CustomLook[] = ["soft", "bold"];
+
+/**
+ * A look from one color (Dec 14, 2026). Soft: a pale tint of it, with a deep
+ * shade as the accent (the logo "calm" theme's formula). Bold: the color
+ * itself softened to a mid-tone, with a deep accent. A gray has no hue to borrow,
+ * so it stays neutral and takes the platform blue as its accent.
+ */
+export function customLook(base: string, look: CustomLook): { bg: string; accent: string } {
+  const [h, s0, l0] = toHsl(base);
+  const grey = s0 < 10;
+  const s = Math.min(Math.max(s0, 35), 80);
+  const walk = (hh: number, ss: number, l: number, dir: number, ok: (x: string) => boolean) => {
+    let x = fromHsl(hh, ss, l);
+    for (let i = 0; i < 100 && !ok(x) && l > 2 && l < 98; i++) { l += dir; x = fromHsl(hh, ss, l); }
+    return x;
+  };
+  if (look === "soft") {
+    const bg = grey ? fromHsl(h, Math.min(s0, 6), 97) : fromHsl(h, Math.min(s, 65), 94);
+    const accent = grey ? "#155EEF" : walk(h, Math.min(Math.max(s, 30), 75), 38, -1, (x) => contrast(x, mix(x, bg, 0.12)) >= 4.5);
+    return { bg, accent };
+  }
+  // Bold (Dec 14, 2026): softer than the color itself but deeper than Soft,
+  // never dark, so it never reads as a dark mode. A dark sidebar is a
+  // color picked by hand, not a look.
+  const bg = grey ? fromHsl(h, Math.min(s0, 8), 90) : fromHsl(h, Math.min(Math.max(s0, 30), 70), Math.max(80, Math.min(l0, 88)));
+  const accent = grey ? "#155EEF" : walk(h, Math.min(Math.max(s, 30), 75), 34, -1, (x) => contrast(x, bg) >= 3 && contrast(x, mix(x, bg, 0.12)) >= 4.5);
+  return { bg, accent };
 }
 
 export interface BrandAssets {
@@ -296,8 +352,11 @@ export function withAgencyTheme(s: BrandingState, theme: BrandingTheme): Brandin
 
 /** True when a theme is the untouched platform default — apply nothing. */
 export function isDefaultTheme(t: BrandingTheme): boolean {
+  // Dec 14, 2026: Custom opened but nothing edited yet is still the default
+  // look (same brand, no colors of its own), so nothing on screen changes.
+  const untouchedCustom = !t.presetId && !!t.custom && !t.custom.text && !t.custom.icon && t.brand === DEFAULT_THEME.brand;
   return (
-    t.presetId === "highrise" &&
+    (t.presetId === "highrise" || untouchedCustom) &&
     t.together &&
     t.appearance === "light" &&
     !t.gradient &&
@@ -921,6 +980,12 @@ export interface BrandingProto {
   avatarEdit: "inline" | "pencil" | "preview" | "field";
   /** Red dashed border on a failed logo check: inside the crop stage (default) or outside it (Dec 2, 2026). */
   failBorder: "inside" | "outside";
+  /**
+   * How a missed logo check looks, since it never blocks saving (Dec 14,
+   * 2026): red border and crosses; yellow border and crosses; or
+   * yellow border and warning marks (default since Dec 14).
+   */
+  failTone: "red" | "yellowCross" | "yellowWarn";
   /** Square logo in the rectangle slot (Dec 3, 2026): no callout, both buttons in the footer (default); button inside the callout; or callout + footer buttons. */
   /** simple (Dec 4, 2026, default): no Keep / Use choice; Save logo keeps it as the rectangle logo. */
   squareCallout: "simple" | "none" | "inline" | "footer";
@@ -1036,6 +1101,59 @@ export interface BrandingProto {
   topbarCanvasGround?: "gray" | "nav";
   /** With topbarInCanvas: the card sits under an 8px gap at the top, like docked Ask AI (default), or reaches the top edge (Dec 11, 2026). */
   topbarCanvasTop?: "gap" | "flush";
+  /**
+   * With topbarInCanvas (Dec 14, 2026): "bleed" (default) runs the card to the
+   * window's right and bottom with only its top-left corner rounded; docked
+   * Ask AI then rounds both cards' top corners and runs them to the bottom.
+   * "all": every corner rounded, inset on every side.
+   */
+  topbarCanvasCorners?: "bleed" | "all";
+  /** Reaching the top: the bar grows by the sidebar's top inset so its row centers on the sidebar's first row (Dec 14, 2026), on by default. */
+  topbarAlignNav?: boolean;
+  /**
+   * Custom colors in Themes (Dec 14, 2026). "tile" (default): 5 themes and a
+   * Custom tile, with Background, Text, Icon, and Window gradient beside them.
+   * "dropdown": every theme, then a "Custom colors" disclosure with those in a
+   * row. "off": the earlier Advanced Colors tab. Either on-mode drops the
+   * Colors tab and Reset colors from Advanced.
+   */
+  themeCustom?: "tile" | "dropdown" | "off";
+  /** Custom tile: the colors column takes space only once Custom is picked, and the tiles resize (default), or the space is always kept (Dec 14, 2026). */
+  customSpace?: "resize" | "reserve";
+  /** Window gradient, for every theme (Dec 14, 2026): under the themes (default), in Advanced with the fonts, or with the custom colors. */
+  gradientPlace?: "below" | "advanced" | "custom" | "footer";
+  /**
+   * Dark sidebar (Dec 14, 2026): when the sidebar's text flips to white, the
+   * agency avatar tile's colors and initials flip with it (default on). Off:
+   * the tile keeps its light-sidebar colors.
+   */
+  avatarFlip?: boolean;
+  /** Selected row on themes (Dec 14, 2026): the platform's "white" plate with gray ink (default), the accent "tint", or the "solid" accent itself, with white text and icons when it is dark enough. */
+  navSelected?: "white" | "tint" | "solid";
+  /** "Themes" and "Custom theme" headings over the two columns of the Custom tile layout (Dec 14, 2026), on by default. */
+  themeHeadings?: boolean;
+  /** Custom theme layout (Dec 14, 2026): "looks" = a color card with Soft and Bold, then Text and icons and Accent (default); "fields" = Background, Text, and Icon rows (the earlier layout). */
+  customLayout?: "looks" | "fields";
+  /** Looks layout: the card's color IS the background ("merged", default), or a Brand color card plus its own Background row ("separate"). */
+  customBrand?: "merged" | "separate";
+  /** Text and icon as one color ("one", default) or two ("split"). Both layouts. */
+  customInk?: "one" | "split";
+  /** The custom colors column has a close button (on by default, Dec 14, 2026); it stays open and editable when another theme is picked. */
+  customClosable?: boolean;
+  /** How Soft and Bold show once a color is picked (Dec 14, 2026): chips under the field ("row", default), swatches inside the field, the color card, or not at all. */
+  customLookUi?: "row" | "inField" | "card" | "off";
+  /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow", default), or keep what was set ("keep"). */
+  customOnTheme?: "follow" | "keep";
+  /** A logo's color: prefills Custom ("custom", default) or adds logo themes to the presets ("preset", the earlier way). */
+  logoColor?: "custom" | "preset";
+  /** What the accent colors on a theme: selected states, buttons, badges, Launchpad, and the gradient's shade ("all", default), or selected states and buttons only ("selected", the earlier way). */
+  accentReach?: "all" | "selected";
+  /** Floating nav, flat page (Dec 14, 2026, off by default): the nav and rail are one card on the window, and the page has no canvas. */
+  navWidget?: boolean;
+  /** The floating nav's edge: a hairline ("line", default; a shadow pulled the eye from the page before) or a soft shadow. */
+  navWidgetEdge?: "line" | "shadow";
+  /** Where the floating nav card keeps an 8px gap from the window (Dec 14, 2026): none, top only, top and left, or top, left, and bottom (default). Corners touching the window go square. */
+  navWidgetGap?: "none" | "top" | "topLeft" | "all";
   /** Apply on Themes and Advanced for $97 and $297 agencies (Dec 11, 2026): a lock with "Upgrade to apply" (default) or "Apply". */
   applyLockLabel?: "apply" | "upgrade";
   /** With colorSet "navRows": Primary color beside the navigation background (off by default; Dec 11, 2026). */
@@ -1240,6 +1358,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   logoFields: "two",
   squareCallout: "simple",
   failBorder: "inside",
+  failTone: "yellowWarn",
   avatarPlace: "below",
   subAvatarEdit: false,
   onboardingBack: "footer",
@@ -1270,15 +1389,34 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   navBrandingFlag: "hidden",
   fontSizeStyle: "tshirt",
   showRadius: false,
-  topbarFixed: false, // Off by default (Dec 9, 2026): themes color the top bar; keeping the platform color is the option.
+  topbarFixed: false, // Off by default again (Dec 14, 2026): themes color the top bar too.
   colorSet: "navRows", // Navigation background, rows behind More colors (Dec 11, 2026).
   navPrimary: false,
   basicTabName: "general",
   navWarn: "beside",
   applyLockLabel: "upgrade",
-  topbarInCanvas: false,
+  topbarInCanvas: true,
   topbarCanvasGround: "nav",
-  topbarCanvasTop: "gap",
+  topbarCanvasTop: "flush",
+  topbarCanvasCorners: "bleed",
+  topbarAlignNav: true,
+  themeCustom: "tile",
+  customSpace: "resize",
+  gradientPlace: "below",
+  avatarFlip: true,
+  navSelected: "white",
+  themeHeadings: true,
+  customLayout: "looks",
+  customBrand: "merged",
+  customInk: "one",
+  customClosable: true,
+  customLookUi: "row",
+  customOnTheme: "follow",
+  navWidget: false,
+  navWidgetEdge: "line",
+  navWidgetGap: "all",
+  logoColor: "custom",
+  accentReach: "all",
   moreRows: "3",
   fourLayout: "stacked",
   warnPlace: "under",
@@ -1434,6 +1572,9 @@ export function brandRamp(hex: string): { step: number; hex: string }[] {
 /* ---------------------------------------------------------------------- */
 
 export interface SurfaceTokens {
+  /** Selected row icon and secondary ink, when set apart from the selected text (white selected row, Dec 14, 2026). */
+  selMuted?: string;
+  selSubtle?: string;
   /** Hand-set text colour (Dec 4, 2026), when there is one: also drives inactive breadcrumbs and Ask AI. */
   ink?: string;
   bg: string;
@@ -1485,6 +1626,10 @@ export interface DeriveOptions {
   darkStrength: DarkStrength;
   /** The top bar keeps the platform's own color (Dec 8, 2026, proto topbarFixed). Unset = false (Dec 9, 2026). */
   topbarFixed?: boolean;
+  /** Selected row on a light theme (Dec 14, 2026, proto navSelected): "white" plate with the platform's gray ink, or the accent "tint". Unset = tint. */
+  selected?: "white" | "tint" | "solid";
+  /** The window gradient ends in a shade of the accent, not a deeper sidebar tone (Dec 14, 2026, proto accentReach "all"). Unset = false. */
+  accentGradient?: boolean;
 }
 
 /** The platform's own top bar ground, per mode: what a plain (unthemed) top bar is. */
@@ -1523,13 +1668,24 @@ export function accentFor(theme: BrandingTheme, mode: Mode): string {
   return l < 55 ? fromHsl(h, Math.min(s, 90), 62) : base;
 }
 
-function tokensFor(bg: string, accent: string, mode: Mode): SurfaceTokens {
+function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "tint" | "solid" = "tint"): SurfaceTokens {
   const fg = readableOn(bg);
   const light = isLightSurface(bg);
+  // Dec 14, 2026 (proto navSelected "white", default): on a light theme the
+  // selected row is the platform's own white plate with its gray-900 text and
+  // gray-500 icons, like the default theme. A near-white sidebar keeps the
+  // tint, or the white plate would vanish into it.
+  const white = selected === "white" && light && contrast(WHITE, bg) >= 1.06;
   // On a white/pale surface the selected row is an accent tint; on a coloured or
   // dark one it is a lift of the text colour, so the accent never fights the bg.
-  const selBg = light ? mix(accent, bg, 0.12) : mix(fg, bg, 0.16);
-  const selFg = light ? accent : fg;
+  // Dec 14, 2026 (proto navSelected "solid"): the row is filled with the exact
+  // accent (the brand color unless one is set). Dark enough for white text
+  // (4.5:1) → white text and icons; otherwise the platform's gray-900 ink. An
+  // accent too close to the sidebar falls back to the tint, or the row vanishes.
+  const solid = selected === "solid" && contrast(accent, bg) >= 1.3;
+  const solidDark = solid && contrast(WHITE, accent) >= 4.5;
+  const selBg = solid ? accent : white ? WHITE : light ? mix(accent, bg, 0.12) : mix(fg, bg, 0.16);
+  const selFg = solid ? (solidDark ? WHITE : "#101828") : white ? "#101828" : light ? accent : fg;
   const [h, s] = toHsl(bg);
   const tooltipBg = mode === "light" ? fromHsl(h, Math.min(s, 30), 13) : fromHsl(h, Math.min(s, 20), 92);
   return {
@@ -1543,6 +1699,8 @@ function tokensFor(bg: string, accent: string, mode: Mode): SurfaceTokens {
     dash: mix(fg, bg, 0.38),
     selBg,
     selFg,
+    ...(white ? { selMuted: "#667085", selSubtle: "#98A2B3" } : {}),
+    ...(solidDark ? { selMuted: WHITE, selSubtle: mix(WHITE, accent, 0.72) } : solid ? { selMuted: "#344054", selSubtle: "#475467" } : {}),
     indicator: accent,
     buttonBg: accent,
     buttonFg: readableOn(accent),
@@ -1592,11 +1750,11 @@ export function deriveChrome(
   const ex = theme.extras ?? {};
   const own = (t: SurfaceTokens, text?: string, icon?: string): SurfaceTokens =>
     text || icon ? { ...t, ...(text ? { fg: text, ink: text } : {}), ...(icon ? { muted: icon, subtle: icon } : {}) } : t;
-  const rail = own(tokensFor(railBg, accent, mode), ex.railText, ex.railIcon);
-  const sidebar = tokensFor(sidebarBg, accent, mode);
+  const rail = own(tokensFor(railBg, accent, mode, opts.selected), ex.railText, ex.railIcon);
+  const sidebar = tokensFor(sidebarBg, accent, mode, opts.selected);
   const plainTop = opts.topbarFixed ?? false;
   // A plain top bar ignores hand-set top bar ink too: it is the platform's bar.
-  const topbar = plainTop ? tokensFor(topbarBg, accent, mode) : own(tokensFor(topbarBg, accent, mode), ex.topbarText, ex.topbarIcon);
+  const topbar = plainTop ? tokensFor(topbarBg, accent, mode, opts.selected) : own(tokensFor(topbarBg, accent, mode, opts.selected), ex.topbarText, ex.topbarIcon);
 
   const issues: ContrastIssue[] = [];
   // Checked as painted (Dec 8, 2026): hand-set item colors count, so a fix clears its warning.
@@ -1616,7 +1774,7 @@ export function deriveChrome(
     const acc = contrast(accent, t.bg);
     if (acc < 3) issues.push({ surface: k, what: "accent", ratio: acc, min: 3 });
   }
-  const g = theme.gradient ? windowGradient(sidebarBg, accent) : null;
+  const g = theme.gradient ? windowGradient(sidebarBg, accent, opts.accentGradient ?? false) : null;
   return { mode, accent, rail, sidebar, topbar, issues, gradient: g?.y ?? null, gradientX: g?.x ?? null };
 }
 
@@ -1643,7 +1801,32 @@ export function deriveChrome(
  * sidebar brightens only up to L45; a light one stays at L84 or above), so
  * text, hover, and selected keep their contrast.
  */
-export function windowGradient(bg: string, accent: string): { y: string; x: string } {
+export function windowGradient(bg: string, accent: string, accentEnd = false): { y: string; x: string } {
+  /*
+   * Dec 14, 2026 (proto accentReach "all"): the far end is a shade of the
+   * accent blended into the sidebar — a light wash on a light sidebar, a
+   * lifted accent-tinted dark on a dark one. Pulled back toward the sidebar
+   * until the nav's ink still reads on it (4.5:1).
+   */
+  if (accentEnd) {
+    // Lightness from a ~22% (light) / ~25% (dark) blend of the accent into the
+    // sidebar; hue and a kept saturation from the accent, so a deep accent
+    // still lands as a clear tint of itself rather than a grey.
+    const ink = readableOn(bg);
+    const lightSide = isLightSurface(bg);
+    const [ah, as] = toHsl(accent);
+    const sat = Math.min(70, Math.max(18, as * (lightSide ? 0.75 : 0.6)));
+    // A dark sidebar only lifts a little: at most 10 lightness steps over its own.
+    const capL = lightSide ? 100 : toHsl(bg)[2] + 10;
+    const shade = (t: number) => fromHsl(ah, sat, Math.min(capL, toHsl(mix(accent, bg, t))[2]));
+    let t = lightSide ? 0.22 : 0.25;
+    let end = shade(t);
+    while (t > 0.04 && contrast(ink, end) < 4.5) end = shade((t -= 0.02));
+    return {
+      y: `linear-gradient(to bottom, ${bg} 0%, ${end} 100%)`,
+      x: `linear-gradient(to right, ${bg} 0%, ${end} 100%)`,
+    };
+  }
   /*
    * Redone Dec 4, 2026, to Ashwin's spec (third pass): two STRAIGHT linear
    * gradients sharing one pair of colours — no diagonal, no pools.

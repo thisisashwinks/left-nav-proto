@@ -1010,8 +1010,11 @@ function WhiteLabelIdealBody({
   const legacyDep = wlProto?.legacyDeprecation ?? "tag";
   const legacyMark = legacyDep === "tag" ? <Tag tone="warning">Leaving soon</Tag> : null;
   // Dec 8, 2026 copy. "and themes" only while the custom theme lives in Advanced.
+  // Colors live in Themes (proto themeCustom, Dec 14, 2026): Advanced is fonts and code.
   const advancedSub =
-    customPlace === "advanced"
+    (wlProto?.themeCustom ?? "tile") !== "off"
+      ? "Customize fonts. Add custom CSS and JS."
+      : customPlace === "advanced"
       ? "Customize fonts, gradients, item colors and themes. Add custom CSS and JS."
       : "Customize fonts, gradients and item colors. Add custom CSS and JS.";
   /*

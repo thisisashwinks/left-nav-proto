@@ -590,6 +590,7 @@ export function PinnedMorph({
           {overflowCount > 0 ? (
             <span
               aria-hidden="true"
+              data-nav-count=""
               className="absolute top-[-8px] left-[9px] flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-brand px-[3px] text-[9px] leading-none font-semibold text-brand-fg"
             >
               {overflowCount}

@@ -4,7 +4,20 @@ import { useBrandingOptional } from "@/components/branding/branding-provider";
 import { useBrand } from "@/components/accounts/brand-store";
 import { logoTraits } from "@/lib/logo-traits";
 import { logoColors } from "@/lib/logo-colors";
-import { avatarColorFrom, avatarTile, isDefaultTheme, resolveTheme } from "@/design/branding";
+import {
+  avatarColorFrom,
+  avatarTile,
+  contrast,
+  deriveChrome,
+  fromHsl,
+  isDefaultTheme,
+  isLightSurface,
+  minimalTheme,
+  resolveTheme,
+  toHsl,
+  WHITE,
+} from "@/design/branding";
+import { useModeFor } from "@/components/branding/branding-applier";
 import * as React from "react";
 import {
   ArrowLeft,
@@ -378,6 +391,35 @@ const RAIL_AGENCY_STICKY_PULL = 4;
 
 /** Where a 1px rule starts if it is to sit dead centre of the 32px slot. */
 const RAIL_RULE_SLOT_CENTRE = (32 - 1) / 2;
+
+const isHexColor = (c: string | undefined): c is string => !!c && /^#([0-9a-f]{3}){1,2}$/i.test(c);
+
+/**
+ * The agency initials tile on a dark sidebar (proto avatarFlip): the
+ * lightest shade of its own hue, a touch richer, that carries white initials
+ * at 4.5:1 and still stands 1.5:1 off the rail. A tile that already does
+ * both is returned as it is.
+ */
+function flipTileColor(color: string, railBg: string): string {
+  const fits = (c: string) => contrast(WHITE, c) >= 4.5 && contrast(c, railBg) >= 1.5;
+  if (fits(color)) return color;
+  const [h, s0] = toHsl(color);
+  const s = s0 > 10 ? Math.min(s0 + 8, Math.max(s0, 80)) : s0;
+  let readable: string | null = null;
+  for (let l = 70; l >= 10; l -= 1) {
+    const c = fromHsl(h, s, l);
+    if (contrast(WHITE, c) < 4.5) continue;
+    readable ??= c;
+    if (contrast(c, railBg) >= 1.5) return c;
+  }
+  return readable ?? fromHsl(h, s, 20);
+}
+
+/** The second stop of the flipped tile's short diagonal: a little deeper. */
+function deeperShade(color: string): string {
+  const [h, s, l] = toHsl(color);
+  return fromHsl(h, s, Math.max(l - 6, 8));
+}
 
 function RailRule({ align, nudge }: { align: RailRuleAlign; nudge: number }) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -1480,6 +1522,106 @@ function RailGroupHeading({
 }
 
 /**
+ * The agency as the rail's tile draws it — initials on the logo's colour for a
+ * square or tall full logo, the theme's or the logo's colour when the avatar
+ * is automatic, and the dark-sidebar flip. Shared so the collapsed nav bar
+ * shows the same tile, not a second rendering of the agency. Ashwin, Dec 14.
+ */
+export function useRailAgency(agency: Account): Account {
+  const { effective } = useTheme();
+  /*
+   * The agency as the brand axis has it — see AGENCY_WORDMARKS.
+   *
+   * That control already carries the agency's logos and already dresses the
+   * nav header with them; the rail was the one surface still drawing the
+   * seeded glyph, so picking "Myna Marketing" rebranded the header and left
+   * the strip beside it on Acme. One axis, every surface that names the
+   * agency. Ashwin, Oct 14.
+   *
+   * `default` is the state before an agency has uploaded anything, so it
+   * keeps the seeded mark rather than falling back to nothing.
+   */
+  const agencyWordmarkSrc = AGENCY_WORDMARK_SRC[effective.agencyWordmark];
+  /*
+   * Initials in the rail (Dec 1, 2026, Ashwin): a square or tall full logo
+   * already fills the header, so the agency tile shows initials rather than
+   * the same image twice. Wide logos keep their icon.
+   */
+  const railInitialsOn = useBrandingOptional()?.proto.railInitialsForSquare ?? true;
+  const squareLogo = useSquareLogo(railInitialsOn ? agency.wordmarkSrc : undefined);
+  /*
+   * Sidebar avatar editor hidden (proto sidebarAvatar off, default Dec 11,
+   * 2026): nobody picks the initials tile's color or initials, so it takes
+   * the logo's main color, else the theme's, and any earlier pick is ignored.
+   */
+  const brandingCtx = useBrandingOptional();
+  const avatarAuto = brandingCtx ? !brandingCtx.proto.sidebarAvatar : false;
+  const { activeThemeAccount } = useTheme();
+  const autoColor = useAutoAvatarColor(avatarAuto ? agency.wordmarkSrc : undefined);
+  const themeColor = React.useMemo(() => {
+    if (!avatarAuto || !brandingCtx) return null;
+    const t = resolveTheme(brandingCtx.live, activeThemeAccount);
+    return isDefaultTheme(t) ? null : (t.fine.light?.accent ?? t.accent ?? t.brand);
+  }, [avatarAuto, brandingCtx, activeThemeAccount]);
+  // Initials and colour picked on White label › Brand win over the logo's colour (Dec 3, 2026).
+  const customAvatar = (useBrand().avatars[agency.id]?.custom ?? false) && !avatarAuto;
+  const baseAgency = React.useMemo(() => {
+    const a = agencyWordmarkSrc ? { ...agency, logoSrc: agencyWordmarkSrc } : agency;
+    if (!squareLogo) {
+      const c = autoColor ?? themeColor;
+      if (!avatarAuto || !c || a.logoUploaded) return a;
+      const tile = avatarTile(avatarColorFrom(c), "solid");
+      return { ...a, logo: { ...a.logo, initials: initialsFor(a.name), from: tile.from, to: tile.to, brandTile: true } };
+    }
+    // The tile takes the logo's main colour (Dec 1, 2026), so it reads as
+    // the agency's brand rather than one more gray account.
+    const tint = squareLogo.color && !customAvatar ? avatarTile(avatarColorFrom(squareLogo.color), "solid") : null;
+    return {
+      ...a,
+      logoSrc: undefined,
+      logoUploaded: false,
+      logo: {
+        ...a.logo,
+        initials: a.logo.initials ?? initialsFor(a.name),
+        ...(tint ? { from: tint.from, to: tint.to } : {}),
+        brandTile: true,
+      },
+    };
+  }, [agency, agencyWordmarkSrc, squareLogo, customAvatar, avatarAuto, autoColor, themeColor]);
+
+  /*
+   * Avatar flip (proto avatarFlip, Dec 14, 2026): on a dark sidebar the
+   * initials tile takes a deeper, richer shade of its own hue — white
+   * initials at 4.5:1 or better, and still a step off the rail it sits on —
+   * with a short diagonal so it reads as a mark, not a hole. Light sidebars
+   * keep the tile exactly as it was.
+   */
+  const avatarFlipOn = brandingCtx?.proto.avatarFlip ?? true;
+  const flipTheme = React.useMemo(() => {
+    if (!avatarFlipOn || !brandingCtx) return null;
+    const p = brandingCtx.proto;
+    const keepGradient = p.themeSet === "advanced" || p.themeSet === "extended";
+    return minimalTheme(resolveTheme(brandingCtx.live, activeThemeAccount), p.themeSet !== "minimal", keepGradient, p.themeMode ?? true);
+  }, [avatarFlipOn, brandingCtx, activeThemeAccount]);
+  const flipMode = useModeFor(flipTheme);
+  const darkChrome = React.useMemo(() => {
+    if (!flipTheme || isDefaultTheme(flipTheme) || !brandingCtx) return null;
+    const p = brandingCtx.proto;
+    const c = deriveChrome(flipTheme, flipMode, { railStep: p.railStep, darkStrength: p.darkStrength });
+    return isLightSurface(c.sidebar.bg) ? null : { rail: c.rail.bg };
+  }, [flipTheme, flipMode, brandingCtx]);
+  const brandedAgency = React.useMemo(() => {
+    const l = baseAgency.logo;
+    if (!darkChrome || baseAgency.logoSrc || !l.initials || !isHexColor(l.from) || !isHexColor(l.to)) return baseAgency;
+    const from = flipTileColor(l.from, darkChrome.rail);
+    const to = l.to.toLowerCase() === l.from.toLowerCase() ? deeperShade(from) : flipTileColor(l.to, darkChrome.rail);
+    if (from === l.from && to === l.to) return baseAgency;
+    return { ...baseAgency, logo: { ...l, from, to, brandTile: true } };
+  }, [baseAgency, darkChrome]);
+  return brandedAgency;
+}
+
+/**
  * The tile a coach mark is pointing at. Read by every RailRow so the tile
  * wears its real mark in full colour while it is being introduced — a grey
  * monogram is not something anyone recognises as the account they just made.
@@ -2163,65 +2305,7 @@ export function AccountRail({
           .slice(0, RAIL_RECENT_LIMIT)
       : [];
 
-  /*
-   * The agency as the brand axis has it — see AGENCY_WORDMARKS.
-   *
-   * That control already carries the agency's logos and already dresses the
-   * nav header with them; the rail was the one surface still drawing the
-   * seeded glyph, so picking "Myna Marketing" rebranded the header and left
-   * the strip beside it on Acme. One axis, every surface that names the
-   * agency. Ashwin, Oct 14.
-   *
-   * `default` is the state before an agency has uploaded anything, so it
-   * keeps the seeded mark rather than falling back to nothing.
-   */
-  const agencyWordmarkSrc = AGENCY_WORDMARK_SRC[effective.agencyWordmark];
-  /*
-   * Initials in the rail (Dec 1, 2026, Ashwin): a square or tall full logo
-   * already fills the header, so the agency tile shows initials rather than
-   * the same image twice. Wide logos keep their icon.
-   */
-  const railInitialsOn = useBrandingOptional()?.proto.railInitialsForSquare ?? true;
-  const squareLogo = useSquareLogo(railInitialsOn ? session.agency.wordmarkSrc : undefined);
-  /*
-   * Sidebar avatar editor hidden (proto sidebarAvatar off, default Dec 11,
-   * 2026): nobody picks the initials tile's color or initials, so it takes
-   * the logo's main color, else the theme's, and any earlier pick is ignored.
-   */
-  const brandingCtx = useBrandingOptional();
-  const avatarAuto = brandingCtx ? !brandingCtx.proto.sidebarAvatar : false;
-  const { activeThemeAccount } = useTheme();
-  const autoColor = useAutoAvatarColor(avatarAuto ? session.agency.wordmarkSrc : undefined);
-  const themeColor = React.useMemo(() => {
-    if (!avatarAuto || !brandingCtx) return null;
-    const t = resolveTheme(brandingCtx.live, activeThemeAccount);
-    return isDefaultTheme(t) ? null : (t.fine.light?.accent ?? t.accent ?? t.brand);
-  }, [avatarAuto, brandingCtx, activeThemeAccount]);
-  // Initials and colour picked on White label › Brand win over the logo's colour (Dec 3, 2026).
-  const customAvatar = (useBrand().avatars[session.agency.id]?.custom ?? false) && !avatarAuto;
-  const brandedAgency = React.useMemo(() => {
-    const a = agencyWordmarkSrc ? { ...session.agency, logoSrc: agencyWordmarkSrc } : session.agency;
-    if (!squareLogo) {
-      const c = autoColor ?? themeColor;
-      if (!avatarAuto || !c || a.logoUploaded) return a;
-      const tile = avatarTile(avatarColorFrom(c), "solid");
-      return { ...a, logo: { ...a.logo, initials: initialsFor(a.name), from: tile.from, to: tile.to, brandTile: true } };
-    }
-    // The tile takes the logo's main colour (Dec 1, 2026), so it reads as
-    // the agency's brand rather than one more gray account.
-    const tint = squareLogo.color && !customAvatar ? avatarTile(avatarColorFrom(squareLogo.color), "solid") : null;
-    return {
-      ...a,
-      logoSrc: undefined,
-      logoUploaded: false,
-      logo: {
-        ...a.logo,
-        initials: a.logo.initials ?? initialsFor(a.name),
-        ...(tint ? { from: tint.from, to: tint.to } : {}),
-        brandTile: true,
-      },
-    };
-  }, [session.agency, agencyWordmarkSrc, squareLogo, customAvatar, avatarAuto, autoColor, themeColor]);
+  const brandedAgency = useRailAgency(session.agency);
 
   const pillTiles = effective.railTileShape === "pill";
   /* The open rail's corners — see RAIL_EXPANDED_SHAPES and `railCorner`. */
