@@ -1383,7 +1383,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   centerOn: "row",
   railInitialsForSquare: true,
   headerNameAlign: "left",
-  agencyLogoHeight: 24, // Default 24px (Dec 3, 2026).
+  agencyLogoHeight: 28, // Default 28px (Dec 14, 2026; was 24px from Dec 3).
   headerInset: 0,
   logoAutoFix: false,
   customTheme: false,
