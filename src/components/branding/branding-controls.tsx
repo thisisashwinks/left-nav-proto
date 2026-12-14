@@ -196,7 +196,14 @@ function HexField({
   fixTo,
   inset = false,
   trailing,
+  auto,
 }: {
+  /**
+   * The color an empty optional field is using right now (Dec 14, 2026, proto
+   * customAutoShow "live"): shown in the swatch and as the field's text, with
+   * an Auto tag, so automatic colors read as live, not disabled.
+   */
+  auto?: string | undefined;
   /** Swatch inside the input box (Dec 14, 2026). */
   inset?: boolean;
   /** Extra controls at the box's right end (Soft and Bold swatches, Dec 14, 2026). */
@@ -232,6 +239,8 @@ function HexField({
   const swatchRef = React.useRef<HTMLButtonElement>(null);
   const [picking, setPicking] = React.useState(false);
   const shown = draft ?? (value ? value.toUpperCase() : "");
+  const live = !value && !!auto;
+  const swatchColor = value ?? (live ? auto : null);
   const invalid = draft !== null && draft.trim() !== "" && normalizeHex(draft) === null;
 
   const type = (text: string) => {
@@ -258,9 +267,9 @@ function HexField({
             className={cn(
               box, "relative shrink-0 overflow-hidden shadow-[inset_0_0_0_1px_var(--pg-border-strong)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--hr-primary-600)]",
               disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-              !value && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
+              !swatchColor && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
             )}
-            style={value ? { background: value } : undefined}
+            style={swatchColor ? { background: swatchColor } : undefined}
           />
         ) : (
           <label
@@ -268,9 +277,9 @@ function HexField({
               // A border that still shows on a white swatch (Dec 4, 2026).
               box, "relative shrink-0 overflow-hidden shadow-[inset_0_0_0_1px_var(--pg-border-strong)]",
               disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-              !value && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
+              !swatchColor && "bg-[repeating-linear-gradient(135deg,var(--pg-bg)_0_4px,var(--pg-border)_4px_5px)]",
             )}
-            style={value ? { background: value } : undefined}
+            style={swatchColor ? { background: swatchColor } : undefined}
           >
             <span className="sr-only">{`${label} color picker`}</span>
             <input
@@ -295,7 +304,7 @@ function HexField({
         {picking && swatchRef.current ? (
           <ContrastPicker
             anchor={swatchRef.current}
-            value={value ?? "#155EEF"}
+            value={value ?? auto ?? "#155EEF"}
             {...(against ? { against } : {})}
             label={label}
             look={look}
@@ -326,13 +335,19 @@ function HexField({
             aria-label={`${label} hex`}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid ? `${id}-err` : undefined}
-            placeholder={placeholder ?? "#155EEF"}
+            placeholder={live ? auto!.toUpperCase() : (placeholder ?? "#155EEF")}
             disabled={disabled}
             value={shown}
             onChange={(e) => type(e.target.value)}
             onBlur={() => setDraft(null)}
-            className="min-w-0 flex-1 bg-transparent font-mono text-[14px] leading-[20px] text-pg-heading uppercase outline-none placeholder:font-sans placeholder:normal-case placeholder:text-pg-faint disabled:cursor-not-allowed"
+            className={cn(
+              "min-w-0 flex-1 bg-transparent font-mono text-[14px] leading-[20px] text-pg-heading uppercase outline-none disabled:cursor-not-allowed",
+              live ? "placeholder:font-mono placeholder:text-pg-heading" : "placeholder:font-sans placeholder:normal-case placeholder:text-pg-faint",
+            )}
           />
+          {live && draft === null ? (
+            <span className="shrink-0 rounded-[6px] bg-pg-bg px-[6px] text-[12px] leading-[18px] font-medium text-pg-muted shadow-[inset_0_0_0_1px_var(--pg-border)]">Auto</span>
+          ) : null}
           {trailing}
           {fixable && !invalid ? (
             <ContrastFixTag
@@ -390,7 +405,7 @@ function HexField({
 function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
+    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }),
     [preset, mode, proto.railStep, proto.darkStrength],
   );
   return (
@@ -406,7 +421,7 @@ function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
 function ThemeDot({ theme, mode }: { theme: BrandingTheme; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }),
     [theme, mode, proto.railStep, proto.darkStrength, proto.topbarFixed],
   );
   return (
@@ -1786,7 +1801,7 @@ export function ContrastWarnings({
   const { proto, darkRoute } = useBranding();
   const summary = React.useMemo(
     () =>
-      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
+      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
       (force ? { title: "Some colors may be hard to read. Try a lighter or darker shade.", areas: "" } : null),
     [theme, proto.railStep, proto.darkStrength, proto.showRatio, proto.topbarFixed, proto.navSelected, proto.inkRule, darkRoute, force],
   );
@@ -1966,7 +1981,7 @@ function FineRow({
 function ThemeCodeField({ value, onChange, disabled }: ThemeFieldProps) {
   const uid = React.useId();
   const { proto } = useBranding();
-  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" };
+  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" };
   const code = React.useMemo(() => themeCode(value, opts), [value, opts.railStep, opts.darkStrength]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -2039,7 +2054,7 @@ function useFineColors({ value, onChange }: ThemeFieldProps) {
     // Without hand-set rail and top bar ink, so `derived` holds the readable defaults.
     const { railText: _a, railIcon: _b, topbarText: _c, topbarIcon: _d, ...extras } = value.extras ?? {};
     void [_a, _b, _c, _d];
-    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" });
+    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" });
   }, [value, mode, proto.railStep, proto.darkStrength]);
   const shown: Record<FineKey, string> = {
     sidebar: d.sidebar.bg,
@@ -2402,7 +2417,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const hasWarn =
     !isDefaultTheme(value) &&
     ((!!fixed && fixed.to === value) ||
-      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, false, summaryModes));
+      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, false, summaryModes));
   const warnTop = warnPlace === "top" ? warnings : null;
   const warnBottom = warnPlace === "bottom" ? warnings : null;
   const withWarn = (block: React.ReactNode) =>
@@ -2601,7 +2616,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
    */
   const navWarnBelow = proto.navWarn === "below";
   const navCandidate = (hex: string): BrandingTheme => ({ ...value, brand: hex, presetId: null, fine: brandFine(hex), extras: derivedStates });
-  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" };
+  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" };
   // Plain calculation, not a hook: the one-color layout returns earlier (Dec 11, 2026).
   const navFix = ((): string | null => {
     if (!hasWarn || (fixed && fixed.to === value)) return null;
@@ -3355,9 +3370,18 @@ function LookSwatches({ looks, look, disabled, onLook }: { looks: ReturnType<typ
  */
 /** The window gradient switch on its own, for the Themes footer's left end (proto gradientPlace "footer", Dec 14, 2026). */
 export function WindowGradientToggle({ value, onChange, disabled }: ThemeFieldProps) {
+  const proto = useBrandingOptional()?.proto;
+  // One line (Dec 14, 2026): what the gradient is made of. With accent reach
+  // "all" it ends in a shade of the accent; otherwise in a deeper sidebar tone.
+  // Names the color the way the Custom theme's field does (proto customColorLabel).
+  const main = { bg: "background color", brand: "brand color", theme: "theme color", base: "base color" }[proto?.customColorLabel ?? "theme"];
+  const tip = (proto?.accentReach ?? "all") === "all" ? `Blends the ${main} into the accent color.` : `Blends the ${main} into a deeper shade of it.`;
   return (
     <div className="flex items-center gap-[12px]">
-      <FieldLabel>Window gradient</FieldLabel>
+      <span className="flex items-center gap-[4px]">
+        <FieldLabel>Window gradient</FieldLabel>
+        <InfoTip text={tip} oneLine />
+      </span>
       <Switch label="Window gradient" checked={value.gradient} disabled={disabled} onChange={(g) => onChange({ ...value, gradient: g })} />
     </div>
   );
@@ -3367,7 +3391,9 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const uid = React.useId();
   const { proto } = useBranding();
   const mode = useModeFor(value);
-  const { shown } = useFineColors({ value, onChange });
+  const { shown, derived } = useFineColors({ value, onChange });
+  // Auto colors show live (proto customAutoShow "live", default, Dec 14, 2026).
+  const autoLive = (proto.customAutoShow ?? "live") === "live";
   const suggested = useLogoThemeSuggestions();
   // Logo color (Dec 14, 2026, proto logoColor): "custom" (default) keeps the presets as they are and puts the logo's color into Custom.
   const logoIntoCustom = (proto.logoColor ?? "custom") === "custom";
@@ -3393,6 +3419,8 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const topField = !(proto.topbarFixed ?? false) && (proto.topbarControl ?? "field") === "field";
   const matched = !topField && value.together;
   const accentField = proto.customAccentField ?? true;
+  // The one color field's label (proto customColorLabel, Dec 14, 2026): "Theme color" by default.
+  const mainLabel = { bg: "Background color", brand: "Brand color", theme: "Theme color", base: "Base color" }[proto.customColorLabel ?? "theme"];
   const lookAccent = (c: CustomColors) => (layout === "looks" && c.look ? looksFor(c)[c.look].accent : null);
   const build = (c: CustomColors): BrandingTheme => {
     const base = value.fine ?? {};
@@ -3491,20 +3519,21 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       {isCustom ? <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" /> : null}
     </button>
   );
-  type FieldDef = { key: string; name: string; v: string | null; optional: boolean; placeholder?: string; against?: { color: string; min: number; flag: boolean }; set: (h: string | null) => void; info?: string; trailing?: React.ReactNode; after?: React.ReactNode };
+  type FieldDef = { key: string; name: string; v: string | null; optional: boolean; placeholder?: string; against?: { color: string; min: number; flag: boolean }; set: (h: string | null) => void; info?: string; trailing?: React.ReactNode; after?: React.ReactNode; auto?: string };
   const inkDefs: FieldDef[] = oneInk
-    ? [{ key: "text", name: "Text and icons", v: stash.text ?? null, optional: true, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined, icon: undefined }) }]
+    ? [{ key: "text", name: "Text and icons", v: stash.text ?? null, optional: true, auto: derived.sidebar.fg, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined, icon: undefined }) }]
     : [
-        { key: "text", name: "Text color", v: stash.text ?? null, optional: true, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined }) },
-        { key: "icon", name: "Icon color", v: stash.icon ?? null, optional: true, against: { color: stash.bg, min: 3, flag: true }, set: (h) => edit({ icon: h ?? undefined }) },
+        { key: "text", name: "Text color", v: stash.text ?? null, optional: true, auto: derived.sidebar.fg, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined }) },
+        { key: "icon", name: "Icon color", v: stash.icon ?? null, optional: true, auto: derived.sidebar.muted, against: { color: stash.bg, min: 3, flag: true }, set: (h) => edit({ icon: h ?? undefined }) },
       ];
   const autoAccent = lookAccent(stash) ?? shown.accent;
-  // One line, about the new navigation only for now; it widens to the whole platform with dark mode.
-  const accentDef: FieldDef = { key: "accent", name: "Accent", info: "Highlight color for the new navigation.", v: stash.accent ?? null, optional: true, placeholder: autoAccent.toUpperCase(), against: { color: stash.bg, min: 3, flag: true }, set: (h) => edit({ accent: h ?? undefined }) };
+  // One line (Dec 14, 2026): what the accent paints, with no scope named, so it
+  // still holds when dark mode takes it platform-wide.
+  const accentDef: FieldDef = { key: "accent", name: "Accent", info: `A complementary color used with the ${(sepBrand ? "Brand color" : mainLabel).toLowerCase()}.`, v: stash.accent ?? null, optional: true, placeholder: autoAccent.toUpperCase(), auto: derived.accent, against: { color: stash.bg, min: 3, flag: true }, set: (h) => edit({ accent: h ?? undefined }) };
   const baseColor = stash.base ?? stash.bg;
   const baseDef: FieldDef = {
     key: "base",
-    name: sepBrand ? "Brand color" : "Background color",
+    name: sepBrand ? "Brand color" : mainLabel,
     v: baseColor,
     optional: false,
     set: (h) => h && editBase(h),
@@ -3535,6 +3564,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       inset
       disabled={disabled}
       {...(f.trailing ? { trailing: f.trailing } : {})}
+      {...(f.auto && autoLive ? { auto: f.auto } : {})}
       onChange={(h) => f.set(h)}
     />
   );
@@ -3543,7 +3573,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const card = layout === "looks" && lookUi === "card" ? (
     <ColorLooksCard
       id={`${uid}-base`}
-      title={sepBrand ? "Brand color" : "Background color"}
+      title={sepBrand ? "Brand color" : mainLabel}
       color={cardColor}
       looks={looks}
       look={stash.look ?? null}
@@ -3554,12 +3584,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     />
   ) : null;
   // Same label treatment as Font size (Dec 14, 2026): the label above, then the control.
-  const gradient = (
-    <div className="flex items-center gap-[12px]">
-      <FieldLabel>Window gradient</FieldLabel>
-      <Switch label="Window gradient" checked={value.gradient} disabled={disabled} onChange={(g) => onChange({ ...value, gradient: g })} />
-    </div>
-  );
+  const gradient = <WindowGradientToggle value={value} onChange={onChange} disabled={disabled} />;
   // Label left, field right (Dec 14, 2026), the label in the same style as Font size's.
   // One grid for all three, so the labels take only the width they need and the fields line up.
   const sideBySide = (
@@ -3571,7 +3596,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
           {f.info ? (
             <span className="flex items-center gap-[4px]">
               <FieldLabel htmlFor={`${uid}-${f.key}`}>{f.name}</FieldLabel>
-              <InfoTip text={f.info} />
+              <InfoTip text={f.info} oneLine />
             </span>
           ) : (
             <FieldLabel htmlFor={`${uid}-${f.key}`}>{f.name}</FieldLabel>
@@ -3590,7 +3615,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
    */
   const { darkRoute } = useBranding();
   const tagged = fieldDefs.some((f) => f.v && f.against && inlineFixFor(f.v, f.against) !== null);
-  const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, false, darkRoute ? ["light", "dark"] : ["light"]);
+  const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, false, darkRoute ? ["light", "dark"] : ["light"]);
   const warning = isCustom && (tagged || failing) ? <ContrastWarnings theme={value} showPass={false} force /> : null;
   const gradientBelow = gradientPlace === "below" ? gradient : null;
   const gradientWithCustom = gradientPlace === "custom" ? gradient : null;

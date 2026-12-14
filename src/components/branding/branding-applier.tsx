@@ -241,7 +241,7 @@ export function useLiveChrome(): LiveChrome {
   const mode = useModeFor(resolved(live));
   const { railStep, darkStrength } = proto;
   const topbarFixed = proto.topbarFixed ?? false;
-  const selected = proto.navSelected ?? "white";
+  const selected = proto.navSelected ?? "solid";
   const ink = proto.inkRule ?? "white3";
   // Dec 14, 2026: accent reach "all" also ends the window gradient in an accent shade.
   const accentGradient = (proto.accentReach ?? "all") === "all";
@@ -514,6 +514,7 @@ export function BrandingApplier(): null {
       delete root.dataset.brandingTopbar;
       delete root.dataset.accentReach;
       delete root.dataset.railAvatarFlip;
+      delete root.dataset.askBorder;
     };
     if (!chrome) {
       clear();
@@ -540,6 +541,8 @@ export function BrandingApplier(): null {
     // inactive avatars into white tiles with gray-700 initials (branding.css).
     if ((proto.railAvatarFlip ?? true) && chrome.rail.fg.toLowerCase() === "#ffffff") root.dataset.railAvatarFlip = "on";
     else delete root.dataset.railAvatarFlip;
+    // Dec 14, 2026 (proto askAiBorder): Ask AI's ring takes the top bar's icon color.
+    root.dataset.askBorder = proto.askAiBorder ?? "icon";
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
@@ -551,7 +554,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and

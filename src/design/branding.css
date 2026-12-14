@@ -790,3 +790,17 @@
 :root[data-branding="on"][data-rail-avatar-flip="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) text {
   fill: #344054;
 }
+
+/*
+ * Ask AI border (Dec 14, 2026, proto askAiBorder). On a themed top bar the
+ * Ask AI pill's ring (and the top bar search field's, which shares the token)
+ * takes the top bar's icon color, so it changes with the theme the way the
+ * phone, rocket, and bell icons do. "soft" is half of it; "line" keeps the
+ * earlier faint hairline. A plain top bar is left alone.
+ */
+:root[data-branding="on"][data-branding="on"][data-ask-border="icon"]:not([data-branding-topbar="plain"]) [data-header-theme] {
+  --hdr-entry-border: var(--hdr-fg-muted) !important;
+}
+:root[data-branding="on"][data-branding="on"][data-ask-border="soft"]:not([data-branding-topbar="plain"]) [data-header-theme] {
+  --hdr-entry-border: color-mix(in srgb, var(--hdr-fg-muted) 50%, transparent) !important;
+}

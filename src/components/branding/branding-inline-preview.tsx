@@ -63,7 +63,7 @@ export function BrandingInlinePreview({
   const { proto } = useBranding();
   const [state, setState] = React.useState<PreviewState>("default");
   const c = React.useMemo(
-    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }),
     [theme, mode, proto.railStep, proto.darkStrength],
   );
   const { rail, sidebar, topbar } = c;

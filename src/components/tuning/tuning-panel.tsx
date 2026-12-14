@@ -4901,6 +4901,24 @@ function BrandingSection({
                   format={(v) => (v === "one" ? "One color" : "Separate")}
                   keywords={`custom colors custom theme custom theme text icon color merged one separate ink ${kw}`}
                 />
+                {(proto.customLayout ?? "looks") === "looks" && (proto.customBrand ?? "merged") === "merged" ? (
+                  <Segmented
+                    label="Color field label"
+                    options={["theme", "bg", "brand", "base"] as const}
+                    value={proto.customColorLabel ?? "theme"}
+                    onChange={(v: "theme" | "bg" | "brand" | "base") => setProto({ customColorLabel: v })}
+                    format={(v) => (v === "theme" ? "Theme color" : v === "bg" ? "Background color" : v === "brand" ? "Brand color" : "Base color")}
+                    keywords={`custom colors custom theme color field label name background bg brand theme base color ${kw}`}
+                  />
+                ) : null}
+                <Segmented
+                  label="Auto colors show"
+                  options={["live", "placeholder"] as const}
+                  value={proto.customAutoShow ?? "live"}
+                  onChange={(v: "live" | "placeholder") => setProto({ customAutoShow: v })}
+                  format={(v) => (v === "live" ? "Live color, Auto tag" : "Grayed placeholder")}
+                  keywords={`custom colors custom theme auto automatic text icons accent live color placeholder disabled hatched ${kw}`}
+                />
                 {(proto.customLayout ?? "looks") === "looks" ? (
                   <Toggle
                     label="Accent field"
@@ -4966,7 +4984,7 @@ function BrandingSection({
               <Segmented
                 label="Selected row on themes"
                 options={["white", "tint", "solid"] as const}
-                value={proto.navSelected ?? "white"}
+                value={proto.navSelected ?? "solid"}
                 onChange={(v: "white" | "tint" | "solid") => setProto({ navSelected: v })}
                 format={(v) => (v === "white" ? "White, gray text" : v === "tint" ? "Theme tint" : "Accent color, white text")}
                 keywords={`custom colors custom theme selected row active item white gray text icon tint accent brand color solid fill exact theme themes sidebar nav ${kw}`}
@@ -5130,6 +5148,16 @@ function BrandingSection({
                 keywords={`top bar header color colors fixed plain white theme topbar keeps platform color sidebar floats page lies flat ${kw}`}
               />
               <Note>On: themes color only the sidebar and rail; the top bar keeps the platform color. The gap beside the sidebar takes its color, and the breadcrumb steps in from it. Off: themes and Advanced can color the top bar.</Note>
+              {!(proto.topbarFixed ?? false) ? (
+                <Segmented
+                  label="Ask AI border on themes"
+                  options={["icon", "soft", "line"] as const}
+                  value={proto.askAiBorder ?? "icon"}
+                  onChange={(v: "icon" | "soft" | "line") => setProto({ askAiBorder: v })}
+                  format={(v) => (v === "icon" ? "Top bar icon color" : v === "soft" ? "Half of it" : "Faint line")}
+                  keywords={`custom colors custom theme ask ai border ring outline top bar icon color search field theme ${kw}`}
+                />
+              ) : null}
               {(proto.topbarFixed ?? false) ? (
                 <>
                   <Toggle

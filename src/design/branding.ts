@@ -1130,7 +1130,7 @@ export interface BrandingProto {
    * the tile keeps its light-sidebar colors.
    */
   avatarFlip?: boolean;
-  /** Selected row on themes (Dec 14, 2026): the platform's "white" plate with gray ink (default), the accent "tint", or the "solid" accent itself, with white text and icons when it is dark enough. */
+  /** Selected row on themes (Dec 14, 2026): the "solid" accent itself, with white text and icons when it is dark enough (default since Dec 14), the platform's "white" plate with gray ink, or the accent "tint". The rail never takes "solid": it falls back to "white". */
   navSelected?: "white" | "tint" | "solid";
   /** When nav text and icons turn white (Dec 14, 2026): from 3:1 ("white3", default, and 3:1 then passes), or whichever reads better ("best", the earlier rule). */
   inkRule?: InkRule;
@@ -1152,6 +1152,12 @@ export interface BrandingProto {
   customLookShow?: "always" | "picked";
   /** The Custom theme's Accent field (Dec 14, 2026): shown (default) or hidden, with the accent left automatic. */
   customAccentField?: boolean;
+  /** Ask AI's (and the top bar search's) border on a themed top bar (Dec 14, 2026): the top bar's "icon" color (default), a "soft" half of it, or the earlier faint "line". */
+  askAiBorder?: "icon" | "soft" | "line";
+  /** The Custom theme's color field label (Dec 14, 2026): "theme" (Theme color, default), "bg" (Background color), "brand" (Brand color), or "base" (Base color). */
+  customColorLabel?: "bg" | "brand" | "theme" | "base";
+  /** Automatic Custom theme fields (Text and icons, Accent) (Dec 14, 2026): "live" (default) shows the color in use, with an Auto tag; "placeholder" is the earlier hatched, grayed look. */
+  customAutoShow?: "live" | "placeholder";
   /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow", default), or keep what was set ("keep"). */
   customOnTheme?: "follow" | "keep";
   /** A logo's color: prefills Custom ("custom", default) or adds logo themes to the presets ("preset", the earlier way). */
@@ -1414,7 +1420,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customSpace: "resize",
   gradientPlace: "below",
   avatarFlip: true,
-  navSelected: "white",
+  navSelected: "solid",
   inkRule: "white3",
   railAvatarFlip: true,
   themeHeadings: true,
@@ -1425,6 +1431,9 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customLookUi: "inField",
   customLookShow: "always",
   customAccentField: true,
+  askAiBorder: "icon",
+  customColorLabel: "theme",
+  customAutoShow: "live",
   customOnTheme: "follow",
   navWidget: false,
   navWidgetEdge: "line",
@@ -1781,11 +1790,15 @@ export function deriveChrome(
   const ex = theme.extras ?? {};
   const own = (t: SurfaceTokens, text?: string, icon?: string): SurfaceTokens =>
     text || icon ? { ...t, ...(text ? { fg: text, ink: text } : {}), ...(icon ? { muted: icon, subtle: icon } : {}) } : t;
-  const rail = own(tokensFor(railBg, accent, mode, opts.selected, opts.ink), ex.railText, ex.railIcon);
+  // Solid accent is for the sidebar's rows only (Dec 14, 2026): on the rail it
+  // filled the selected avatar's plate and the account switcher's current row,
+  // which read as a mess. The rail and top bar keep the white plate.
+  const otherSel = opts.selected === "solid" ? "white" : opts.selected;
+  const rail = own(tokensFor(railBg, accent, mode, otherSel, opts.ink), ex.railText, ex.railIcon);
   const sidebar = tokensFor(sidebarBg, accent, mode, opts.selected, opts.ink);
   const plainTop = opts.topbarFixed ?? false;
   // A plain top bar ignores hand-set top bar ink too: it is the platform's bar.
-  const topbar = plainTop ? tokensFor(topbarBg, accent, mode, opts.selected, opts.ink) : own(tokensFor(topbarBg, accent, mode, opts.selected, opts.ink), ex.topbarText, ex.topbarIcon);
+  const topbar = plainTop ? tokensFor(topbarBg, accent, mode, otherSel, opts.ink) : own(tokensFor(topbarBg, accent, mode, otherSel, opts.ink), ex.topbarText, ex.topbarIcon);
 
   const issues: ContrastIssue[] = [];
   // Checked as painted (Dec 8, 2026): hand-set item colors count, so a fix clears its warning.
