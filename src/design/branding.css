@@ -773,3 +773,20 @@
   margin: 0 !important;
   border-radius: 0 !important;
 }
+
+/*
+ * Rail avatar flip (Dec 14, 2026, proto railAvatarFlip, default on). When the
+ * rail's ink turns white, the inactive initials tiles stop being gray washes
+ * (which sink into a mid-dark rail) and become white tiles with a short gray
+ * gradient and gray-700 initials, the way the nav's own ink flips. Hover still
+ * brings the account's own color back. Glyph and uploaded marks are left alone.
+ */
+:root[data-branding="on"][data-rail-avatar-flip="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) stop:first-child {
+  stop-color: #ffffff;
+}
+:root[data-branding="on"][data-rail-avatar-flip="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) stop:last-child {
+  stop-color: #e4e7ec;
+}
+:root[data-branding="on"][data-rail-avatar-flip="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) text {
+  fill: #344054;
+}

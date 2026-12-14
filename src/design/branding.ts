@@ -117,6 +117,8 @@ export interface BrandingTheme {
 /** Custom theme colors (Dec 14, 2026): hover and selected follow these. */
 export interface CustomColors {
   bg: string;
+  /** Soft for this color (Dec 14, 2026): the color already in view when Custom opens (a theme's background, or the logo's soft tint); unset = a soft tint of the brand. */
+  soft?: string;
   /** Unset: worked out from the background. */
   text?: string;
   icon?: string;
@@ -1130,6 +1132,10 @@ export interface BrandingProto {
   avatarFlip?: boolean;
   /** Selected row on themes (Dec 14, 2026): the platform's "white" plate with gray ink (default), the accent "tint", or the "solid" accent itself, with white text and icons when it is dark enough. */
   navSelected?: "white" | "tint" | "solid";
+  /** When nav text and icons turn white (Dec 14, 2026): from 3:1 ("white3", default, and 3:1 then passes), or whichever reads better ("best", the earlier rule). */
+  inkRule?: InkRule;
+  /** Inactive rail avatars on a sidebar with white text (Dec 14, 2026): a white gradient with gray-700 initials (default on), or the gray wash. */
+  railAvatarFlip?: boolean;
   /** "Themes" and "Custom theme" headings over the two columns of the Custom tile layout (Dec 14, 2026), on by default. */
   themeHeadings?: boolean;
   /** Custom theme layout (Dec 14, 2026): "looks" = a color card with Soft and Bold, then Text and icons and Accent (default); "fields" = Background, Text, and Icon rows (the earlier layout). */
@@ -1142,6 +1148,8 @@ export interface BrandingProto {
   customClosable?: boolean;
   /** How Soft and Bold show once a color is picked (Dec 14, 2026): chips under the field ("row", default), swatches inside the field, the color card, or not at all. */
   customLookUi?: "row" | "inField" | "card" | "off";
+  /** When Soft and Bold show (Dec 14, 2026): "always" (default), with Soft selected from the start, or once a color is "picked" (the earlier rule). */
+  customLookShow?: "always" | "picked";
   /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow", default), or keep what was set ("keep"). */
   customOnTheme?: "follow" | "keep";
   /** A logo's color: prefills Custom ("custom", default) or adds logo themes to the presets ("preset", the earlier way). */
@@ -1405,12 +1413,15 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   gradientPlace: "below",
   avatarFlip: true,
   navSelected: "white",
+  inkRule: "white3",
+  railAvatarFlip: true,
   themeHeadings: true,
   customLayout: "looks",
   customBrand: "merged",
   customInk: "one",
   customClosable: true,
-  customLookUi: "row",
+  customLookUi: "inField",
+  customLookShow: "always",
   customOnTheme: "follow",
   navWidget: false,
   navWidgetEdge: "line",
@@ -1555,6 +1566,15 @@ export const WHITE = "#ffffff";
 export const readableOn = (bg: string) => (contrast(WHITE, bg) >= contrast(INK, bg) ? WHITE : INK);
 
 export const isLightSurface = (bg: string) => luminance(bg) > 0.4;
+/**
+ * Nav ink on a background (Dec 14, 2026, proto inkRule). "white3" (default):
+ * white text and icons once white reaches 3:1, so a mid-dark brand color gets
+ * the white ink people expect; "best": whichever of white or dark reads better.
+ */
+export type InkRule = "white3" | "best";
+export const inkOn = (bg: string, rule: InkRule = "white3") => (rule === "white3" && contrast(WHITE, bg) >= 3 ? WHITE : readableOn(bg));
+/** The text contrast a surface must reach: 3:1 when white was picked by the "white3" rule, else 4.5:1. */
+const textMin = (fg: string, rule: InkRule) => (rule === "white3" && fg.toLowerCase() === WHITE ? 3 : 4.5);
 
 const RAMP_STEPS: readonly [number, number][] = [
   [25, 98], [50, 96], [100, 92], [200, 84], [300, 74], [400, 64],
@@ -1628,6 +1648,8 @@ export interface DeriveOptions {
   topbarFixed?: boolean;
   /** Selected row on a light theme (Dec 14, 2026, proto navSelected): "white" plate with the platform's gray ink, or the accent "tint". Unset = tint. */
   selected?: "white" | "tint" | "solid";
+  /** Nav ink rule (Dec 14, 2026, proto inkRule). Unset = "white3". */
+  ink?: InkRule;
   /** The window gradient ends in a shade of the accent, not a deeper sidebar tone (Dec 14, 2026, proto accentReach "all"). Unset = false. */
   accentGradient?: boolean;
 }
@@ -1668,8 +1690,8 @@ export function accentFor(theme: BrandingTheme, mode: Mode): string {
   return l < 55 ? fromHsl(h, Math.min(s, 90), 62) : base;
 }
 
-function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "tint" | "solid" = "tint"): SurfaceTokens {
-  const fg = readableOn(bg);
+function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "tint" | "solid" = "tint", ink: InkRule = "white3"): SurfaceTokens {
+  const fg = inkOn(bg, ink);
   const light = isLightSurface(bg);
   // Dec 14, 2026 (proto navSelected "white", default): on a light theme the
   // selected row is the platform's own white plate with its gray-900 text and
@@ -1684,7 +1706,13 @@ function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "
   // accent too close to the sidebar falls back to the tint, or the row vanishes.
   const solid = selected === "solid" && contrast(accent, bg) >= 1.3;
   const solidDark = solid && contrast(WHITE, accent) >= 4.5;
-  const selBg = solid ? accent : white ? WHITE : light ? mix(accent, bg, 0.12) : mix(fg, bg, 0.16);
+  // A lift toward the ink on a mid-tone color can sink that ink below its own
+  // bar (Dec 14, 2026): the plate goes the other way there instead (a shade
+  // deeper under white text, a shade lighter under dark text).
+  const lift = mix(fg, bg, 0.16);
+  const away = mix(fg.toLowerCase() === WHITE ? INK : WHITE, bg, 0.16);
+  const liftOk = contrast(fg, lift) >= textMin(fg, ink);
+  const selBg = solid ? accent : white ? WHITE : light ? mix(accent, bg, 0.12) : liftOk ? lift : away;
   const selFg = solid ? (solidDark ? WHITE : "#101828") : white ? "#101828" : light ? accent : fg;
   const [h, s] = toHsl(bg);
   const tooltipBg = mode === "light" ? fromHsl(h, Math.min(s, 30), 13) : fromHsl(h, Math.min(s, 20), 92);
@@ -1733,7 +1761,7 @@ export function deriveChrome(
     topbarBg = sidebarBg;
     railBg = pick("rail") ?? sidebarBg;
     if (!pick("rail") && opts.railStep === "step") {
-      const fg = readableOn(railBg);
+      const fg = inkOn(railBg, opts.ink);
       // One step toward the text colour: darker on a light rail, lighter on a dark one.
       railBg = isLightSurface(railBg) ? mix(INK, railBg, 0.04) : mix(fg, railBg, 0.06);
     }
@@ -1750,11 +1778,11 @@ export function deriveChrome(
   const ex = theme.extras ?? {};
   const own = (t: SurfaceTokens, text?: string, icon?: string): SurfaceTokens =>
     text || icon ? { ...t, ...(text ? { fg: text, ink: text } : {}), ...(icon ? { muted: icon, subtle: icon } : {}) } : t;
-  const rail = own(tokensFor(railBg, accent, mode, opts.selected), ex.railText, ex.railIcon);
-  const sidebar = tokensFor(sidebarBg, accent, mode, opts.selected);
+  const rail = own(tokensFor(railBg, accent, mode, opts.selected, opts.ink), ex.railText, ex.railIcon);
+  const sidebar = tokensFor(sidebarBg, accent, mode, opts.selected, opts.ink);
   const plainTop = opts.topbarFixed ?? false;
   // A plain top bar ignores hand-set top bar ink too: it is the platform's bar.
-  const topbar = plainTop ? tokensFor(topbarBg, accent, mode, opts.selected) : own(tokensFor(topbarBg, accent, mode, opts.selected), ex.topbarText, ex.topbarIcon);
+  const topbar = plainTop ? tokensFor(topbarBg, accent, mode, opts.selected, opts.ink) : own(tokensFor(topbarBg, accent, mode, opts.selected, opts.ink), ex.topbarText, ex.topbarIcon);
 
   const issues: ContrastIssue[] = [];
   // Checked as painted (Dec 8, 2026): hand-set item colors count, so a fix clears its warning.
@@ -1767,10 +1795,13 @@ export function deriveChrome(
   // A plain top bar isn't the agency's to fix, so it never warns.
   const checked = plainTop ? ([["rail", rail], ["sidebar", sidebarSeen]] as const) : ([["rail", rail], ["sidebar", sidebarSeen], ["topbar", topbar]] as const);
   for (const [k, t] of checked) {
+    const rule = opts.ink ?? "white3";
     const text = contrast(t.fg, t.bg);
-    if (text < 4.5) issues.push({ surface: k, what: "text", ratio: text, min: 4.5 });
+    const tMin = textMin(t.fg, rule);
+    if (text < tMin) issues.push({ surface: k, what: "text", ratio: text, min: tMin });
     const sel = contrast(t.selFg, t.selBg);
-    if (sel < 4.5) issues.push({ surface: k, what: "selected", ratio: sel, min: 4.5 });
+    const sMin = textMin(t.selFg, rule);
+    if (sel < sMin) issues.push({ surface: k, what: "selected", ratio: sel, min: sMin });
     const acc = contrast(accent, t.bg);
     if (acc < 3) issues.push({ surface: k, what: "accent", ratio: acc, min: 3 });
   }

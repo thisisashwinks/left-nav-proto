@@ -4867,10 +4867,20 @@ function BrandingSection({
                   <Segmented
                     label="Soft and Bold"
                     options={["row", "inField", "card", "off"] as const}
-                    value={proto.customLookUi ?? "row"}
+                    value={proto.customLookUi ?? "inField"}
                     onChange={(v: "row" | "inField" | "card" | "off") => setProto({ customLookUi: v })}
                     format={(v) => (v === "row" ? "Chips under the color" : v === "inField" ? "Inside the field" : v === "card" ? "Color card" : "Off")}
-                    keywords={`custom colors custom theme custom theme soft bold looks chips card swatches original background color ${kw}`}
+                    keywords={`custom colors custom theme custom theme soft bold looks chips card swatches background color ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "looks") === "looks" && (proto.customLookUi ?? "inField") !== "off" ? (
+                  <Segmented
+                    label="Soft and Bold show"
+                    options={["always", "picked"] as const}
+                    value={proto.customLookShow ?? "always"}
+                    onChange={(v: "always" | "picked") => setProto({ customLookShow: v })}
+                    format={(v) => (v === "always" ? "Always, Soft selected" : "Once a color is picked")}
+                    keywords={`custom colors custom theme soft bold looks show always picked hidden default selected ${kw}`}
                   />
                 ) : null}
                 {(proto.customLayout ?? "looks") === "looks" ? (
@@ -4923,7 +4933,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme custom colors close collapse open panel column edit ${kw}`}
                   />
                 ) : null}
-                <Note>Color with Soft and Bold: the background color, with Soft (a pale tint) and Bold (a softer mid-tone) offered once a color is picked; Original keeps it as picked. Then Text and icons and Accent, each on Auto until set. Custom colors stay open and editable when another theme is picked, and editing one selects Custom again. Accent reaches Everything: selected, buttons, badges, Launchpad, and the gradient&apos;s shade.</Note>
+                <Note>Color with Soft and Bold: the background color, with Soft and Bold inside the field. Soft is selected from the start and is the color already in view (a theme&apos;s background, or the logo&apos;s soft tint); Bold is a softer mid-tone of the brand. Picking either puts its color in the field; typing any other color clears both, and they are then made from it. Then Text and icons and Accent, each on Auto until set. Custom colors stay open and editable when another theme is picked, and editing one selects Custom again. Accent reaches Everything: selected, buttons, badges, Launchpad, and the gradient&apos;s shade.</Note>
               </>) : null}
               {(proto.themeCustom ?? "tile") === "tile" ? (
                 <Segmented
@@ -4967,7 +4977,21 @@ function BrandingSection({
                 onChange={(v: boolean) => setProto({ avatarFlip: v })}
                 keywords={`avatar tile initials flip dark sidebar white text gradient agency rail ${kw}`}
               />
-              <Note>When the sidebar turns dark and its text goes white, the agency avatar&apos;s tile and initials flip with it.</Note>
+              <Toggle
+                label="Inactive rail avatars flip with white text"
+                checked={proto.railAvatarFlip ?? true}
+                onChange={(v: boolean) => setProto({ railAvatarFlip: v })}
+                keywords={`custom colors custom theme avatar rail sub-account inactive grayscale gray flip white gradient gray 700 initials dark sidebar ${kw}`}
+              />
+              <Segmented
+                label="Nav text turns white"
+                options={["white3", "best"] as const}
+                value={proto.inkRule ?? "white3"}
+                onChange={(v: "white3" | "best") => setProto({ inkRule: v })}
+                format={(v) => (v === "white3" ? "From 3:1, no warning" : "Whichever reads better")}
+                keywords={`custom colors custom theme text icon color white dark ink flip contrast warning 3:1 4.5:1 auto sidebar ${kw}`}
+              />
+              <Note>When the sidebar turns dark and its text goes white, the agency avatar&apos;s tile and initials flip with it, and inactive sub-account avatars become white tiles with gray-700 initials (their color comes back on hover). Nav text turns white from 3:1 by default, and 3:1 then counts as passing; &ldquo;Whichever reads better&rdquo; is the earlier rule (white only when it beats dark text).</Note>
               <Note>Custom tile (default): 5 themes and Custom, 2 rows; Custom opens Background, Text, and Icon color beside them, and they stay when a theme is picked. Dropdown: every theme, then Custom colors in one row. The window gradient works with every theme. Both drop Advanced&apos;s Colors tab and Reset colors. Advanced Colors tab: the earlier layout, with the options below.</Note>
               {(proto.themeCustom ?? "tile") === "off" ? (<>
               <Toggle

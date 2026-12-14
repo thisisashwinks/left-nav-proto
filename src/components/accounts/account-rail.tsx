@@ -11,7 +11,6 @@ import {
   deriveChrome,
   fromHsl,
   isDefaultTheme,
-  isLightSurface,
   minimalTheme,
   resolveTheme,
   toHsl,
@@ -1607,8 +1606,9 @@ export function useRailAgency(agency: Account): Account {
   const darkChrome = React.useMemo(() => {
     if (!flipTheme || isDefaultTheme(flipTheme) || !brandingCtx) return null;
     const p = brandingCtx.proto;
-    const c = deriveChrome(flipTheme, flipMode, { railStep: p.railStep, darkStrength: p.darkStrength });
-    return isLightSurface(c.sidebar.bg) ? null : { rail: c.rail.bg };
+    const c = deriveChrome(flipTheme, flipMode, { railStep: p.railStep, darkStrength: p.darkStrength, ink: p.inkRule ?? "white3" });
+    // Flips with the ink (Dec 14, 2026): white rail text, not only a dark surface.
+    return c.rail.fg.toLowerCase() === "#ffffff" ? { rail: c.rail.bg } : null;
   }, [flipTheme, flipMode, brandingCtx]);
   const brandedAgency = React.useMemo(() => {
     const l = baseAgency.logo;
@@ -6554,6 +6554,7 @@ function RailRow({
           <span
             aria-hidden={undefined}
             data-rail-mark=""
+            {...(!selected && !listShape && !spotlit ? { "data-rail-dim": "" } : {})}
             style={zoom === 1 ? undefined : { transform: `scale(${zoom})` }}
             className={cn(
               "flex shrink-0 origin-center transition-[transform,filter] duration-[var(--dur-dock)] ease-[var(--ease-out)]",

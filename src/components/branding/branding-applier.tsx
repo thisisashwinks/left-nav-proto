@@ -242,13 +242,14 @@ export function useLiveChrome(): LiveChrome {
   const { railStep, darkStrength } = proto;
   const topbarFixed = proto.topbarFixed ?? false;
   const selected = proto.navSelected ?? "white";
+  const ink = proto.inkRule ?? "white3";
   // Dec 14, 2026: accent reach "all" also ends the window gradient in an accent shade.
   const accentGradient = (proto.accentReach ?? "all") === "all";
   return React.useMemo(() => {
     const theme = resolved(live);
     const chrome = isDefaultTheme(theme)
       ? null
-      : deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected, accentGradient });
+      : deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected, ink, accentGradient });
     return {
       accountId: activeThemeAccount,
       theme,
@@ -257,7 +258,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, accentGradient, minimal, keepGradient, keepMode]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, ink, accentGradient, minimal, keepGradient, keepMode]);
 }
 
 /**
@@ -512,6 +513,7 @@ export function BrandingApplier(): null {
       delete root.dataset.brandingFont;
       delete root.dataset.brandingTopbar;
       delete root.dataset.accentReach;
+      delete root.dataset.railAvatarFlip;
     };
     if (!chrome) {
       clear();
@@ -534,6 +536,10 @@ export function BrandingApplier(): null {
     // Dec 14, 2026 (proto accentReach): "all" lets the accent reach the Launchpad
     // mark and the nav's count badges too (branding.css "Accent reach").
     root.dataset.accentReach = proto.accentReach ?? "all";
+    // Dec 14, 2026 (proto railAvatarFlip): a rail with white ink turns its
+    // inactive avatars into white tiles with gray-700 initials (branding.css).
+    if ((proto.railAvatarFlip ?? true) && chrome.rail.fg.toLowerCase() === "#ffffff") root.dataset.railAvatarFlip = "on";
+    else delete root.dataset.railAvatarFlip;
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
@@ -545,7 +551,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and

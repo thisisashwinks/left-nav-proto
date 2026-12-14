@@ -390,7 +390,7 @@ function HexField({
 function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" }),
+    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
     [preset, mode, proto.railStep, proto.darkStrength],
   );
   return (
@@ -406,7 +406,7 @@ function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
 function ThemeDot({ theme, mode }: { theme: BrandingTheme; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" }),
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
     [theme, mode, proto.railStep, proto.darkStrength, proto.topbarFixed],
   );
   return (
@@ -1786,9 +1786,9 @@ export function ContrastWarnings({
   const { proto, darkRoute } = useBranding();
   const summary = React.useMemo(
     () =>
-      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
+      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
       (force ? { title: "Some colors may be hard to read. Try a lighter or darker shade.", areas: "" } : null),
-    [theme, proto.railStep, proto.darkStrength, proto.showRatio, proto.topbarFixed, proto.navSelected, darkRoute, force],
+    [theme, proto.railStep, proto.darkStrength, proto.showRatio, proto.topbarFixed, proto.navSelected, proto.inkRule, darkRoute, force],
   );
 
   if (!summary) {
@@ -1966,7 +1966,7 @@ function FineRow({
 function ThemeCodeField({ value, onChange, disabled }: ThemeFieldProps) {
   const uid = React.useId();
   const { proto } = useBranding();
-  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" };
+  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" };
   const code = React.useMemo(() => themeCode(value, opts), [value, opts.railStep, opts.darkStrength]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -2039,7 +2039,7 @@ function useFineColors({ value, onChange }: ThemeFieldProps) {
     // Without hand-set rail and top bar ink, so `derived` holds the readable defaults.
     const { railText: _a, railIcon: _b, topbarText: _c, topbarIcon: _d, ...extras } = value.extras ?? {};
     void [_a, _b, _c, _d];
-    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" });
+    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" });
   }, [value, mode, proto.railStep, proto.darkStrength]);
   const shown: Record<FineKey, string> = {
     sidebar: d.sidebar.bg,
@@ -2402,7 +2402,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const hasWarn =
     !isDefaultTheme(value) &&
     ((!!fixed && fixed.to === value) ||
-      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" }, false, summaryModes));
+      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, false, summaryModes));
   const warnTop = warnPlace === "top" ? warnings : null;
   const warnBottom = warnPlace === "bottom" ? warnings : null;
   const withWarn = (block: React.ReactNode) =>
@@ -2601,7 +2601,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
    */
   const navWarnBelow = proto.navWarn === "below";
   const navCandidate = (hex: string): BrandingTheme => ({ ...value, brand: hex, presetId: null, fine: brandFine(hex), extras: derivedStates });
-  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" };
+  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" };
   // Plain calculation, not a hook: the one-color layout returns earlier (Dec 11, 2026).
   const navFix = ((): string | null => {
     if (!hasWarn || (fixed && fixed.to === value)) return null;
@@ -3203,16 +3203,35 @@ function withoutColorExtras(x: ThemeExtras | undefined): ThemeExtras {
 
 const LOOK_NAMES: Record<CustomLook, string> = { soft: "Soft", bold: "Bold" };
 
+/** The color the looks are made from: the brand (logo, theme, or typed color). */
+const lookSource = (c: CustomColors) => c.brand ?? c.base ?? c.bg;
+/**
+ * Soft and Bold for a custom color (Dec 14, 2026). Soft is the color already in
+ * view when Custom opened (a theme's background, the logo's soft tint), so it is
+ * selected from the start with nothing changed; after a typed color it is that
+ * color's soft tint. Bold is always the source's softened mid-tone.
+ */
+function looksFor(c: CustomColors): Record<CustomLook, { bg: string; accent: string | null }> {
+  const src = lookSource(c);
+  const softBg = c.soft ?? customLook(src, "soft").bg;
+  const softAccent = customLook(src, "soft").accent;
+  return {
+    soft: { bg: softBg, accent: c.soft && !c.picked ? null : contrast(softAccent, softBg) >= 3 ? softAccent : null },
+    bold: customLook(src, "bold"),
+  };
+}
+
 /**
  * The color card (Dec 14, 2026): one color, and the looks made from it as
  * small sidebar previews beside it. The looks come from CUSTOM_LOOKS, so a
  * dark-mode "Deep" slots in without a new layout. No look picked yet means
  * nothing has been applied from it.
  */
-function ColorLooksCard({ id, title, color, look, disabled, onColor, onLook, showLooks }: {
+function ColorLooksCard({ id, title, color, looks, look, disabled, onColor, onLook, showLooks }: {
   id: string;
   title: string;
   color: string;
+  looks: ReturnType<typeof looksFor>;
   look: CustomLook | null;
   disabled?: boolean | undefined;
   onColor: (hex: string) => void;
@@ -3228,7 +3247,7 @@ function ColorLooksCard({ id, title, color, look, disabled, onColor, onLook, sho
       </div>
       {showLooks ? <div role="radiogroup" aria-label="Look" className="flex shrink-0 gap-[8px]">
         {CUSTOM_LOOKS.map((k) => {
-          const v = customLook(color, k);
+          const v = looks[k];
           const fg = readableOn(v.bg);
           const sel = look === k;
           return (
@@ -3238,7 +3257,7 @@ function ColorLooksCard({ id, title, color, look, disabled, onColor, onLook, sho
               role="radio"
               aria-checked={sel}
               disabled={disabled}
-              onClick={() => onLook(sel ? null : k)}
+              onClick={() => onLook(k)}
               className={cn(
                 "motion-tap flex w-[64px] flex-col items-stretch gap-[4px] rounded-[8px] bg-pg-surface p-[4px] text-[12px] leading-[16px]",
                 sel ? "font-medium text-pg-heading shadow-[inset_0_0_0_1.5px_var(--pg-heading)]" : "text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg-bg",
@@ -3247,7 +3266,7 @@ function ColorLooksCard({ id, title, color, look, disabled, onColor, onLook, sho
             >
               <span aria-hidden="true" className="flex h-[24px] flex-col justify-center gap-[3px] rounded-[5px] px-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.08)]" style={{ background: v.bg }}>
                 <i className="block h-[4px] w-[70%] rounded-full" style={{ background: mix(fg, v.bg, 0.5) }} />
-                <i className="block h-[4px] w-[90%] rounded-full" style={{ background: v.accent }} />
+                <i className="block h-[4px] w-[90%] rounded-full" style={{ background: v.accent ?? mix(fg, v.bg, 0.3) }} />
               </span>
               {LOOK_NAMES[k]}
             </button>
@@ -3260,18 +3279,17 @@ function ColorLooksCard({ id, title, color, look, disabled, onColor, onLook, sho
 
 /**
  * Soft and Bold as a row of chips under the color (proto customLookUi "row",
- * the default, Dec 14, 2026): Original keeps the color as picked.
+ * Dec 14, 2026). A typed color that is neither leaves both unselected.
  */
-function LookChips({ color, look, disabled, onLook }: { color: string; look: CustomLook | null; disabled?: boolean | undefined; onLook: (look: CustomLook | null) => void }) {
-  const opts: (CustomLook | null)[] = [null, ...CUSTOM_LOOKS];
+function LookChips({ looks, look, disabled, onLook }: { looks: ReturnType<typeof looksFor>; look: CustomLook | null; disabled?: boolean | undefined; onLook: (look: CustomLook | null) => void }) {
   return (
     <div role="radiogroup" aria-label="Look" className="flex flex-wrap gap-[6px]">
-      {opts.map((k) => {
+      {CUSTOM_LOOKS.map((k) => {
         const sel = look === k;
-        const dot = k ? customLook(color, k).bg : color;
+        const dot = looks[k].bg;
         return (
           <button
-            key={k ?? "original"}
+            key={k}
             type="button"
             role="radio"
             aria-checked={sel}
@@ -3284,7 +3302,7 @@ function LookChips({ color, look, disabled, onLook }: { color: string; look: Cus
             )}
           >
             <span aria-hidden="true" className="size-[20px] rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: dot }} />
-            {k ? LOOK_NAMES[k] : "Original"}
+            {LOOK_NAMES[k]}
           </button>
         );
       })}
@@ -3292,8 +3310,8 @@ function LookChips({ color, look, disabled, onLook }: { color: string; look: Cus
   );
 }
 
-/** Soft and Bold as two swatches inside the field's right end (proto customLookUi "inField"). Click again to go back to the color as picked. */
-function LookSwatches({ color, look, disabled, onLook }: { color: string; look: CustomLook | null; disabled?: boolean | undefined; onLook: (look: CustomLook | null) => void }) {
+/** Soft and Bold as two swatches inside the field's right end (proto customLookUi "inField", default, Dec 14, 2026). */
+function LookSwatches({ looks, look, disabled, onLook }: { looks: ReturnType<typeof looksFor>; look: CustomLook | null; disabled?: boolean | undefined; onLook: (look: CustomLook | null) => void }) {
   return (
     <span role="radiogroup" aria-label="Look" className="flex shrink-0 items-center gap-[4px]">
       {CUSTOM_LOOKS.map((k) => {
@@ -3305,15 +3323,15 @@ function LookSwatches({ color, look, disabled, onLook }: { color: string; look: 
             role="radio"
             aria-checked={sel}
             aria-label={LOOK_NAMES[k]}
-            title={sel ? `${LOOK_NAMES[k]} (click to use the color as picked)` : LOOK_NAMES[k]}
+            title={LOOK_NAMES[k]}
             disabled={disabled}
-            onClick={() => onLook(sel ? null : k)}
+            onClick={() => onLook(k)}
             className={cn(
               "motion-tap flex h-[24px] items-center gap-[4px] rounded-[6px] px-[6px] text-[12px] leading-[16px]",
               sel ? "bg-pg-bg font-medium text-pg-heading shadow-[inset_0_0_0_1px_var(--pg-heading)]" : "text-pg-muted hover:bg-pg-bg",
             )}
           >
-            <span aria-hidden="true" className="size-[12px] rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: customLook(color, k).bg }} />
+            <span aria-hidden="true" className="size-[12px] rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: looks[k].bg }} />
             {LOOK_NAMES[k]}
           </button>
         );
@@ -3363,10 +3381,10 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const closable = proto.customClosable ?? false;
   const fromLogo: CustomColors | null = logoMain
     ? layout === "looks"
-      ? { base: logoMain, look: "soft", bg: customLook(logoMain, "soft").bg, brand: logoMain, picked: true }
+      ? (() => { const soft = customLook(logoMain, "soft").bg; return { base: soft, soft, look: "soft" as const, bg: soft, brand: logoMain, picked: true }; })()
       : { bg: customLook(logoMain, "soft").bg, brand: logoMain }
     : null;
-  const stash: CustomColors = value.custom ?? fromLogo ?? { bg: shown.sidebar, brand: value.brand, ...(layout === "looks" ? { base: shown.sidebar } : {}) };
+  const stash: CustomColors = value.custom ?? fromLogo ?? { bg: shown.sidebar, brand: value.brand, ...(layout === "looks" ? { base: shown.sidebar, soft: shown.sidebar, look: "soft" as const } : {}) };
   const logoTagged = !!logoMain && (!value.custom || (value.custom.base ?? value.custom.brand)?.toLowerCase() === logoMain.toLowerCase());
   const gradientPlace = proto.gradientPlace ?? "below";
   const reserve = (proto.customSpace ?? "resize") === "reserve";
@@ -3374,7 +3392,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   // Same top bar rule as Advanced's colors: it follows the sidebar only while they match.
   const topField = !(proto.topbarFixed ?? false) && (proto.topbarControl ?? "field") === "field";
   const matched = !topField && value.together;
-  const lookAccent = (c: CustomColors) => (layout === "looks" && c.look && c.base ? customLook(c.base, c.look).accent : null);
+  const lookAccent = (c: CustomColors) => (layout === "looks" && c.look ? looksFor(c)[c.look].accent : null);
   const build = (c: CustomColors): BrandingTheme => {
     const base = value.fine ?? {};
     const m: Partial<Record<FineKey, string>> = { ...base[mode], sidebar: c.bg, rail: c.bg, ...(matched ? { topbar: c.bg } : {}) };
@@ -3397,25 +3415,28 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   };
   const edit = (patch: Partial<CustomColors>) => commit({ ...stash, ...patch, ...(patch.bg ? { brand: patch.bg } : {}) });
   // The card's color: the background itself ("merged"), or the brand the looks come from ("separate").
-  // A typed color is used as picked (Dec 14, 2026); a look already chosen carries over to it.
+  // A typed color is used exactly as typed (Dec 14, 2026): it is neither Soft
+  // nor Bold, so both go unselected, and both are now made from it.
   const editBase = (hex: string) => {
-    const lk = stash.look;
     const keepBg = sepBrand && stash.bgSet;
-    const next: CustomColors = { ...stash, base: hex, brand: hex, picked: true, bg: keepBg ? stash.bg : lk ? customLook(hex, lk).bg : hex };
-    if (!lk) delete next.look;
+    const next: CustomColors = { ...stash, base: hex, brand: hex, picked: true, bg: keepBg ? stash.bg : hex };
+    delete next.look;
+    delete next.soft;
     commit(next);
   };
+  // Soft or Bold puts its color in the field ("merged"); with a separate Brand
+  // color field it sets the background behind it.
   const pickLook = (lk: CustomLook | null) => {
-    const b = stash.base ?? stash.bg;
+    if (!lk) return;
+    const v = looksFor(stash)[lk].bg;
     const keepBg = sepBrand && stash.bgSet;
-    const next: CustomColors = { ...stash, base: b, brand: b, bg: keepBg ? stash.bg : lk ? customLook(b, lk).bg : b };
-    if (lk) next.look = lk;
-    else delete next.look;
+    const next: CustomColors = { ...stash, look: lk, base: sepBrand ? (stash.base ?? lookSource(stash)) : v, bg: keepBg ? stash.bg : v };
     commit(next);
   };
-  const lookUi = proto.customLookUi ?? "row";
-  const showLooks = lookUi !== "off" && !!stash.picked;
-  const lookBg = stash.base && stash.look ? customLook(stash.base, stash.look).bg : stash.bg;
+  const lookUi = proto.customLookUi ?? "inField";
+  const showLooks = lookUi !== "off" && ((proto.customLookShow ?? "always") === "always" || !!stash.picked);
+  const looks = looksFor(stash);
+  const lookBg = stash.look ? looks[stash.look].bg : stash.bg;
   const pick = (p: BrandingPreset) => {
     const t = applyPreset(value, p);
     // Follow (proto customOnTheme, default, Dec 14, 2026): the custom colors
@@ -3423,7 +3444,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     // Auto, so editing one builds on the theme in view. Keep: what was set stays.
     const follow = (proto.customOnTheme ?? "follow") === "follow";
     const bg = deriveChrome(t, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }).sidebar.bg;
-    const custom = follow ? (layout === "looks" ? { bg, brand: t.brand, base: bg } : { bg, brand: t.brand }) : value.custom;
+    const custom = follow ? (layout === "looks" ? { bg, brand: t.brand, base: bg, soft: bg, look: "soft" as const } : { bg, brand: t.brand }) : value.custom;
     // The window gradient is the theme's, whichever is picked (Dec 14, 2026).
     onChange({ ...t, extras: withoutColorExtras(value.extras), ...(custom ? { custom } : {}) });
   };
@@ -3486,8 +3507,8 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     v: baseColor,
     optional: false,
     set: (h) => h && editBase(h),
-    ...(showLooks && lookUi === "inField" ? { trailing: <LookSwatches color={baseColor} look={stash.look ?? null} disabled={disabled} onLook={pickLook} /> } : {}),
-    ...(showLooks && lookUi === "row" ? { after: <LookChips color={baseColor} look={stash.look ?? null} disabled={disabled} onLook={pickLook} /> } : {}),
+    ...(showLooks && lookUi === "inField" ? { trailing: <LookSwatches looks={looks} look={stash.look ?? null} disabled={disabled} onLook={pickLook} /> } : {}),
+    ...(showLooks && lookUi === "row" ? { after: <LookChips looks={looks} look={stash.look ?? null} disabled={disabled} onLook={pickLook} /> } : {}),
   };
   const fieldDefs: FieldDef[] =
     layout === "fields"
@@ -3521,6 +3542,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       id={`${uid}-base`}
       title={sepBrand ? "Brand color" : "Background color"}
       color={cardColor}
+      looks={looks}
       look={stash.look ?? null}
       disabled={disabled}
       onColor={editBase}
@@ -3565,7 +3587,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
    */
   const { darkRoute } = useBranding();
   const tagged = fieldDefs.some((f) => f.v && f.against && inlineFixFor(f.v, f.against) !== null);
-  const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white" }, false, darkRoute ? ["light", "dark"] : ["light"]);
+  const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, false, darkRoute ? ["light", "dark"] : ["light"]);
   const warning = isCustom && (tagged || failing) ? <ContrastWarnings theme={value} showPass={false} force /> : null;
   const gradientBelow = gradientPlace === "below" ? gradient : null;
   const gradientWithCustom = gradientPlace === "custom" ? gradient : null;
