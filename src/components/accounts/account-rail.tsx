@@ -1560,7 +1560,8 @@ export function useRailAgency(agency: Account): Account {
   const themeColor = React.useMemo(() => {
     if (!avatarAuto || !brandingCtx) return null;
     const t = resolveTheme(brandingCtx.live, activeThemeAccount);
-    return isDefaultTheme(t) ? null : (t.fine.light?.accent ?? t.accent ?? t.brand);
+    // The Default theme with only the gradient on keeps its gray tile (Dec 15, 2026).
+    return isDefaultTheme({ ...t, gradient: false }) ? null : (t.fine.light?.accent ?? t.accent ?? t.brand);
   }, [avatarAuto, brandingCtx, activeThemeAccount]);
   // Initials and colour picked on White label › Brand win over the logo's colour (Dec 3, 2026).
   const customAvatar = (useBrand().avatars[agency.id]?.custom ?? false) && !avatarAuto;

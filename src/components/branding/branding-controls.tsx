@@ -23,7 +23,7 @@ import { createPortal } from "react-dom";
 import { ContrastFixTag, ContrastFlag, ContrastPicker, inlineFixFor, nearestPassing, type ContrastAgainst, type ContrastLook } from "./contrast-picker";
 import { InfoTip } from "@/components/calendars/settings/edit-controls";
 import { PickButton, type SwatchVariantProps } from "./custom-swatch-shared";
-import { SwatchCards, SwatchCardsInline, SwatchCardsRow } from "./custom-swatch-cards";
+import { SwatchCards, SwatchCardsInline, SwatchCardsRow, SwatchMiniPair } from "./custom-swatch-cards";
 import { SwatchDots } from "./custom-swatch-dots";
 import { SwatchPreview } from "./custom-swatch-preview";
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, ClipboardPaste, Monitor, Moon, Share2, SlidersHorizontal, Sun, X } from "lucide-react";
@@ -409,7 +409,7 @@ function HexField({
 function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }),
+    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
     [preset, mode, proto.railStep, proto.darkStrength],
   );
   return (
@@ -425,7 +425,7 @@ function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
 function ThemeDot({ theme, mode }: { theme: BrandingTheme; mode: Mode }) {
   const { proto } = useBranding();
   const d = React.useMemo(
-    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }),
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
     [theme, mode, proto.railStep, proto.darkStrength, proto.topbarFixed],
   );
   return (
@@ -1805,8 +1805,8 @@ export function ContrastWarnings({
   const { proto, darkRoute } = useBranding();
   const summary = React.useMemo(
     () =>
-      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
-      (force ? { title: "Some colors may be hard to read. Try a lighter or darker shade.", areas: "" } : null),
+      contrastSummary(theme, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, proto.showRatio ?? false, darkRoute ? ["light", "dark"] : ["light"]) ??
+      (force ? { title: "Some colors may be hard to read. Try a different shade for better contrast.", areas: "" } : null),
     [theme, proto.railStep, proto.darkStrength, proto.showRatio, proto.topbarFixed, proto.navSelected, proto.inkRule, darkRoute, force],
   );
 
@@ -1985,7 +1985,7 @@ function FineRow({
 function ThemeCodeField({ value, onChange, disabled }: ThemeFieldProps) {
   const uid = React.useId();
   const { proto } = useBranding();
-  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" };
+  const opts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" };
   const code = React.useMemo(() => themeCode(value, opts), [value, opts.railStep, opts.darkStrength]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -2058,7 +2058,7 @@ function useFineColors({ value, onChange }: ThemeFieldProps) {
     // Without hand-set rail and top bar ink, so `derived` holds the readable defaults.
     const { railText: _a, railIcon: _b, topbarText: _c, topbarIcon: _d, ...extras } = value.extras ?? {};
     void [_a, _b, _c, _d];
-    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" });
+    return deriveChrome({ ...value, extras }, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" });
   }, [value, mode, proto.railStep, proto.darkStrength]);
   const shown: Record<FineKey, string> = {
     sidebar: d.sidebar.bg,
@@ -2076,7 +2076,7 @@ export function CustomThemeFields({ value, onChange, disabled }: ThemeFieldProps
   const { proto } = useBranding();
   const { mode, shown, setFine } = useFineColors({ value, onChange });
   // A fixed top bar (proto topbarFixed, off by default) has no color to set here (Dec 8, 2026).
-  const topFixed = proto.topbarFixed ?? false;
+  const topFixed = proto.topbarFixed ?? true;
   const keys: FineKey[] = value.together || topFixed ? ["sidebar", "accent", "rail"] : ["sidebar", "topbar", "accent", "rail"];
   const modeLabel = mode === "dark" ? "Dark" : "Light";
 
@@ -2202,7 +2202,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
    */
   const asSidebar = (proto.brandColorRole ?? "sidebar") === "sidebar";
   // Dec 8, 2026: a fixed top bar (proto topbarFixed, off by default) drops its row and checkbox.
-  const topFixed = proto.topbarFixed ?? false;
+  const topFixed = proto.topbarFixed ?? true;
   const topField = !topFixed && (proto.topbarControl ?? "field") === "field";
   // Which colors show up front (Dec 8, 2026): 4 (default), the 3 state rows, or the full grid.
   const colorSet = proto.colorSet ?? "navRows";
@@ -2421,7 +2421,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
   const hasWarn =
     !isDefaultTheme(value) &&
     ((!!fixed && fixed.to === value) ||
-      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, false, summaryModes));
+      !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, false, summaryModes));
   const warnTop = warnPlace === "top" ? warnings : null;
   const warnBottom = warnPlace === "bottom" ? warnings : null;
   const withWarn = (block: React.ReactNode) =>
@@ -2620,7 +2620,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
    */
   const navWarnBelow = proto.navWarn === "below";
   const navCandidate = (hex: string): BrandingTheme => ({ ...value, brand: hex, presetId: null, fine: brandFine(hex), extras: derivedStates });
-  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" };
+  const summaryOpts = { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" };
   // Plain calculation, not a hook: the one-color layout returns earlier (Dec 11, 2026).
   const navFix = ((): string | null => {
     if (!hasWarn || (fixed && fixed.to === value)) return null;
@@ -3567,14 +3567,15 @@ export function WindowGradientToggle({ value, onChange, disabled }: ThemeFieldPr
   // "all" it ends in a shade of the accent; otherwise in a deeper sidebar tone.
   // Names the color the way the Custom theme's field does (proto customColorLabel).
   // With the brand picked on the Custom tile (proto customBrandPicker "tile"), the column's colors are Sidebar, Text & icons, and Accent: name the sidebar.
-  const brandInTile = (proto?.themeCustom ?? "tile") === "tile" && (proto?.customLayout ?? "swatches") === "swatches" && (proto?.customBrandPicker ?? "tile") === "tile";
+  const brandInTile = (proto?.themeCustom ?? "tile") === "tile" && (proto?.customLayout ?? "swatches") === "swatches" && (proto?.customBrandPicker ?? "drill") !== "card";
   const main = brandInTile ? "sidebar color" : { bg: "background color", brand: "brand color", theme: "theme color", base: "base color" }[proto?.customColorLabel ?? "theme"];
-  const tip = (proto?.accentReach ?? "all") === "all" ? `Blends the ${main} into the accent color.` : `Blends the ${main} into a deeper shade of it.`;
+  const tip = (proto?.accentReach ?? "all") === "all" && (proto?.gradientShade ?? "base") === "accent" ? `Blends the ${main} into the accent color.` : `Blends the ${main} into a deeper shade of it.`;
   return (
     <div className="flex items-center gap-[12px]">
       <span className="flex items-center gap-[4px]">
         <FieldLabel>Window gradient</FieldLabel>
-        <InfoTip text={tip} oneLine />
+        {/* Hidden by default (proto gradientInfo, Dec 15, 2026). */}
+        {proto?.gradientInfo ? <InfoTip text={tip} oneLine /> : null}
       </span>
       <Switch label="Window gradient" checked={value.gradient} disabled={disabled} onChange={(g) => onChange({ ...value, gradient: g })} />
     </div>
@@ -3631,14 +3632,25 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     lastLogo.current = logoMain;
   }, [logoMain, openRule]);
   // Same top bar rule as Advanced's colors: it follows the sidebar only while they match.
-  const topField = !(proto.topbarFixed ?? false) && (proto.topbarControl ?? "field") === "field";
+  const topField = !(proto.topbarFixed ?? true) && (proto.topbarControl ?? "field") === "field";
   const matched = !topField && value.together;
   const accentField = proto.customAccentField ?? true;
   // The brand picked on the Custom tile itself (proto customBrandPicker "tile", default, Dec 15, 2026).
-  const brandInTile = look === "tile" && layout === "swatches" && (proto.customBrandPicker ?? "tile") === "tile";
+  const brandInTile = look === "tile" && layout === "swatches" && (proto.customBrandPicker ?? "drill") === "tile";
   // The tile's first click opens the picker; after that only the color well does.
   const [tilePickerUsed, setTilePickerUsed] = React.useState(false);
   const [tilePickerSignal, setTilePickerSignal] = React.useState(0);
+  // The Custom drill-down (proto customBrandPicker "drill", default, Dec 15, 2026): Custom is
+  // a tile that opens a small tray under the themes with Sidebar and Text & icons.
+  const drill = look === "tile" && layout === "swatches" && (proto.customBrandPicker ?? "drill") === "drill";
+  // Closed until the Custom card is clicked; the card opens and closes it (a dropdown, Dec 15, 2026).
+  const [drillOpen, setDrillOpen] = React.useState(false);
+  // Where the Custom dropdown's contrast warning sits (proto customDropWarn, Dec 15, 2026):
+  // "left" (default) under the 2nd row, cols 1–2, gradient below; "right" beside the gradient; "inside" the dropdown.
+  // "card" (default, Dec 15, 2026): no banner; a warning mark on the Custom card itself, with the message on hover.
+  const warnPlace = (() => { const v = proto.customDropWarn ?? "card"; return v === "outside" ? "left" : v; })();
+  const warnBadge = proto.customWarnBadge ?? "tagText";
+  const warnInside = warnPlace === "inside";
   // The one color field's label (proto customColorLabel, Dec 14, 2026): "Theme color" by default.
   const mainLabel = { bg: "Background color", brand: "Brand color", theme: "Theme color", base: "Base color" }[proto.customColorLabel ?? "theme"];
   const lookAccent = (c: CustomColors) => (layout !== "fields" && c.look ? looksFor(c)[c.look].accent : null);
@@ -3658,6 +3670,12 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     // background used as the brand had turned it red.
     return { ...value, presetId: null, brand: c.brand ?? value.brand, fine: { ...base, [mode]: m }, extras, custom: c };
   };
+  // Picking Custom (Dec 15, 2026): nothing on screen changes until a color is
+  // actually changed. Only a stash with edits of its own (sidebar, text, icon,
+  // accent, or a logo pick) is built into the theme; an untouched one keeps
+  // the theme in use (Default stays Default: same selected row and accent).
+  const stashEdited = !!(stash.bgSet || stash.text || stash.icon || stash.accent || stash.picked);
+  const openCustom = (): BrandingTheme => (stashEdited ? build(stash) : { ...value, presetId: null, custom: stash });
   const commit = (next: CustomColors) => {
     for (const k of ["text", "icon", "accent"] as const) if (next[k] === undefined) delete next[k];
     onChange(build(next));
@@ -3692,7 +3710,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     // restart from the picked theme's background, with text and accent back on
     // Auto, so editing one builds on the theme in view. Keep: what was set stays.
     const follow = (proto.customOnTheme ?? "follow") === "follow";
-    const bg = deriveChrome(t, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }).sidebar.bg;
+    const bg = deriveChrome(t, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true }).sidebar.bg;
     // The tile's color well keeps the last picked color (proto customWellKeep "always", Dec 15, 2026).
     const kept = (proto.customWellKeep ?? "always") === "always" ? (value.custom?.picked ? lookSource(value.custom) : value.custom?.lastPick) : undefined;
     const followed: CustomColors = layout !== "fields" ? { bg, brand: t.brand, base: bg, soft: bg, look: "soft" as const } : { bg, brand: t.brand };
@@ -3731,7 +3749,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
         setOpen(true);
         // Nothing kept from before: just switch to Custom and keep today's colors (Dec 14, 2026).
         // A logo color is a real recommendation, so it is applied.
-        if (!isCustom) onChange(value.custom || fromLogo ? build(stash) : { ...value, presetId: null, custom: stash });
+        if (!isCustom) onChange(openCustom());
       }}
       className={tileClass(isCustom)}
     >
@@ -3755,7 +3773,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
           setOpen(true);
           // Coming back to Custom brings the kept color back (proto customWellKeep "always").
           if (!isCustom && !stash.picked && stash.lastPick && (proto.customWellKeep ?? "always") === "always") editBrand(stash.lastPick);
-          else if (!isCustom) onChange(value.custom || fromLogo ? build(stash) : { ...value, presetId: null, custom: stash });
+          else if (!isCustom) onChange(openCustom());
           if (!tilePickerUsed) {
             setTilePickerUsed(true);
             setTilePickerSignal((n) => n + 1);
@@ -3781,6 +3799,118 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
           {tileColor ? <span className="size-[14px] rounded-full shadow-[0_0_0_2px_#fff,inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: tileColor }} /> : null}
         </span>
       </PickButton>
+    </div>
+  );
+  // In step with the dropdown's "Use" fix tags: the same 2 checks, on the same colors.
+  const drillSidebar = viewStash.bg;
+  const drillText = viewStash.text ?? derived.sidebar.fg;
+  const drillFails = !disabled && (!!inlineFixFor(drillSidebar, { color: drillText, min: 4.5 }) || !!inlineFixFor(drillText, { color: drillSidebar, min: 4.5 }));
+  const warnMessage = "Some colors may be hard to read. Try a lighter or darker shade.";
+  const cardWarn = drill && isCustom && warnPlace === "card" && drillFails ? (
+    <span className="group/warn relative inline-flex shrink-0" aria-label={warnMessage} role="img">
+      <span
+        className={cn(
+          "inline-flex items-center gap-[4px] text-[var(--hr-warning-700)]",
+          (warnBadge === "tagIcon" || warnBadge === "tagText") && "h-[20px] rounded-full bg-[var(--hr-warning-50)] shadow-[inset_0_0_0_1px_var(--hr-warning-200)]",
+          warnBadge === "tagIcon" && "w-[24px] justify-center",
+          warnBadge === "tagText" && "px-[6px]",
+        )}
+      >
+        <AlertTriangle size={warnBadge === "icon" || warnBadge === "iconText" ? 16 : 13} aria-hidden="true" className="shrink-0 text-[var(--hr-warning-600)]" />
+        {warnBadge === "iconText" || warnBadge === "tagText" ? <span className="text-[12px] leading-[16px] font-medium whitespace-nowrap">Hard to read</span> : null}
+      </span>
+      <span role="tooltip" className="pointer-events-none absolute right-[-8px] bottom-[calc(100%+8px)] z-[40] hidden w-max max-w-[260px] rounded-[8px] bg-[var(--hr-gray-900,#101828)] px-[10px] py-[6px] text-left text-[12px] leading-[16px] font-normal text-white shadow-lg group-hover/warn:block">
+        {warnMessage}
+      </span>
+    </span>
+  ) : null;
+  const customTileDrillButton = (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={isCustom}
+      aria-expanded={isCustom && drillOpen}
+      disabled={disabled}
+      title={logoTagged ? "Custom - From your logo" : "Custom"}
+      onClick={() => {
+        // First click picks Custom and opens its colors; once picked, it opens and closes them.
+        if (isCustom) { setDrillOpen((o) => !o); return; }
+        setDrillOpen(true);
+        onChange(openCustom());
+      }}
+      className={cn(tileClass(isCustom), "w-full")}
+    >
+      <span aria-hidden="true" className="size-[20px] shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: "conic-gradient(#f04438, #f79009, #fdb022, #12b76a, #2e90fa, #7a5af8, #ee46bc, #f04438)" }} />
+      {label("Custom", isCustom)}
+      {logoUntouched ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
+      {cardWarn}
+      <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 transition-transform", isCustom ? "text-pg-heading" : "text-pg-muted", isCustom && drillOpen && "rotate-180")} />
+    </button>
+  );
+  // Functions, called at render below: the inside warning is worked out further down.
+  // How Custom opens (proto customDrillUi, Dec 15, 2026): "dropdown" (default) floats under the card,
+  // "accordion" opens in place under it and pushes the page down, "modal" opens a dialog.
+  const drillUi = proto.customDrillUi ?? "dropdown";
+  const drillPair = () => (
+    <SwatchMiniPair
+      stack
+      sidebar={viewStash.bg}
+      text={viewStash.text ?? derived.sidebar.fg}
+      textAuto={!viewStash.text}
+      showHex={showHex}
+      disabled={disabled}
+      onSidebar={(h) => { const next: CustomColors = { ...viewStash, bg: h, base: h, brand: h, bgSet: true }; delete next.look; delete next.accent; commit(next); }}
+      onText={(h) => { const next: CustomColors = { ...viewStash, text: h ?? undefined, icon: undefined }; delete next.accent; commit(next); }}
+    />
+  );
+  const drillDropdown = () => {
+    if (!isCustom || !drillOpen) return null;
+    if (drillUi === "modal") {
+      return createPortal(
+        <div className="fixed inset-0 z-[125] grid place-items-center bg-[#10182899] p-[16px] font-sans" onMouseDown={(e) => { if (e.target === e.currentTarget) setDrillOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setDrillOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Custom colors" className="motion-fade-in flex w-full max-w-[400px] flex-col rounded-[8px] bg-pg-surface shadow-[0_20px_24px_-4px_rgba(16,24,40,0.08),0_8px_8px_-4px_rgba(16,24,40,0.03)]">
+            <div className="flex items-center justify-between gap-[8px] px-[16px] pt-[12px]">
+              <h3 className="text-[16px] leading-[24px] font-semibold text-pg-heading">Custom colors</h3>
+              <button type="button" aria-label="Close" onClick={() => setDrillOpen(false)} className="motion-tap grid size-[28px] place-items-center rounded-[6px] text-pg-text hover:bg-pg-bg">
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-[8px] p-[16px]">
+              {drillPair()}
+              {warnInside ? warning : null}
+            </div>
+            <div className="flex justify-end gap-[12px] px-[16px] pb-[16px]">
+              <button type="button" onClick={() => setDrillOpen(false)} className="motion-tap h-[36px] rounded-[8px] bg-[var(--hr-primary-600)] px-[14px] text-[14px] leading-[20px] font-medium text-white hover:opacity-90">Done</button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      );
+    }
+    if (drillUi === "accordion") {
+      return (
+        <div role="group" aria-label="Custom theme colors" className="motion-fade-in mt-[8px] flex flex-col gap-[8px]">
+          {drillPair()}
+          {warnInside ? warning : null}
+        </div>
+      );
+    }
+    return (
+      <div
+        role="group"
+        aria-label="Custom theme colors"
+        onKeyDown={(e) => { if (e.key === "Escape") setDrillOpen(false); }}
+        className="motion-fade-in absolute top-full right-0 left-0 z-[30] mt-[4px] flex flex-col gap-[8px] rounded-[10px] bg-pg-surface p-[8px] shadow-[0_0_0_1px_var(--pg-border),0_12px_16px_-4px_rgba(16,24,40,0.08),0_4px_6px_-2px_rgba(16,24,40,0.03)]"
+      >
+        {drillPair()}
+        {warnInside ? warning : null}
+      </div>
+    );
+  };
+  const customTileDrill = () => (
+    <div key="custom" className="relative min-w-0">
+      {customTileDrillButton}
+      {drillDropdown()}
     </div>
   );
   type FieldDef = { key: string; name: string; v: string | null; optional: boolean; placeholder?: string; against?: { color: string; min: number; flag: boolean }; set: (h: string | null) => void; info?: string; trailing?: React.ReactNode; after?: React.ReactNode; auto?: string };
@@ -3959,7 +4089,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
    */
   const { darkRoute } = useBranding();
   const tagged = fieldDefs.some((f) => f.v && f.against && inlineFixFor(f.v, f.against) !== null);
-  const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, false, darkRoute ? ["light", "dark"] : ["light"]);
+  const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }, false, darkRoute ? ["light", "dark"] : ["light"]);
   const warning = isCustom && (tagged || failing) ? <ContrastWarnings theme={value} showPass={false} force /> : null;
   // "heading" (default, Dec 15, 2026) lives on the Themes heading row; the
   // dropdown layout has no heading row, so there it sits below the themes.
@@ -3969,7 +4099,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   if (look === "tile") {
     // Closable (proto customClosable, Dec 14, 2026): the column can be shut while Custom stays selected.
     const shownRule = openRule === "always" || (openRule === "logo" && logoOpened) || isCustom || !!value.custom;
-    const column = shownRule && (!closable || open);
+    const column = !drill && shownRule && (!closable || open);
     const reopen = closable && shownRule && !open ? (
       <button type="button" onClick={() => setOpen(true)} className="motion-tap text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline">
         Edit custom colors
@@ -3995,11 +4125,19 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
             ) : head("Themes", `${uid}-themes`)}
             <div role="radiogroup" aria-label="Themes" className="grid content-start gap-[8px]" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
               {tiles}
-              {brandInTile ? customTileWithPicker : customTile}
+              {drill ? customTileDrill() : brandInTile ? customTileWithPicker : customTile}
             </div>
+            {drill && isCustom && warnPlace === "left" && warning ? (
+              <div className="mt-[8px] grid grid-cols-3 gap-[8px]"><div className="col-span-3 @min-[800px]:col-span-2">{warning}</div></div>
+            ) : null}
             {/* 36px tall from the tiles' bottom: the same box as the Icon color row beside it. */}
             {/* 8px more room under the tiles (Dec 14, 2026). */}
-            {gradientBelow || reopen ? <div className="mt-[8px] flex h-[36px] items-center justify-between gap-[12px]">{gradientBelow ?? <span />}{reopen}</div> : null}
+            {drill && isCustom && warnPlace === "right" && warning ? (
+              <div className="mt-[8px] grid grid-cols-1 items-start gap-[8px] @min-[800px]:grid-cols-3">
+                <div className="flex min-h-[36px] items-center">{gradientBelow}</div>
+                <div className="@min-[800px]:col-span-2">{warning}</div>
+              </div>
+            ) : gradientBelow || reopen ? <div className="mt-[8px] flex h-[36px] items-center justify-between gap-[12px]">{gradientBelow ?? <span />}{reopen}</div> : null}
           </div>
           {column ? (
             <div role="group" aria-label="Custom theme colors" className="flex flex-col gap-[12px] border-t border-pg-border pt-[16px] @min-[800px]:border-t-0 @min-[800px]:border-l @min-[800px]:pt-0 @min-[800px]:pl-[16px]">

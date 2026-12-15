@@ -50,6 +50,7 @@
   --bc-sel-fg: var(--brd-sidebar-fly-sel-fg);
   --bc-sel-fg-muted: var(--brd-sidebar-fly-sel-fg-muted);
   --bc-sel-fg-subtle: var(--brd-sidebar-fly-sel-fg-subtle);
+  --bc-sel-ring: var(--brd-sidebar-fly-sel-ring);
   --bc-indicator: var(--brd-sidebar-fly-indicator);
   --bc-button-bg: var(--brd-sidebar-fly-button-bg);
   --bc-button-fg: var(--brd-sidebar-fly-button-fg);
@@ -86,6 +87,7 @@
   --bc-sel-fg: var(--brd-sidebar-sel-fg);
   --bc-sel-fg-muted: var(--brd-sidebar-sel-fg-muted);
   --bc-sel-fg-subtle: var(--brd-sidebar-sel-fg-subtle);
+  --bc-sel-ring: var(--brd-sidebar-sel-ring);
   --bc-indicator: var(--brd-sidebar-indicator);
   --bc-button-bg: var(--brd-sidebar-button-bg);
   --bc-button-fg: var(--brd-sidebar-button-fg);
@@ -123,6 +125,7 @@
   --bc-sel-fg: var(--brd-rail-sel-fg);
   --bc-sel-fg-muted: var(--brd-rail-sel-fg-muted);
   --bc-sel-fg-subtle: var(--brd-rail-sel-fg-subtle);
+  --bc-sel-ring: var(--brd-rail-sel-ring);
   --bc-indicator: var(--brd-rail-indicator);
   --bc-button-bg: var(--brd-rail-button-bg);
   --bc-button-fg: var(--brd-rail-button-fg);
@@ -159,6 +162,7 @@
   --bc-sel-fg: var(--brd-rail-fly-sel-fg);
   --bc-sel-fg-muted: var(--brd-rail-fly-sel-fg-muted);
   --bc-sel-fg-subtle: var(--brd-rail-fly-sel-fg-subtle);
+  --bc-sel-ring: var(--brd-rail-fly-sel-ring);
   --bc-indicator: var(--brd-rail-fly-indicator);
   --bc-button-bg: var(--brd-rail-fly-button-bg);
   --bc-button-fg: var(--brd-rail-fly-button-fg);
@@ -206,7 +210,7 @@
   --nav-selected: var(--bc-sel-bg) !important;
   /* Rings and the lift belong to the grey plane; the tinted fill carries it. */
   --nav-hover-ring: transparent !important;
-  --nav-selected-ring: transparent !important;
+  --nav-selected-ring: var(--bc-sel-ring, transparent) !important;
   --nav-selected-shadow: 0 0 #0000 !important;
   --nav-sel-fg: var(--bc-sel-fg) !important;
   --nav-sel-fg-muted: var(--bc-sel-fg-muted) !important;
@@ -357,7 +361,8 @@
 /* The current account's tile: the surface's selected fill, ringed in the
    accent. `aria-current` is only set on the selected tile (never on a
    checkbox tile in bulk select). */
-:root[data-branding="on"] [data-account-rail] button[aria-current="true"] {
+/* Not on the Default theme with only the gradient on (Dec 15, 2026): its tile keeps the platform look. */
+:root[data-branding="on"]:not([data-branding-gray]) [data-account-rail] button[aria-current="true"] {
   background-color: var(--brd-rail-sel-bg) !important;
   box-shadow: inset 0 0 0 1.5px var(--brd-rail-indicator) !important;
 }
@@ -824,4 +829,114 @@
 }
 :root[data-branding="on"][data-rail-avatar-tint="accent"][data-rail-avatar-tint="accent"] [data-rail-mark] svg:has(text) text {
   fill: var(--brd-av-ink) !important;
+}
+
+/* ─── Ask AI dock beside the canvas (proto aiDockStyle, Dec 15, 2026) ───────
+ * Option A, "joined" (default): the panel touches the canvas. No gap, the two
+ * corners at the join go square, and one hairline divides them. The panel is
+ * 1px wider than the hole so its ring lands on the card's, not beside it.
+ * Option B, "inside": the canvas runs to the window edge and the panel docks
+ * inside it, under the top bar, with a hairline on its left; the page moves in. */
+:root [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="joined"] [data-page-column] {
+  margin-right: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+:root [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="joined"] [data-ai-panel] {
+  width: calc(460px + var(--shell-canvas-gap) + 1px) !important;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  right: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+:root [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="inside"] [data-page-column] {
+  margin-right: 0 !important;
+  border-radius: var(--shell-canvas-radius) 0 0 0 !important;
+}
+:root [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="inside"] [data-ai-panel] {
+  top: 48px !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  border-radius: 0 !important;
+  background: var(--pg-surface) !important;
+  backdrop-filter: none !important;
+  box-shadow: inset 1px 0 0 var(--pg-border) !important;
+  z-index: 31;
+}
+:root [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="inside"][data-topbar-align="nav"] [data-ai-panel] {
+  top: calc(48px + var(--shell-canvas-gap)) !important;
+}
+:root [data-banner-edge="flush"] + [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="inside"][data-topbar-align="nav"] [data-ai-panel] {
+  top: 48px !important;
+}
+:root [data-shell-plane][data-ai-pane][data-topbar-corners][data-ai-dock="inside"] #main-content {
+  margin-right: 460px !important;
+}
+
+/* Gradient with the top bar in the canvas (Dec 15, 2026): the plane around
+   the card and the gap beside the sidebar carry the same sheet, so no solid
+   strip of the start color shows between the sidebar and the canvas. */
+:root[data-branding="on"][data-branding-gradient="on"][data-branding-topbar="plain"] [data-shell-plane][data-topbar-join] {
+  background-color: transparent !important;
+  background-image: var(--brd-gradient) !important;
+  background-attachment: fixed !important;
+}
+:root[data-branding="on"][data-branding-gradient="on"][data-branding-topbar="plain"] [data-shell-plane][data-topbar-join] [data-nav-column] {
+  box-shadow: none !important;
+}
+
+/* On the gradient (Dec 15, 2026): the section labels (Pinned) and the
+   "All products" / "View all" links read too faint on the sheet, so on a
+   light sidebar they take gray-600, chevron included. */
+:root[data-branding="on"][data-branding-gradient="on"][data-sidebar-tone="light"] [data-nav-column] :is(.uppercase.text-nav-fg-subtle, .group.text-nav-fg-subtle) {
+  color: var(--hr-gray-600, #475467) !important;
+}
+
+/* Hover as a lighter shade of the theme on the gradient too (Dec 15, 2026,
+   proto navHover "shade"): the sidebar's hover shade, part see-through, so the
+   gradient still runs under it. "ink" keeps the wash of the text color above. */
+:root[data-branding="on"][data-branding-gradient="on"][data-nav-hover="shade"] [data-nav-column] {
+  --nav-hover: color-mix(in srgb, var(--bc-hover) 75%, transparent) !important;
+}
+
+/* L2 / L3 panels on the gradient (Dec 15, 2026): the panel is a sibling of the
+   nav column, so it gets the same fixed sheet as the sidebar, the same hover
+   wash, and the gray-600 labels. */
+:root[data-branding="on"][data-branding-gradient="on"] [data-shell-plane] > [data-nav-theme][role="dialog"] {
+  background-color: transparent !important;
+  background-image: var(--brd-gradient) !important;
+  background-attachment: fixed !important;
+  --nav-hover: color-mix(in srgb, var(--bc-fg) 8%, transparent) !important;
+  --nav-active: color-mix(in srgb, var(--bc-fg) 12%, transparent) !important;
+}
+:root[data-branding="on"][data-branding-gradient="on"][data-nav-hover="shade"] [data-shell-plane] > [data-nav-theme][role="dialog"] {
+  --nav-hover: color-mix(in srgb, var(--bc-hover) 75%, transparent) !important;
+}
+:root[data-branding="on"][data-branding-gradient="on"][data-sidebar-tone="light"] [data-shell-plane] > [data-nav-theme][role="dialog"] :is(.uppercase.text-nav-fg-subtle, .group.text-nav-fg-subtle) {
+  color: var(--hr-gray-600, #475467) !important;
+}
+/* Borders on the gradient (Dec 15, 2026): the rail | sidebar line and the
+   sidebar | L2 seam are a 10% mix of the ink into the start color, which all
+   but vanishes on the deeper end of the sheet. A see-through ink line reads
+   the same all the way down. */
+:root[data-branding="on"][data-branding-gradient="on"] :is([data-account-rail], [data-nav-column], [data-shell-plane] > [data-nav-theme][role="dialog"]) {
+  --nav-rail-border: color-mix(in srgb, var(--bc-fg) 14%, transparent) !important;
+  --fly-border: color-mix(in srgb, var(--bc-fg) 14%, transparent) !important;
+}
+/* The rail's edge is an inset shadow in --nav-divider (globals.css).
+   Repeated attributes: the region mapping's :is() counts as 0-6-0. */
+:root[data-branding="on"][data-branding-gradient="on"][data-branding-gradient="on"] [data-account-rail][data-account-rail][data-account-rail] {
+  --nav-border: color-mix(in srgb, var(--bc-fg) 14%, transparent) !important;
+  --nav-divider: color-mix(in srgb, var(--bc-fg) 14%, transparent) !important;
+}
+:root[data-branding="on"][data-branding-gradient="on"] .nav-rail-foot {
+  --nav-divider: color-mix(in srgb, var(--bc-fg) 14%, transparent) !important;
+}
+
+/* Selected sub-account tile, white (Dec 15, 2026, proto railSelected "white",
+   default): a white plate like the selected sidebar row; a gray-200 border
+   only when the rail is near white, so the plate does not vanish. */
+:root[data-branding="on"][data-rail-selected="white"]:not([data-branding-gray]) [data-account-rail] button[aria-current="true"] {
+  background-color: #ffffff !important;
+  box-shadow: inset 0 0 0 1px var(--brd-rail-white-ring, transparent) !important;
 }

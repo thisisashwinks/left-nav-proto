@@ -4871,15 +4871,45 @@ function BrandingSection({
                 />
                 {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" ? (
                   <Segmented
-                    label="Brand color is picked"
-                    options={["tile", "card"] as const}
-                    value={proto.customBrandPicker ?? "tile"}
-                    onChange={(v: "tile" | "card") => setProto({ customBrandPicker: v })}
-                    format={(v) => (v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
+                    label="Custom colors"
+                    options={["drill", "tile", "card"] as const}
+                    value={proto.customBrandPicker ?? "drill"}
+                    onChange={(v: "drill" | "tile" | "card") => setProto({ customBrandPicker: v })}
+                    format={(v) => (v === "drill" ? "Custom opens under the tiles, 2 colors" : v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
                     keywords={`custom colors custom theme brand color picker custom tile color well rainbow ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "tile") === "tile" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" ? (
+                  <Segmented
+                    label="Custom opens as"
+                    options={["dropdown", "accordion", "modal"] as const}
+                    value={proto.customDrillUi ?? "dropdown"}
+                    onChange={(v: "dropdown" | "accordion" | "modal") => setProto({ customDrillUi: v })}
+                    format={(v) => (v === "dropdown" ? "Dropdown" : v === "accordion" ? "Accordion, under Custom" : "Modal")}
+                    keywords={`custom colors custom theme dropdown accordion modal dialog open ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" ? (
+                  <Segmented
+                    label="Contrast warning sits"
+                    options={["card", "left", "right", "inside"] as const}
+                    value={proto.customDropWarn === "outside" ? "left" : (proto.customDropWarn ?? "card")}
+                    onChange={(v: "card" | "left" | "right" | "inside") => setProto({ customDropWarn: v })}
+                    format={(v) => (v === "card" ? "Mark on the Custom card, message on hover" : v === "left" ? "Under the themes, left; gradient below" : v === "right" ? "Under the themes, right; beside the gradient" : "Inside the dropdown")}
+                    keywords={`custom colors custom theme dropdown warning contrast hard to read inside outside ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" && (proto.customDropWarn ?? "card") === "card" ? (
+                  <Segmented
+                    label="Custom card warning mark"
+                    options={["tagText", "tagIcon", "icon", "iconText"] as const}
+                    value={proto.customWarnBadge ?? "tagText"}
+                    onChange={(v: "tagIcon" | "icon" | "iconText" | "tagText") => setProto({ customWarnBadge: v })}
+                    format={(v) => (v === "tagIcon" ? "Icon in a tag" : v === "icon" ? "Icon only" : v === "iconText" ? "Icon and text" : "Icon and text in a tag")}
+                    keywords={`custom colors custom theme warning icon tag hard to read contrast card badge ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "tile" ? (
                   <Segmented
                     label="Custom tile color after switching themes"
                     options={["always", "reset"] as const}
@@ -4889,7 +4919,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme custom tile color well swatch picked color keep reset rainbow ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "tile") === "tile" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "tile" ? (
                   <Toggle
                     label="Soft and Bold above Sidebar"
                     checked={proto.customTileLooks ?? false}
@@ -4917,7 +4947,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme reset auto close x icon placement color cards ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && !((proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "tile") === "tile") ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && !((proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") !== "card") ? (
                   <Segmented
                     label="Swatch style"
                     options={["cards", "cardsInline", "dots", "preview", "tiles"] as const}
@@ -5064,9 +5094,42 @@ function BrandingSection({
                 />
               ) : null}
               <Segmented
+                label="Window gradient ends in"
+                options={["base", "accent"] as const}
+                value={proto.gradientShade ?? "base"}
+                onChange={(v: "base" | "accent") => setProto({ gradientShade: v })}
+                format={(v) => (v === "base" ? "A deeper shade of the sidebar" : "A shade of the accent")}
+                keywords={`window gradient shade end dark deeper base sidebar accent ${kw}`}
+              />
+              <Toggle
+                label="Window gradient info icon"
+                checked={proto.gradientInfo ?? false}
+                onChange={(v: boolean) => setProto({ gradientInfo: v })}
+                keywords={`window gradient info icon tooltip help hint ${kw}`}
+              />
+              <Toggle
+                label="Window gradient grain"
+                checked={proto.gradientGrain ?? true}
+                onChange={(v: boolean) => setProto({ gradientGrain: v })}
+                keywords={`window gradient grain noise dither texture organic ${kw}`}
+              />
+              {(proto.gradientGrain ?? true) ? (
+                <ThemeRange
+                  label="Grain amount"
+                  value={proto.gradientGrainAmount ?? 20}
+                  min={0}
+                  max={40}
+                  unit="%"
+                  base={20}
+                  onChange={(v: number) => setProto({ gradientGrainAmount: v })}
+                  keywords={`window gradient grain noise dither texture amount strength opacity ${kw}`}
+                  hint="Opacity of the noise over the gradient"
+                />
+              ) : null}
+              <Segmented
                 label="Selected row on themes"
                 options={["white", "tint", "solid"] as const}
-                value={proto.navSelected ?? "solid"}
+                value={proto.navSelected ?? "white"}
                 onChange={(v: "white" | "tint" | "solid") => setProto({ navSelected: v })}
                 format={(v) => (v === "white" ? "White, gray text" : v === "tint" ? "Theme tint" : "Accent color, white text")}
                 keywords={`custom colors custom theme selected row active item white gray text icon tint accent brand color solid fill exact theme themes sidebar nav ${kw}`}
@@ -5086,14 +5149,22 @@ function BrandingSection({
                 keywords={`avatar tile initials flip dark sidebar white text gradient agency rail ${kw}`}
               />
               <Segmented
+                label="Selected sub-account on themes"
+                options={["white", "accent"] as const}
+                value={proto.railSelected ?? "white"}
+                onChange={(v: "white" | "accent") => setProto({ railSelected: v })}
+                format={(v) => (v === "white" ? "White" : "Accent ring")}
+                keywords={`selected sub-account rail avatar tile white plate border ring accent gray 200 ${kw}`}
+              />
+              <Segmented
                 label="Sub-account avatars on themes"
-                options={["accent", "gray"] as const}
-                value={proto.railAvatarTint ?? "accent"}
+                options={["gray", "accent"] as const}
+                value={proto.railAvatarTint ?? "gray"}
                 onChange={(v: "accent" | "gray") => setProto({ railAvatarTint: v })}
                 format={(v) => (v === "accent" ? "Accent shades" : "Grayscale")}
                 keywords={`custom colors custom theme avatar rail sub-account accent tint light shade grayscale gray initials collapsed expanded ${kw}`}
               />
-              {(proto.railAvatarTint ?? "accent") === "accent" ? (
+              {(proto.railAvatarTint ?? "gray") === "accent" ? (
                 <Toggle
                   label="Accent avatars turn deep on dark sidebars"
                   checked={proto.railAvatarTintFlip ?? true}
@@ -5101,7 +5172,15 @@ function BrandingSection({
                   keywords={`avatar rail sub-account accent dark flip deep shade light initials ${kw}`}
                 />
               ) : null}
-              {(proto.railAvatarTint ?? "accent") === "accent" ? (
+              <Segmented
+                label="Sidebar hover"
+                options={["shade", "ink"] as const}
+                value={proto.navHover ?? "shade"}
+                onChange={(v: "shade" | "ink") => setProto({ navHover: v })}
+                format={(v) => (v === "shade" ? "Lighter shade of the theme" : "Wash of the text color")}
+                keywords={`hover row sidebar nav shade lighter theme gray gradient ${kw}`}
+              />
+              {(proto.railAvatarTint ?? "gray") === "accent" ? (
                 <Segmented
                   label="Accent avatar initials"
                   options={["fallback", "tinted", "neutral"] as const}
@@ -5251,12 +5330,30 @@ function BrandingSection({
               <Note>The nav and its rail become one white card on the window, and the page drops its canvas and sits on the gray ground. Off: the page is the card.</Note>
               <Toggle
                 label="Top bar keeps platform color"
-                checked={proto.topbarFixed ?? false}
+                checked={proto.topbarFixed ?? true}
                 onChange={(v: boolean) => setProto({ topbarFixed: v })}
                 keywords={`top bar header color colors fixed plain white theme topbar keeps platform color sidebar floats page lies flat ${kw}`}
               />
               <Note>On: themes color only the sidebar and rail; the top bar keeps the platform color. The gap beside the sidebar takes its color, and the breadcrumb steps in from it. Off: themes and Advanced can color the top bar.</Note>
-              {!(proto.topbarFixed ?? false) ? (
+              {(proto.topbarFixed ?? true) && (proto.topbarInCanvas ?? true) ? (
+                <Segmented
+                  label="Ask AI docks"
+                  options={["joined", "inside", "gap"] as const}
+                  value={proto.aiDockStyle ?? "joined"}
+                  onChange={(v: "joined" | "inside" | "gap") => setProto({ aiDockStyle: v })}
+                  format={(v) => (v === "joined" ? "A: Touching the canvas" : v === "inside" ? "B: Inside the canvas" : "Own card, with a gap")}
+                  keywords={`ask ai dock docked side panel scale doc joined touching inside canvas gap divider corner top bar keeps platform color ${kw}`}
+                />
+              ) : null}
+              <Segmented
+                label="Scroll bars"
+                options={["overlay", "native"] as const}
+                value={proto.scrollbars ?? "overlay"}
+                onChange={(v: "overlay" | "native") => setProto({ scrollbars: v })}
+                format={(v) => (v === "overlay" ? "Inline, 2px from the edge" : "Browser default")}
+                keywords={`scroll bar scrollbar inline overlay gutter track native ${kw}`}
+              />
+              {!(proto.topbarFixed ?? true) ? (
                 <Segmented
                   label="Search and Ask AI border on themes"
                   options={["gray", "icon", "soft", "line"] as const}
@@ -5275,7 +5372,7 @@ function BrandingSection({
                 keywords={`ask ai button chat open close toggle hide disabled home full screen top bar ${kw}`}
               />
               <Note>Stays (default): the button is always in the top bar. With the chat open, pressing it closes the chat. It is disabled on Home and while the chat is full screen. Hidden: the button only shows while the chat is closed.</Note>
-              {(proto.topbarFixed ?? false) ? (
+              {(proto.topbarFixed ?? true) ? (
                 <>
                   <Toggle
                     label="Top bar in the canvas"

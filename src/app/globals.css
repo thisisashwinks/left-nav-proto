@@ -832,3 +832,30 @@
   align-self: flex-start;
   margin-top: var(--hdr-first-mid);
 }
+
+/* ─── Inline scroll bars (Dec 15, 2026, proto scrollbars "overlay") ─────────
+ * Native bars take a strip of their own, and Chrome's classic track draws a
+ * line either side of it. With overlay on, every native bar is hidden and
+ * GlobalOverlayScrollbar draws one thumb over the content, 2px in from the
+ * right edge. The nav's scroll regions keep their 10px as padding, so their
+ * rows stay where they were. */
+:root[data-scrollbars="overlay"],
+:root[data-scrollbars="overlay"] * {
+  scrollbar-width: none;
+}
+:root[data-scrollbars="overlay"] ::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+}
+@layer components {
+  :root[data-scrollbars="overlay"] [data-scroll-region] {
+    scrollbar-gutter: auto;
+    padding-right: var(--nav-scroll-gutter);
+  }
+}
+/* Panels that subtract the native gutter from their own padding (L2/L3:
+   pr = fly-pad - gutter) get the full padding back when the bar takes no
+   space (Dec 15, 2026), or their rows run to the edge. */
+:root[data-scrollbars="overlay"] [data-scroll-region][class*="pr-[max("] {
+  --nav-scroll-gutter: 0px;
+}

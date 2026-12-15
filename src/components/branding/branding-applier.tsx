@@ -67,6 +67,7 @@ export const PALETTE_KEYS = [
   "sel-fg",
   "sel-fg-muted",
   "sel-fg-subtle",
+  "sel-ring",
   "indicator",
   "button-bg",
   "button-fg",
@@ -91,6 +92,10 @@ export const PALETTE_KEYS = [
 ] as const;
 type PaletteKey = (typeof PALETTE_KEYS)[number];
 
+/** Grain for the window gradient: gray fractal noise at low opacity, tiled at 160px. */
+const grainLayer = (amount: number) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${(amount / 100).toFixed(2)}'/></svg>`)}")`;
+
 function palette(t: SurfaceTokens, fly: boolean): Record<PaletteKey, string> {
   const bg = fly ? t.flyBg : t.bg;
   const light = isLightSurface(bg);
@@ -108,6 +113,7 @@ function palette(t: SurfaceTokens, fly: boolean): Record<PaletteKey, string> {
     "sel-fg": t.selFg,
     "sel-fg-muted": t.selMuted ?? mix(t.selFg, t.selBg, 0.74),
     "sel-fg-subtle": t.selSubtle ?? mix(t.selFg, t.selBg, 0.6),
+    "sel-ring": t.selRing ?? "transparent",
     indicator: t.indicator,
     "button-bg": t.buttonBg,
     "button-fg": t.buttonFg,
@@ -240,16 +246,22 @@ export function useLiveChrome(): LiveChrome {
   const resolved = (st: typeof live) => minimalTheme(resolveTheme(st, activeThemeAccount), !minimal, keepGradient, keepMode);
   const mode = useModeFor(resolved(live));
   const { railStep, darkStrength } = proto;
-  const topbarFixed = proto.topbarFixed ?? false;
-  const selected = proto.navSelected ?? "solid";
+  const topbarFixed = proto.topbarFixed ?? true;
+  const selected = proto.navSelected ?? "white";
   const ink = proto.inkRule ?? "white3";
+  const hoverShade = (proto.navHover ?? "shade") === "shade";
   // Dec 14, 2026: accent reach "all" also ends the window gradient in an accent shade.
-  const accentGradient = (proto.accentReach ?? "all") === "all";
+  // Dec 15, 2026: the gradient ends in a deeper shade of the sidebar color by default (proto gradientShade "base").
+  const accentGradient = (proto.accentReach ?? "all") === "all" && (proto.gradientShade ?? "base") === "accent";
   return React.useMemo(() => {
     const theme = resolved(live);
     const chrome = isDefaultTheme(theme)
       ? null
-      : deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected, ink, accentGradient });
+      : (() => {
+          // The Default theme with only the gradient on (Dec 15, 2026): gray gradient, white selected row, grayscale avatars.
+          const grayLook = theme.gradient && isDefaultTheme({ ...theme, gradient: false });
+          return deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected: grayLook ? "white" : selected, ink, accentGradient, grayGradient: grayLook, hoverShade });
+        })();
     return {
       accountId: activeThemeAccount,
       theme,
@@ -258,7 +270,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, ink, accentGradient, minimal, keepGradient, keepMode]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, ink, accentGradient, hoverShade, minimal, keepGradient, keepMode]);
 }
 
 /**
@@ -510,6 +522,11 @@ export function BrandingApplier(): null {
       delete root.dataset.branding;
       delete root.dataset.brandingMode;
       delete root.dataset.brandingGradient;
+      delete root.dataset.sidebarTone;
+      delete root.dataset.navHover;
+      delete root.dataset.brandingGray;
+      delete root.dataset.railSelected;
+      root.style.removeProperty("--brd-rail-white-ring");
       delete root.dataset.brandingFont;
       delete root.dataset.brandingTopbar;
       delete root.dataset.accentReach;
@@ -529,8 +546,11 @@ export function BrandingApplier(): null {
       const pairs = [["sidebar", chrome.sidebar.bg], ["sidebar-fly", chrome.sidebar.flyBg], ["rail", chrome.rail.bg], ["rail-fly", chrome.rail.flyBg], ["topbar", chrome.topbar.bg]] as const;
       for (const [k, bg] of pairs) if (isLightSurface(bg)) vars[`--brd-${k}-entry-border`] = "#D0D5DD";
     }
-    if (chrome.gradient) vars["--brd-gradient"] = chrome.gradient;
-    if (chrome.gradientX) vars["--brd-gradient-x"] = chrome.gradientX;
+    // A fixed, subtle grain over the gradient (proto gradientGrain, default on, Dec 15, 2026): a tiled noise layer on top.
+    const grainAmt = proto.gradientGrainAmount ?? 20;
+    const grain = (proto.gradientGrain ?? true) && grainAmt > 0 ? `${grainLayer(grainAmt)}, ` : "";
+    if (chrome.gradient) vars["--brd-gradient"] = grain + chrome.gradient;
+    if (chrome.gradientX) vars["--brd-gradient-x"] = grain + chrome.gradientX;
     if (font && font.id !== "inter") vars["--brd-font"] = font.stack;
     // Dec 10, 2026: the primary color also reaches canvas buttons and selected
     // states (proto primaryReach "app", default): the HighRise primary ramp
@@ -553,25 +573,32 @@ export function BrandingApplier(): null {
     root.dataset.askBorder = proto.askAiBorder ?? "gray";
     // Dec 14, 2026 (proto railAvatarTint "accent", default): sub-account avatars
     // take a light accent tile with deep accent initials (branding.css).
-    if ((proto.railAvatarTint ?? "accent") === "accent") {
+    if ((proto.railAvatarTint ?? "gray") === "accent" && !chrome.grayLook) {
       const { from, to, ink } = accentAvatar(chrome, proto.railAvatarTintFlip ?? true, proto.railAvatarInk ?? "fallback");
       root.style.setProperty("--brd-av-from", from);
       root.style.setProperty("--brd-av-to", to);
       root.style.setProperty("--brd-av-ink", ink);
       root.dataset.railAvatarTint = "accent";
     } else delete root.dataset.railAvatarTint;
+    // Which ink the sidebar takes (Dec 15, 2026), so gradient-only fixes can stay on light sidebars.
+    root.dataset.sidebarTone = isLightSurface(chrome.sidebar.bg) ? "light" : "dark";
+    root.dataset.navHover = proto.navHover ?? "shade";
+    if (chrome.grayLook) root.dataset.brandingGray = "on"; else delete root.dataset.brandingGray;
+    // Selected rail tile (proto railSelected, Dec 15, 2026): a white plate, bordered gray-200 near white.
+    root.dataset.railSelected = proto.railSelected ?? "white";
+    root.style.setProperty("--brd-rail-white-ring", contrast(WHITE, chrome.rail.bg) < 1.06 ? "#EAECF0" : "transparent");
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
     // platform's own ground) leaves the whole top bar area unbranded: no colored
     // gaps or canvas ground around a plain bar (branding.css "Mapping: top bar").
-    const plainTop = (proto.topbarFixed ?? false) || chrome.topbar.bg.toUpperCase() === PLAIN_TOPBAR[mode].toUpperCase();
+    const plainTop = (proto.topbarFixed ?? true) || chrome.topbar.bg.toUpperCase() === PLAIN_TOPBAR[mode].toUpperCase();
     if (plainTop) root.dataset.brandingTopbar = "plain";
     else delete root.dataset.brandingTopbar;
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.navHover, proto.railSelected]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and
@@ -665,6 +692,7 @@ export function BrandingApplier(): null {
       delete root.dataset.branding;
       delete root.dataset.brandingMode;
       delete root.dataset.brandingGradient;
+      delete root.dataset.sidebarTone;
       delete root.dataset.brandingFont;
     },
     [],

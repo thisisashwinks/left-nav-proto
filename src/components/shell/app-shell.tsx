@@ -79,6 +79,7 @@ import { AskAiPage } from "@/components/ai/ask-ai-page";
 import { AgencyCompanyPage } from "@/components/settings/agency-company-page";
 import { BrandingPage, BRANDING_PLACE_ID } from "@/components/branding/branding-page";
 import { useBranding, useBrandingOptional } from "@/components/branding/branding-provider";
+import { GlobalOverlayScrollbar } from "./global-overlay-scrollbar";
 import { CustomizeThemeHost } from "@/components/branding/customize-panel";
 import { requestCompanyTab } from "@/components/branding/branding-entry";
 import { SwitchToAgencyPrompt } from "@/components/branding/switch-to-agency-prompt";
@@ -1931,13 +1932,15 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
   const brandingCtx = useBrandingOptional();
   // Every theme, Default included (Dec 11, 2026): the option is about layout, not color.
   const topbarJoin =
-    (brandingCtx?.proto.topbarFixed ?? false) && (brandingCtx?.proto.topbarInCanvas ?? true)
+    (brandingCtx?.proto.topbarFixed ?? true) && (brandingCtx?.proto.topbarInCanvas ?? true)
       ? (brandingCtx?.proto.topbarCanvasGround ?? "nav")
       : null;
   const topbarTop = topbarJoin ? (brandingCtx?.proto.topbarCanvasTop ?? "flush") : null;
   const topbarCorners = topbarJoin ? (brandingCtx?.proto.topbarCanvasCorners ?? "bleed") : null;
   const topbarAlign = topbarTop === "flush" && (brandingCtx?.proto.topbarAlignNav ?? true);
   const barInCanvas = pageShell !== "plane" || aiDockPane || topbarJoin !== null;
+  // How Ask AI docks beside a canvas that holds the top bar (proto aiDockStyle, Dec 15, 2026).
+  const aiDockStyle = topbarJoin && aiDockPane ? (brandingCtx?.proto.aiDockStyle ?? "joined") : null;
 
   /*
    * What the open panel asks of the entry that opened it.
@@ -3627,6 +3630,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
       editable={pinnedShortcutEdit}
       onFire={selectNavRow}
     >
+      <GlobalOverlayScrollbar enabled={(brandingCtx?.proto.scrollbars ?? "overlay") === "overlay"} />
     <CurrentAccountProvider id={accounts.current.id}>
     <ImpersonationProvider value={impersonation}>
     <AiEntryProvider value={aiEntryState}>
@@ -3750,6 +3754,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
         {...(navOnPlane ? { "data-plane-seam": planeSeam } : {})}
         /* The two-pane dock's own geometry lives in globals.css. */
         {...(aiDockPane ? { "data-ai-pane": "" } : {})}
+        {...(aiDockStyle && aiDockStyle !== "gap" ? { "data-ai-dock": aiDockStyle } : {})}
         /*
           And which edges the canvas keeps clear of. Absent on `inset`,
           which is the geometry every surface already declares, so that
@@ -4958,7 +4963,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
           className="shrink-0 transition-[width] duration-[var(--dur-base)] ease-[var(--ease-out)]"
           style={{
             width:
-              ai.isMounted && aiMode === "docked" && ai.phase !== "exiting"
+              ai.isMounted && aiMode === "docked" && ai.phase !== "exiting" && aiDockStyle !== "inside"
                 ? `calc(${AI_DOCKED_WIDTH}px + var(--shell-canvas-gap))`
                 : 0,
           }}

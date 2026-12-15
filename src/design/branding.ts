@@ -1101,6 +1101,10 @@ export interface BrandingProto {
   basicTabName?: "basic" | "style" | "general" | "typography";
   /** With topbarFixed: the top bar joins the page in one card (Dec 11, 2026), off by default. */
   topbarInCanvas?: boolean;
+  /** Ask AI docked while the top bar sits in the canvas (Dec 15, 2026): "joined" (default) = touches the canvas, no gap, square corners at the join, one hairline between; "inside" = docks inside the canvas under the top bar and pushes the page in; "gap" = its own card with a gap, as before. */
+  aiDockStyle?: "joined" | "inside" | "gap";
+  /** Scroll bars app-wide (Dec 15, 2026): "overlay" (default) = native bars hidden, one thin thumb drawn over the content 2px from the right edge; "native" = the browser's own. */
+  scrollbars?: "overlay" | "native";
   /** With topbarInCanvas: the gap around the card takes the navigation background color (default, Dec 11, 2026) or stays grey. */
   topbarCanvasGround?: "gray" | "nav";
   /** With topbarInCanvas: the card sits under an 8px gap at the top, like docked Ask AI (default), or reaches the top edge (Dec 11, 2026). */
@@ -1147,14 +1151,28 @@ export interface BrandingProto {
   customHex?: boolean;
   /** The swatch layout's look (Dec 15, 2026): "cards" (default: name over a band of color), "cardsInline" (Soft and Bold inside the brand card), "dots" (light dots, Auto as a corner tag), "preview" (a live mini sidebar beside the list), or "tiles" (the earlier round tiles). */
   customSwatchStyle?: "cards" | "cardsInline" | "dots" | "preview" | "tiles";
-  /** Where the brand color is picked (Dec 15, 2026): "tile" (default) = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above). */
-  customBrandPicker?: "tile" | "card";
+  /** Where the custom colors live. "drill" (default, Dec 15, 2026) = Custom is a tile that opens a small tray under the themes with Sidebar and Text & icons only, no accent; "tile" = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above). */
+  customBrandPicker?: "drill" | "tile" | "card";
+  /** The window gradient's far end (Dec 15, 2026): "base" (default) = a deeper shade of the sidebar color; "accent" = a shade of the accent (with accentReach "all"). */
+  gradientShade?: "base" | "accent";
+  /** Custom dropdown (customBrandPicker "drill"): the contrast warning "card" = a warning mark on the Custom card, message on hover (default); "left" = under the 2nd row of themes, left, with the window gradient below ; "right" = under the 2nd row, right, in the window gradient's row; "inside" = in the dropdown under the 2 colors. "outside" is the earlier name for "left". Dec 15, 2026. */
+  /** How Custom opens with customBrandPicker "drill" (Dec 15, 2026): "dropdown" (default) floats under the card; "accordion" opens in place under it, one card below the other, and pushes the page down; "modal" opens a dialog. */
+  customDrillUi?: "dropdown" | "accordion" | "modal";
+  customDropWarn?: "card" | "left" | "right" | "inside" | "outside";
+  /** With customDropWarn "card": the mark on the Custom card. "tagText" (default, Dec 15, 2026) = icon and "Hard to read" in a tag; "tagIcon" = the icon in a small tag; "icon" = the icon alone; "iconText" = icon and text, no tag. */
+  customWarnBadge?: "icon" | "iconText" | "tagIcon" | "tagText";
+  /** A fixed, subtle grain over the window gradient (Dec 15, 2026), so it reads less flat. On by default; no user control. */
+  gradientGrain?: boolean;
+  /** The grain's strength, 0–40 (% opacity of the noise layer). Dec 15, 2026. */
+  gradientGrainAmount?: number;
   /** Accent avatars flip to a deep accent shade with light initials on a dark rail (Dec 15, 2026), like the grayscale tiles do. On by default. */
   railAvatarTintFlip?: boolean;
   /** The Custom tile's color well after another theme is picked (Dec 15, 2026): "always" (default) keeps showing the last picked color, and picking Custom brings it back; "reset" goes back to the plain rainbow. */
   customWellKeep?: "always" | "reset";
   /** Accent avatars' initials (Dec 15, 2026): "fallback" (default) = tinted only at 7:1 or more, else gray 900 or white (black if gray 900 still fails); "tinted" = tinted at 4.5:1; "neutral" = always gray 900 or white. */
   railAvatarInk?: "fallback" | "tinted" | "neutral";
+  /** Sidebar row hover (Dec 15, 2026): "shade" = a lighter shade of the theme (default; Default theme gray), with the gradient on too, as a see-through wash; "ink" = the earlier wash of the text color. */
+  navHover?: "shade" | "ink";
   /** With the brand picked on the Custom tile: Soft and Bold as a row above Sidebar (Dec 15, 2026). Off by default. */
   customTileLooks?: boolean;
   /** Color cards' Auto tag (Dec 15, 2026): "header" (default, right end of the name row), "band" (bottom right on the color), "bandTop" (top right on the color), or "under" (under the name). */
@@ -1165,8 +1183,12 @@ export interface BrandingProto {
   customOpen?: "always" | "hidden" | "logo";
   /** Import and Share for the custom colors, Slack-style (Dec 14, 2026): off by default. */
   customShare?: boolean;
-  /** Sub-account avatars on a theme (Dec 14, 2026): "accent", a light accent tile with deep accent initials on every avatar, collapsed or expanded (default), or "gray", the grayscale treatment. */
+  /** Sub-account avatars on a theme (Dec 14, 2026): "accent", a light accent tile with deep accent initials on every avatar, collapsed or expanded, or "gray", the grayscale treatment (default, Dec 15, 2026). */
   railAvatarTint?: "accent" | "gray";
+  /** The selected sub-account tile on the rail (Dec 15, 2026): "white" = a white plate (default), with a gray-200 border when the sidebar is near white; "accent" = the theme's selected fill ringed in the accent. */
+  railSelected?: "white" | "accent";
+  /** The info icon (with its tooltip) beside Window gradient (Dec 15, 2026). Off by default. */
+  gradientInfo?: boolean;
   /** Looks layout: the card's color IS the background ("merged", default), or a Brand color card plus its own Background row ("separate"). */
   customBrand?: "merged" | "separate";
   /** Text and icon as one color ("one", default) or two ("split"). Both layouts. */
@@ -1439,7 +1461,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   navBrandingFlag: "hidden",
   fontSizeStyle: "tshirt",
   showRadius: false,
-  topbarFixed: false, // Off by default again (Dec 14, 2026): themes color the top bar too.
+  topbarFixed: true, // On by default (Dec 15, 2026): the top bar keeps the platform color.
   colorSet: "navRows", // Navigation background, rows behind More colors (Dec 11, 2026).
   navPrimary: false,
   basicTabName: "general",
@@ -1454,14 +1476,22 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customSpace: "resize",
   gradientPlace: "below",
   avatarFlip: true,
-  navSelected: "solid",
+  navSelected: "white",
   inkRule: "white3",
   railAvatarFlip: true,
   themeHeadings: true,
   customLayout: "swatches",
   customHex: false,
   customSwatchStyle: "cards",
-  customBrandPicker: "tile",
+  customBrandPicker: "drill",
+  scrollbars: "overlay",
+  aiDockStyle: "joined",
+  gradientShade: "base",
+  customDrillUi: "dropdown",
+  customDropWarn: "card",
+  customWarnBadge: "tagText",
+  gradientGrain: true,
+  gradientGrainAmount: 20,
   railAvatarTintFlip: true,
   customWellKeep: "always",
   railAvatarInk: "fallback",
@@ -1470,7 +1500,9 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customResetPlace: "header",
   customOpen: "always",
   customShare: false,
-  railAvatarTint: "accent",
+  railAvatarTint: "gray",
+  railSelected: "white",
+  gradientInfo: false,
   customBrand: "merged",
   customInk: "one",
   customClosable: true,
@@ -1654,6 +1686,8 @@ export interface SurfaceTokens {
   /** Selected row icon and secondary ink, when set apart from the selected text (white selected row, Dec 14, 2026). */
   selMuted?: string;
   selSubtle?: string;
+  /** Selected row border (Dec 15, 2026): gray-200 when the white plate sits on a near-white sidebar. */
+  selRing?: string;
   /** Hand-set text colour (Dec 4, 2026), when there is one: also drives inactive breadcrumbs and Ask AI. */
   ink?: string;
   bg: string;
@@ -1698,6 +1732,8 @@ export interface DerivedChrome {
   gradient: string | null;
   /** The top bar's half of the gradient: left to right (Dec 4, 2026). */
   gradientX: string | null;
+  /** The Default theme with only the gradient on (Dec 15, 2026): a gray gradient, a white selected row, and grayscale avatars. */
+  grayLook?: boolean;
 }
 
 export interface DeriveOptions {
@@ -1711,6 +1747,10 @@ export interface DeriveOptions {
   ink?: InkRule;
   /** The window gradient ends in a shade of the accent, not a deeper sidebar tone (Dec 14, 2026, proto accentReach "all"). Unset = false. */
   accentGradient?: boolean;
+  /** A pure gray window gradient (Dec 15, 2026): the Default theme with the gradient on. */
+  grayGradient?: boolean;
+  /** Sidebar hover is a lighter shade of the theme (Dec 15, 2026, proto navHover "shade"). Unset = true. */
+  hoverShade?: boolean;
 }
 
 /** The platform's own top bar ground, per mode: what a plain (unthemed) top bar is. */
@@ -1749,14 +1789,36 @@ export function accentFor(theme: BrandingTheme, mode: Mode): string {
   return l < 55 ? fromHsl(h, Math.min(s, 90), 62) : base;
 }
 
-function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "tint" | "solid" = "tint", ink: InkRule = "white3"): SurfaceTokens {
+/**
+ * Hover as a lighter shade of the surface's own hue (Dec 15, 2026, proto
+ * navHover "shade"). Light: halfway to white, toward the white selected plate;
+ * near-white surfaces (the Default theme) step a little darker in their own hue
+ * instead, so Default lands on a light gray. Dark: a lift that keeps the hue.
+ */
+function hoverShade(bg: string): string {
+  const [h, s, l] = toHsl(bg);
+  if (isLightSurface(bg)) {
+    const up = mix(WHITE, bg, 0.5);
+    if (contrast(up, bg) >= 1.05) return up;
+    return fromHsl(h, s, Math.max(0, l - 4));
+  }
+  return fromHsl(h, s, Math.min(100, l + 6));
+}
+
+function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "tint" | "solid" = "tint", ink: InkRule = "white3", forceWhite = false, shade = false): SurfaceTokens {
   const fg = inkOn(bg, ink);
   const light = isLightSurface(bg);
   // Dec 14, 2026 (proto navSelected "white", default): on a light theme the
   // selected row is the platform's own white plate with its gray-900 text and
   // gray-500 icons, like the default theme. A near-white sidebar keeps the
   // tint, or the white plate would vanish into it.
-  const white = selected === "white" && light && contrast(WHITE, bg) >= 1.06;
+  // forceWhite (Dec 15, 2026): the Default theme with its gray gradient keeps the white plate even on a white top.
+  // Dec 15, 2026: the white plate stays on every sidebar color, dark ones
+  // included (forceWhite kept for callers); on a near-white sidebar it gets a
+  // gray-200 border instead of vanishing.
+  void forceWhite;
+  const white = selected === "white";
+  const nearWhite = contrast(WHITE, bg) < 1.06;
   // On a white/pale surface the selected row is an accent tint; on a coloured or
   // dark one it is a lift of the text colour, so the accent never fights the bg.
   // Dec 14, 2026 (proto navSelected "solid"): the row is filled with the exact
@@ -1790,13 +1852,14 @@ function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "
     fg,
     muted: mix(fg, bg, 0.62),
     subtle: mix(fg, bg, 0.45),
-    hover: mix(fg, bg, 0.08),
+    hover: shade ? hoverShade(bg) : mix(fg, bg, 0.08),
     active: mix(fg, bg, 0.13),
     line: mix(fg, bg, 0.1),
     dash: mix(fg, bg, 0.38),
     selBg,
     selFg,
     ...(white ? { selMuted: "#667085", selSubtle: "#98A2B3" } : {}),
+    ...(white && nearWhite ? { selRing: "#EAECF0" } : {}),
     ...(solidDark ? { selMuted: WHITE, selSubtle: mix(WHITE, solidFill, 0.72) } : {}),
     indicator: accent,
     buttonBg: accent,
@@ -1852,7 +1915,7 @@ export function deriveChrome(
   // which read as a mess. The rail and top bar keep the white plate.
   const otherSel = opts.selected === "solid" ? "white" : opts.selected;
   const rail = own(tokensFor(railBg, accent, mode, otherSel, opts.ink), ex.railText, ex.railIcon);
-  const sidebar = tokensFor(sidebarBg, accent, mode, opts.selected, opts.ink);
+  const sidebar = tokensFor(sidebarBg, accent, mode, opts.selected, opts.ink, opts.grayGradient ?? false, opts.hoverShade ?? true);
   const plainTop = opts.topbarFixed ?? false;
   // A plain top bar ignores hand-set top bar ink too: it is the platform's bar.
   const topbar = plainTop ? tokensFor(topbarBg, accent, mode, otherSel, opts.ink) : own(tokensFor(topbarBg, accent, mode, otherSel, opts.ink), ex.topbarText, ex.topbarIcon);
@@ -1878,8 +1941,10 @@ export function deriveChrome(
     const acc = contrast(accent, t.bg);
     if (acc < 3) issues.push({ surface: k, what: "accent", ratio: acc, min: 3 });
   }
-  const g = theme.gradient ? windowGradient(sidebarBg, accent, opts.accentGradient ?? false) : null;
-  return { mode, accent, rail, sidebar, topbar, issues, gradient: g?.y ?? null, gradientX: g?.x ?? null };
+  const gray = opts.grayGradient ?? false;
+  // Gray starts a step off white (gray-50), so the white selected row still reads at the top.
+  const g = theme.gradient ? windowGradient(gray ? "#F9FAFB" : sidebarBg, accent, !gray && (opts.accentGradient ?? false), gray) : null;
+  return { mode, accent, rail, sidebar, topbar, issues, gradient: g?.y ?? null, gradientX: g?.x ?? null, ...(gray ? { grayLook: true } : {}) };
 }
 
 /**
@@ -1905,7 +1970,7 @@ export function deriveChrome(
  * sidebar brightens only up to L45; a light one stays at L84 or above), so
  * text, hover, and selected keep their contrast.
  */
-export function windowGradient(bg: string, accent: string, accentEnd = false): { y: string; x: string } {
+export function windowGradient(bg: string, accent: string, accentEnd = false, gray = false): { y: string; x: string } {
   /*
    * Dec 14, 2026 (proto accentReach "all"): the far end is a shade of the
    * accent blended into the sidebar — a light wash on a light sidebar, a
@@ -1948,7 +2013,8 @@ export function windowGradient(bg: string, accent: string, accentEnd = false): {
   const [ah, as] = toHsl(accent);
   const grey = s0 < 10;
   const hue = (grey ? ah : h0) + 6;
-  const sat = grey ? clamp(as * 0.45, 18, 45) : clamp(s0 + (light ? 12 : 8), 0, 90);
+  // Gray (Dec 15, 2026): the Default theme keeps its gradient neutral, no hue borrowed from the accent.
+  const sat = gray ? 0 : grey ? clamp(as * 0.45, 18, 45) : clamp(s0 + (light ? 12 : 8), 0, 90);
   const deepL = light ? clamp(l - 14, 58, 100) : clamp(l - 8, 7, 100);
   const deep = fromHsl(((hue % 360) + 360) % 360, sat, deepL);
   return {

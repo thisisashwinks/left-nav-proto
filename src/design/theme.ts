@@ -9593,8 +9593,8 @@ export const DEFAULT_THEME: ThemeState = {
   agencyPlateSize: AGENCY_PLATE_SIZE_DEFAULT,
   agencyPlateName: AGENCY_PLATE_NAME_DEFAULT,
   navLeftInset: NAV_LEFT_INSET_DEFAULT,
-  // On the sub-account row, expanded and collapsed (Dec 14, later).
-  collapseSpot: "header",
+  // Beside the breadcrumb, expanded and collapsed (Dec 15).
+  collapseSpot: "breadcrumb",
   agencyEntry: "card",
   workspaceGlyph: "chevrons",
   selectSpot: "header",

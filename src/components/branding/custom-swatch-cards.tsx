@@ -8,7 +8,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import type { CustomLook } from "@/design/branding";
-import type { ContrastAgainst } from "./contrast-picker";
+import { ContrastFixTag, inlineFixFor, type ContrastAgainst } from "./contrast-picker";
 import { InfoTip } from "@/components/calendars/settings/edit-controls";
 import { AutoTag, PickButton, ResetToAuto, SWATCH_LOOKS, SWATCH_LOOK_NAMES, type SwatchVariantProps } from "./custom-swatch-shared";
 
@@ -285,6 +285,59 @@ export function SwatchCardsInline(p: SwatchVariantProps) {
         </div>
       </div>
       <DetailRow {...p} />
+    </div>
+  );
+}
+
+/**
+ * The Custom drill-down's colors (Dec 15, 2026, proto customBrandPicker "drill"):
+ * 2 small cards, Sidebar and Text & icons, smaller than the theme tiles so
+ * they read as part of Custom rather than a panel of their own.
+ */
+export function SwatchMiniPair({
+  sidebar,
+  text,
+  textAuto,
+  showHex,
+  disabled,
+  onSidebar,
+  onText,
+  stack,
+}: Pick<SwatchVariantProps, "sidebar" | "text" | "textAuto" | "showHex" | "disabled" | "onSidebar" | "onText"> & { /** One above the other (the dropdown). */ stack?: boolean }) {
+  // The right end, over the card: the "Use" fix tag when it is hard to read, then Auto or the reset ×.
+  const mini = (name: string, value: string, onPick: (h: string) => void, against: ContrastAgainst, auto?: boolean, onReset?: () => void) => {
+    const fix = inlineFixFor(value, against);
+    const reset = !auto && !!onReset && !disabled;
+    return (
+      <div className="group/mini relative min-w-0">
+        <PickButton
+          label={name}
+          value={value}
+          against={against}
+          onPick={onPick}
+          disabled={disabled}
+          className={cn(
+            "relative flex h-[32px] w-full min-w-0 items-center gap-[8px] rounded-[8px] bg-pg-surface pr-[8px] pl-[6px] text-left hover:after:shadow-[inset_0_0_0_1px_var(--pg-muted)] data-[picking]:after:shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
+            EDGE,
+          )}
+          style={{ paddingRight: 8 + (fix ? 64 : 0) + (auto || reset ? 34 : 0) }}
+        >
+          <span aria-hidden="true" className="size-[20px] shrink-0 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.14)]" style={{ background: value }} />
+          <span className="min-w-0 truncate text-[13px] leading-[18px] text-pg-heading">{name}</span>
+          {showHex ? <span className="ml-auto shrink-0 font-mono text-[12px] leading-[16px] text-pg-muted">{value.toUpperCase()}</span> : null}
+        </PickButton>
+        <span className="absolute top-1/2 right-[6px] flex -translate-y-1/2 items-center gap-[4px]">
+          {fix && !disabled ? <ContrastFixTag value={value} against={against} onPick={onPick} /> : null}
+          {auto ? <AutoTag className="pointer-events-none" /> : null}
+          {reset ? <ResetToAuto label={name} onReset={onReset!} /> : null}
+        </span>
+      </div>
+    );
+  };
+  return (
+    <div className={cn("grid gap-[8px]", stack ? "grid-cols-1" : "grid-cols-2")}>
+      {mini("Sidebar", sidebar, onSidebar, { color: text, min: 4.5 })}
+      {mini("Text & icons", text, (h) => onText(h), { color: sidebar, min: 4.5 }, textAuto, () => onText(null))}
     </div>
   );
 }
