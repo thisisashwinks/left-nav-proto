@@ -9386,6 +9386,10 @@ export const DEFAULT_THEME: ThemeState = {
    * placement that survives the nav collapsing, since the bar never does.
    *
    * Both nav placements stay one click away for the comparison.
+   *
+   * Dec 15, 2026: search stays in the sidebar, under the logo. Only the Ask AI
+   * button lives in the top bar (proto askAiOpen decides how it behaves while
+   * the chat is open).
    */
   entryLayout: "top",
   /*

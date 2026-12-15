@@ -1459,6 +1459,8 @@ export interface AiEntryState {
   askDisabled?: boolean;
   /** Close the panel from the entry, where that is offered. */
   onClose?: () => void;
+  /** The Ask AI button toggles the chat: pressing it while open closes it (proto askAiOpen "toggle", Dec 14, 2026). */
+  askToggle?: boolean;
 }
 
 const AiEntryContext = React.createContext<AiEntryState>({});
@@ -1511,6 +1513,7 @@ export function EntryPill({
     hideAsk,
     askDisabled,
     onClose: onCloseAi,
+    askToggle,
   } = React.useContext(AiEntryContext);
   /*
     The bar's Ask AI button answers to the home axis — see ask-ai-home.tsx.
@@ -1527,6 +1530,9 @@ export function EntryPill({
     renders this same component twice with the flag off for the Ask button.
   */
   const askOff = Boolean(askDisabled) && !searchEnabled;
+  // Toggle (Dec 14, 2026): with the chat open, the button closes it.
+  const toggleOpen = Boolean(askToggle) && !searchEnabled && session.open && !!onCloseAi;
+  const askPress = () => (toggleOpen ? onCloseAi!() : session.launch());
   // Only consulted where the pill is a button — see AI_BUTTON_STYLES.
   const outlined = !searchEnabled && !strong && aiButtonStyle === "outline";
 
@@ -1781,7 +1787,7 @@ export function EntryPill({
           aria-disabled={askOff || undefined}
           title={askOff ? "You're already in Ask AI" : "Ask AI"}
           aria-label="Ask AI"
-          onClick={askOff ? undefined : () => session.launch()}
+          onClick={askOff ? undefined : askPress}
           className={cn(
             "motion-tap relative flex shrink-0 items-center justify-center rounded-full",
             askOff ? "cursor-not-allowed" : "hover:scale-105 active:scale-95",
@@ -1821,7 +1827,7 @@ export function EntryPill({
                 : "Ask AI"
           }
           onClick={
-            askOff ? undefined : searchEnabled ? onSearch : () => session.launch()
+            askOff ? undefined : searchEnabled ? onSearch : askPress
           }
           className={cn(
             "motion-tap flex h-full min-w-0 items-center gap-[8px] text-left",
@@ -1881,7 +1887,7 @@ export function EntryPill({
           the assistant, and a control that opened or closed depending on
           state would be one target with two meanings.
         */}
-        {!searchEnabled && onCloseAi && session.open ? (
+        {!searchEnabled && onCloseAi && session.open && !askToggle ? (
           <button
             type="button"
             title="Close Ask AI"

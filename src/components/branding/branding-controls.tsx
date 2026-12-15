@@ -22,7 +22,11 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { ContrastFixTag, ContrastFlag, ContrastPicker, inlineFixFor, nearestPassing, type ContrastAgainst, type ContrastLook } from "./contrast-picker";
 import { InfoTip } from "@/components/calendars/settings/edit-controls";
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, Monitor, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
+import { PickButton, type SwatchVariantProps } from "./custom-swatch-shared";
+import { SwatchCards, SwatchCardsInline, SwatchCardsRow } from "./custom-swatch-cards";
+import { SwatchDots } from "./custom-swatch-dots";
+import { SwatchPreview } from "./custom-swatch-preview";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ClipboardPaste, Monitor, Moon, Share2, SlidersHorizontal, Sun, X } from "lucide-react";
 import { useBranding, useBrandingOptional } from "@/components/branding/branding-provider";
 import { useModeFor } from "@/components/branding/branding-applier";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -2514,7 +2518,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
 
   /*
    * 4 colors (proto colorSet "four", default, Dec 8, 2026): Brand, Primary,
-   * Selected, and Hover. Text and icons follow each background on their own;
+   * Selected, and Hover. Text & icons follow each background on their own;
    * everything else is under "More colors".
    */
   const hoverBgNow = (x.hoverBg as string | undefined) ?? live.hoverBg;
@@ -2770,7 +2774,7 @@ export function MergedColors({ value, onChange, disabled, variant }: ThemeFieldP
       <div className="flex flex-col gap-[16px]">
         {warnTop}
         {withWarn(four)}
-        {/* No "Text and icons adjust to stay readable." line (Dec 10, 2026): only problems get a message. */}
+        {/* No "Text & icons adjust to stay readable." line (Dec 10, 2026): only problems get a message. */}
         {colorSet === "four" ? (
         <button
           type="button"
@@ -3355,6 +3359,194 @@ function LookSwatches({ looks, look, disabled, onLook }: { looks: ReturnType<typ
   );
 }
 
+/** The contrast picker's look, as the prototype controls set it (shared by the swatch layout). */
+function usePickerLook(): ContrastLook {
+  const cproto = useBrandingOptional()?.proto;
+  return { showRatio: cproto?.showRatio ?? false, area: cproto?.pickerArea ?? "none", header: cproto?.pickerHeader ?? "none", hatch: cproto?.pickerHatch ?? "steady", fixIcon: cproto?.fixTagIcon ?? false };
+}
+
+/**
+ * One color as a tile (proto customLayout "swatches", Dec 14, 2026): a round
+ * swatch and its name; the hex only when proto customHex is on, since the
+ * picker shows it anyway. An automatic color shows the color in use, with an
+ * Auto note, and a hand-set one can be reset to Auto.
+ */
+function SwatchTile({ label, color, auto, against, disabled, showHex, onChange }: {
+  label: string;
+  color: string;
+  /** True while the color is worked out, not set; false once set by hand (offers a reset). Unset: a color with no Auto. */
+  auto?: boolean;
+  against?: ContrastAgainst;
+  disabled?: boolean | undefined;
+  showHex: boolean;
+  /** null resets to Auto. */
+  onChange: (hex: string | null) => void;
+}) {
+  const ref = React.useRef<HTMLButtonElement>(null);
+  const [picking, setPicking] = React.useState(false);
+  const look = usePickerLook();
+  return (
+    <div className="relative h-full min-w-0">
+      <button
+        ref={ref}
+        type="button"
+        aria-label={`${label} color`}
+        aria-haspopup="dialog"
+        aria-expanded={picking}
+        disabled={disabled}
+        onClick={() => setPicking((o) => !o)}
+        className={cn(
+          "motion-tap flex h-full w-full flex-col items-center justify-start gap-[6px] rounded-[10px] bg-pg-surface px-[8px] pt-[12px] pb-[10px] shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg-bg",
+          picking && "shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
+          disabled && "cursor-not-allowed opacity-50",
+        )}
+      >
+        <span aria-hidden="true" className="size-[32px] rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: color }} />
+        <span className="max-w-full truncate text-[13px] leading-[18px] font-medium text-pg-heading">{label}</span>
+        {showHex || auto ? (
+          <span className="-mt-[4px] max-w-full truncate text-[12px] leading-[16px] text-pg-muted">
+            {showHex ? <span className="font-mono">{color.toUpperCase()}</span> : null}
+            {showHex && auto ? " · " : null}
+            {auto ? "Auto" : null}
+          </span>
+        ) : null}
+      </button>
+      {auto === false && !disabled ? (
+        <button type="button" aria-label={`Reset ${label.toLowerCase()} to auto`} title="Reset to auto" onClick={() => onChange(null)} className="motion-tap absolute top-[4px] right-[4px] grid size-[20px] place-items-center rounded-[5px] text-pg-muted hover:bg-pg-bg hover:text-pg-heading">
+          <X size={12} aria-hidden="true" />
+        </button>
+      ) : null}
+      {picking && ref.current ? (
+        <ContrastPicker anchor={ref.current} value={color} {...(against ? { against } : {})} label={label} look={look} onClose={() => setPicking(false)} onChange={(h) => onChange(h)} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The brand card (proto customLayout "swatches", Dec 14, 2026): the brand
+ * color as a round swatch with its name, and two suggestions made from it,
+ * Soft and Bold, as small sidebar previews. Picking one paints the sidebar.
+ */
+function BrandCard({ color, looks, look, disabled, showHex, onColor, onLook }: {
+  color: string;
+  looks: ReturnType<typeof looksFor>;
+  look: CustomLook | null;
+  disabled?: boolean | undefined;
+  showHex: boolean;
+  onColor: (hex: string) => void;
+  onLook: (look: CustomLook) => void;
+}) {
+  const ref = React.useRef<HTMLButtonElement>(null);
+  const [picking, setPicking] = React.useState(false);
+  const pLook = usePickerLook();
+  return (
+    <div className="flex items-center gap-[12px] rounded-[10px] bg-pg-surface p-[12px] shadow-[inset_0_0_0_1px_var(--pg-border)]">
+      <button
+        ref={ref}
+        type="button"
+        aria-label="Brand color"
+        aria-haspopup="dialog"
+        aria-expanded={picking}
+        disabled={disabled}
+        onClick={() => setPicking((o) => !o)}
+        className={cn("motion-tap grid size-[40px] shrink-0 place-items-center rounded-full shadow-[inset_0_0_0_1.5px_var(--pg-border-strong)] hover:scale-105", picking && "shadow-[inset_0_0_0_2px_var(--hr-primary-600)]", disabled && "cursor-not-allowed opacity-50")}
+      >
+        <span aria-hidden="true" className="size-[30px] rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: color }} />
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-[14px] leading-[20px] font-medium text-pg-heading">Brand color</span>
+        {showHex ? <span className="font-mono text-[12px] leading-[16px] text-pg-muted">{color.toUpperCase()}</span> : null}
+      </div>
+      <div role="radiogroup" aria-label="Look" className="flex shrink-0 gap-[8px]">
+        {CUSTOM_LOOKS.map((k) => {
+          const v = looks[k];
+          const fg = readableOn(v.bg);
+          const sel = look === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={sel}
+              disabled={disabled}
+              onClick={() => onLook(k)}
+              className={cn(
+                "motion-tap flex w-[64px] flex-col items-stretch gap-[4px] rounded-[8px] bg-pg-surface p-[4px] text-[12px] leading-[16px]",
+                sel ? "font-medium text-pg-heading shadow-[inset_0_0_0_1.5px_var(--pg-heading)]" : "text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg-bg",
+                disabled && "cursor-not-allowed opacity-50",
+              )}
+            >
+              <span aria-hidden="true" className="flex h-[24px] flex-col justify-center gap-[3px] rounded-[5px] px-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.08)]" style={{ background: v.bg }}>
+                <i className="block h-[4px] w-[70%] rounded-full" style={{ background: mix(fg, v.bg, 0.5) }} />
+                <i className="block h-[4px] w-[90%] rounded-full" style={{ background: v.accent ?? mix(fg, v.bg, 0.3) }} />
+              </span>
+              {LOOK_NAMES[k]}
+            </button>
+          );
+        })}
+      </div>
+      {picking && ref.current ? (
+        <ContrastPicker anchor={ref.current} value={color} label="Brand color" look={pLook} onClose={() => setPicking(false)} onChange={onColor} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Share and Import for the custom colors (proto customShare, Dec 14, 2026),
+ * like Slack's theme string. Share copies "#hex,#hex,…"; Import opens a small
+ * field to paste one into.
+ */
+function ShareImport({ value, onImport, disabled }: { value: string; onImport: (text: string) => boolean; disabled?: boolean | undefined }) {
+  const [copied, setCopied] = React.useState(false);
+  const [importing, setImporting] = React.useState(false);
+  const [text, setText] = React.useState("");
+  const [bad, setBad] = React.useState(false);
+  const share = async () => {
+    try { await navigator.clipboard.writeText(value); } catch { /* the prototype shows Copied either way */ }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+  const apply = () => {
+    if (onImport(text)) { setImporting(false); setText(""); setBad(false); }
+    else setBad(true);
+  };
+  const btn = "motion-tap flex h-[28px] items-center gap-[4px] rounded-[6px] px-[6px] text-[13px] leading-[18px] font-medium text-pg-text hover:bg-pg-bg disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <span className="relative flex items-center gap-[2px]">
+      <button type="button" disabled={disabled} onClick={() => setImporting((o) => !o)} aria-expanded={importing} title="Paste colors, like #0071A4,#E3F8FF" className={btn}>
+        <ClipboardPaste size={14} aria-hidden="true" />
+        Import
+      </button>
+      <button type="button" disabled={disabled} onClick={share} title={value} className={btn}>
+        {copied ? <Check size={14} aria-hidden="true" /> : <Share2 size={14} aria-hidden="true" />}
+        {copied ? "Copied" : "Share"}
+      </button>
+      {importing ? (
+        <div className="absolute top-[calc(100%+6px)] right-0 z-30 flex w-[300px] flex-col gap-[8px] rounded-[8px] bg-pg-surface p-[12px] shadow-[0_0_0_1px_var(--pg-border),0_12px_16px_-4px_rgba(16,24,40,0.08),0_4px_6px_-2px_rgba(16,24,40,0.03)]">
+          <label className="text-[13px] leading-[18px] font-medium text-pg-heading" htmlFor="custom-colors-import">Paste colors</label>
+          <input
+            id="custom-colors-import"
+            autoFocus
+            value={text}
+            onChange={(e) => { setText(e.target.value); setBad(false); }}
+            onKeyDown={(e) => { if (e.key === "Enter") apply(); if (e.key === "Escape") setImporting(false); }}
+            placeholder="#0071A4,#E3F8FF,#4CC894,#67D7F8"
+            spellCheck={false}
+            className={cn(FIELD, "h-[36px] px-[10px] font-mono text-[13px] uppercase outline-none placeholder:normal-case placeholder:text-pg-faint", bad && "shadow-[inset_0_0_0_1.5px_var(--hr-error-500)]")}
+          />
+          {bad ? <span className="text-[13px] leading-[18px] text-[var(--hr-error-600)]">Use hex codes separated by commas.</span> : null}
+          <div className="flex justify-end gap-[8px]">
+            <button type="button" onClick={() => setImporting(false)} className="motion-tap h-[32px] rounded-[8px] px-[12px] text-[13px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg-bg">Cancel</button>
+            <button type="button" onClick={apply} className="motion-tap h-[32px] rounded-[8px] bg-[var(--hr-primary-600)] px-[12px] text-[13px] font-medium text-white hover:brightness-95">Apply colors</button>
+          </div>
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
 /**
  * Themes with a Custom theme in them (proto themeCustom, Dec 14, 2026).
  *
@@ -3374,7 +3566,9 @@ export function WindowGradientToggle({ value, onChange, disabled }: ThemeFieldPr
   // One line (Dec 14, 2026): what the gradient is made of. With accent reach
   // "all" it ends in a shade of the accent; otherwise in a deeper sidebar tone.
   // Names the color the way the Custom theme's field does (proto customColorLabel).
-  const main = { bg: "background color", brand: "brand color", theme: "theme color", base: "base color" }[proto?.customColorLabel ?? "theme"];
+  // With the brand picked on the Custom tile (proto customBrandPicker "tile"), the column's colors are Sidebar, Text & icons, and Accent: name the sidebar.
+  const brandInTile = (proto?.themeCustom ?? "tile") === "tile" && (proto?.customLayout ?? "swatches") === "swatches" && (proto?.customBrandPicker ?? "tile") === "tile";
+  const main = brandInTile ? "sidebar color" : { bg: "background color", brand: "brand color", theme: "theme color", base: "base color" }[proto?.customColorLabel ?? "theme"];
   const tip = (proto?.accentReach ?? "all") === "all" ? `Blends the ${main} into the accent color.` : `Blends the ${main} into a deeper shade of it.`;
   return (
     <div className="flex items-center gap-[12px]">
@@ -3401,27 +3595,53 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const all = minimalPresets(logoIntoCustom ? [] : suggested);
   const presets = look === "tile" ? all.slice(0, 5) : all;
   const isCustom = !value.presetId && (!!value.custom || !isDefaultTheme(value));
-  const layout = proto.customLayout ?? "looks";
+  const layout = proto.customLayout ?? "swatches";
   const sepBrand = layout === "looks" && (proto.customBrand ?? "merged") === "separate";
   const oneInk = (proto.customInk ?? "one") === "one";
   const closable = proto.customClosable ?? false;
   const fromLogo: CustomColors | null = logoMain
-    ? layout === "looks"
+    ? layout !== "fields"
       ? (() => { const soft = customLook(logoMain, "soft").bg; return { base: soft, soft, look: "soft" as const, bg: soft, brand: logoMain, picked: true }; })()
       : { bg: customLook(logoMain, "soft").bg, brand: logoMain }
     : null;
-  const stash: CustomColors = value.custom ?? fromLogo ?? { bg: shown.sidebar, brand: value.brand, ...(layout === "looks" ? { base: shown.sidebar, soft: shown.sidebar, look: "soft" as const } : {}) };
+  const current: CustomColors = { bg: shown.sidebar, brand: value.brand, ...(layout !== "fields" ? { base: shown.sidebar, soft: shown.sidebar, look: "soft" as const } : {}) };
+  const stash: CustomColors = value.custom ?? fromLogo ?? current;
+  // A logo's color is only a recommendation (Dec 15, 2026): until Custom is
+  // picked, the column shows the theme in use, not the logo's colors. The
+  // Custom tile still carries the logo color; picking Custom applies it.
+  const viewStash: CustomColors = !value.custom && fromLogo && !isCustom ? current : stash;
   const logoTagged = !!logoMain && (!value.custom || (value.custom.base ?? value.custom.brand)?.toLowerCase() === logoMain.toLowerCase());
+  // The Logo tag stays while the colors are still the logo's (Dec 15, 2026), selected or not;
+  // it goes once any color is changed (a different pick, the sidebar, text, or accent).
+  const logoUntouched = logoTagged && (!value.custom || (!value.custom.text && !value.custom.accent && !value.custom.bgSet));
   const gradientPlace = proto.gradientPlace ?? "below";
   const reserve = (proto.customSpace ?? "resize") === "reserve";
-  const [open, setOpen] = React.useState(() => isCustom || !!value.custom);
+  // When the custom colors show (proto customOpen, Dec 14, 2026): "always" open
+  // (default), "hidden" until Custom is picked, or hidden until a logo is uploaded.
+  const openRule = proto.customOpen ?? "always";
+  const [open, setOpen] = React.useState(() => openRule === "always" || isCustom || !!value.custom);
+  const [logoOpened, setLogoOpened] = React.useState(false);
+  const lastLogo = React.useRef(logoMain);
+  React.useEffect(() => {
+    // A new logo color arriving is an upload: open the custom colors with it.
+    if (openRule === "logo" && logoMain && logoMain !== lastLogo.current) {
+      setLogoOpened(true);
+      setOpen(true);
+    }
+    lastLogo.current = logoMain;
+  }, [logoMain, openRule]);
   // Same top bar rule as Advanced's colors: it follows the sidebar only while they match.
   const topField = !(proto.topbarFixed ?? false) && (proto.topbarControl ?? "field") === "field";
   const matched = !topField && value.together;
   const accentField = proto.customAccentField ?? true;
+  // The brand picked on the Custom tile itself (proto customBrandPicker "tile", default, Dec 15, 2026).
+  const brandInTile = look === "tile" && layout === "swatches" && (proto.customBrandPicker ?? "tile") === "tile";
+  // The tile's first click opens the picker; after that only the color well does.
+  const [tilePickerUsed, setTilePickerUsed] = React.useState(false);
+  const [tilePickerSignal, setTilePickerSignal] = React.useState(0);
   // The one color field's label (proto customColorLabel, Dec 14, 2026): "Theme color" by default.
   const mainLabel = { bg: "Background color", brand: "Brand color", theme: "Theme color", base: "Base color" }[proto.customColorLabel ?? "theme"];
-  const lookAccent = (c: CustomColors) => (layout === "looks" && c.look ? looksFor(c)[c.look].accent : null);
+  const lookAccent = (c: CustomColors) => (layout !== "fields" && c.look ? looksFor(c)[c.look].accent : null);
   const build = (c: CustomColors): BrandingTheme => {
     const base = value.fine ?? {};
     const m: Partial<Record<FineKey, string>> = { ...base[mode], sidebar: c.bg, rail: c.bg, ...(matched ? { topbar: c.bg } : {}) };
@@ -3473,7 +3693,10 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     // Auto, so editing one builds on the theme in view. Keep: what was set stays.
     const follow = (proto.customOnTheme ?? "follow") === "follow";
     const bg = deriveChrome(t, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false }).sidebar.bg;
-    const custom = follow ? (layout === "looks" ? { bg, brand: t.brand, base: bg, soft: bg, look: "soft" as const } : { bg, brand: t.brand }) : value.custom;
+    // The tile's color well keeps the last picked color (proto customWellKeep "always", Dec 15, 2026).
+    const kept = (proto.customWellKeep ?? "always") === "always" ? (value.custom?.picked ? lookSource(value.custom) : value.custom?.lastPick) : undefined;
+    const followed: CustomColors = layout !== "fields" ? { bg, brand: t.brand, base: bg, soft: bg, look: "soft" as const } : { bg, brand: t.brand };
+    const custom = follow ? (kept ? { ...followed, lastPick: kept } : followed) : value.custom;
     // The window gradient is the theme's, whichever is picked (Dec 14, 2026).
     onChange({ ...t, extras: withoutColorExtras(value.extras), ...(custom ? { custom } : {}) });
   };
@@ -3515,13 +3738,54 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       {/* Its own multicolor mark (Dec 14, 2026), not the colors it holds, so it reads as "your colors". */}
       <span aria-hidden="true" className="size-[20px] shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: "conic-gradient(#f04438, #f79009, #fdb022, #12b76a, #2e90fa, #7a5af8, #ee46bc, #f04438)" }} />
       {label("Custom", isCustom)}
-      {logoTagged && !isCustom ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
+      {logoUntouched ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
       {isCustom ? <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" /> : null}
     </button>
   );
+  const tileColor = stash.picked ? lookSource(stash) : (proto.customWellKeep ?? "always") === "always" ? (stash.lastPick ?? null) : null;
+  const customTileWithPicker = (
+    <div key="custom" className="relative min-w-0">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={isCustom}
+        disabled={disabled}
+        title={logoTagged ? "Custom - From your logo" : "Custom"}
+        onClick={() => {
+          setOpen(true);
+          // Coming back to Custom brings the kept color back (proto customWellKeep "always").
+          if (!isCustom && !stash.picked && stash.lastPick && (proto.customWellKeep ?? "always") === "always") editBrand(stash.lastPick);
+          else if (!isCustom) onChange(value.custom || fromLogo ? build(stash) : { ...value, presetId: null, custom: stash });
+          if (!tilePickerUsed) {
+            setTilePickerUsed(true);
+            setTilePickerSignal((n) => n + 1);
+          }
+        }}
+        className={cn(tileClass(isCustom), "w-full pl-[40px]")}
+      >
+        {label("Custom", isCustom)}
+        {logoUntouched ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
+        {isCustom ? <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" /> : null}
+      </button>
+      {/* A color well (Dec 15, 2026): a rainbow ring that always reads as a picker; the picked color fills its center. */}
+      <PickButton
+        label="Custom color"
+        title="Pick a custom color"
+        value={lookSource(stash)}
+        onPick={(h: string) => { setTilePickerUsed(true); editBrand(h); }}
+        disabled={disabled}
+        openSignal={tilePickerSignal}
+        className="absolute top-1/2 left-[8px] grid size-[26px] -translate-y-1/2 place-items-center rounded-full hover:scale-110 data-[picking]:scale-110"
+      >
+        <span aria-hidden="true" className="grid size-[22px] place-items-center rounded-full" style={{ background: "conic-gradient(#f04438, #f79009, #fdb022, #12b76a, #2e90fa, #7a5af8, #ee46bc, #f04438)" }}>
+          {tileColor ? <span className="size-[14px] rounded-full shadow-[0_0_0_2px_#fff,inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: tileColor }} /> : null}
+        </span>
+      </PickButton>
+    </div>
+  );
   type FieldDef = { key: string; name: string; v: string | null; optional: boolean; placeholder?: string; against?: { color: string; min: number; flag: boolean }; set: (h: string | null) => void; info?: string; trailing?: React.ReactNode; after?: React.ReactNode; auto?: string };
   const inkDefs: FieldDef[] = oneInk
-    ? [{ key: "text", name: "Text and icons", v: stash.text ?? null, optional: true, auto: derived.sidebar.fg, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined, icon: undefined }) }]
+    ? [{ key: "text", name: "Text & icons", v: stash.text ?? null, optional: true, auto: derived.sidebar.fg, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined, icon: undefined }) }]
     : [
         { key: "text", name: "Text color", v: stash.text ?? null, optional: true, auto: derived.sidebar.fg, against: { color: stash.bg, min: 4.5, flag: true }, set: (h) => edit({ text: h ?? undefined }) },
         { key: "icon", name: "Icon color", v: stash.icon ?? null, optional: true, auto: derived.sidebar.muted, against: { color: stash.bg, min: 3, flag: true }, set: (h) => edit({ icon: h ?? undefined }) },
@@ -3583,11 +3847,91 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       showLooks={showLooks}
     />
   ) : null;
+  // Brand card and swatches (proto customLayout "swatches", Dec 14, 2026).
+  const showHex = proto.customHex ?? false;
+  const editBrand = (hex: string) => {
+    const next: CustomColors = { ...stash, brand: hex, base: hex, picked: true };
+    delete next.soft;
+    const lk = stash.look ?? "soft";
+    next.look = lk;
+    next.bg = looksFor(next)[lk].bg;
+    delete next.bgSet;
+    commit(next);
+  };
+  const pickSwatchLook = (lk: CustomLook) => commit({ ...stash, look: lk, bg: looks[lk].bg, base: lookSource(stash) });
+  /*
+   * Import and share (proto customShare, Dec 14, 2026), the way Slack shares a
+   * theme: the colors as one comma-separated string, in the order the fields
+   * show in this layout. Share copies it; Import takes one pasted, and any
+   * color left off stays as it is.
+   */
+  type ShareKey = "brand" | "base" | "bg" | "text" | "icon" | "accent";
+  const shareKeys: ShareKey[] = layout === "swatches" ? ["brand", "bg", "text", ...(accentField ? (["accent"] as const) : [])] : (fieldDefs.map((f) => f.key) as ShareKey[]);
+  const shareValue = (k: ShareKey): string =>
+    ({ brand: lookSource(stash), base: stash.base ?? stash.bg, bg: stash.bg, text: stash.text ?? derived.sidebar.fg, icon: stash.icon ?? derived.sidebar.muted, accent: stash.accent ?? derived.accent })[k].toUpperCase();
+  const shareString = shareKeys.map(shareValue).join(",");
+  const importColors = (text: string): boolean => {
+    const hexes = text.split(/[\s,;]+/).map((t) => normalizeHex(t)).filter((h): h is string => !!h);
+    if (!hexes.length) return false;
+    const next: CustomColors = { ...stash, picked: true };
+    shareKeys.forEach((k, i) => {
+      const h = hexes[i];
+      if (!h) return;
+      if (k === "brand") { next.brand = h; next.base = h; delete next.soft; }
+      else if (k === "base") { next.base = h; next.brand = h; if (!sepBrand) next.bg = h; delete next.look; delete next.soft; }
+      else if (k === "bg") { next.bg = h; if (sepBrand || layout === "swatches") next.bgSet = true; delete next.look; }
+      else next[k] = h;
+    });
+    commit(next);
+    return true;
+  };
+  const shareUi = (proto.customShare ?? false) ? <ShareImport value={shareString} onImport={importColors} disabled={disabled} /> : null;
+  // Swatch variants (proto customSwatchStyle, Dec 15, 2026): "cardsInline" (default), "cards", cards with
+  // Soft and Bold inside the brand card, light dots, live preview, or the earlier tiles.
+  const swatchStyle = proto.customSwatchStyle ?? "cards";
+  const swatchProps: SwatchVariantProps = {
+    brand: lookSource(stash),
+    looks,
+    look: stash.look ?? null,
+    sidebar: viewStash.bg,
+    text: viewStash.text ?? derived.sidebar.fg,
+    textAuto: !viewStash.text,
+    accent: viewStash.accent ?? derived.accent,
+    accentAuto: !viewStash.accent,
+    showAccent: accentField,
+    showHex,
+    disabled,
+    onBrand: editBrand,
+    onLook: pickSwatchLook,
+    onSidebar: (h) => { const next: CustomColors = { ...viewStash, bg: h, base: lookSource(viewStash), bgSet: true }; delete next.look; commit(next); },
+    onText: (h) => commit({ ...viewStash, text: h ?? undefined, icon: undefined }),
+    onAccent: (h) => commit({ ...viewStash, accent: h ?? undefined }),
+    autoPlace: proto.customAutoTag ?? "header",
+    resetPlace: proto.customResetPlace ?? "header",
+    accentInfo: brandInTile ? "A complementary color used with the custom color." : `A complementary color used with the ${mainLabel.toLowerCase()}.`,
+  };
+  const swatchVariant =
+    brandInTile ? <SwatchCardsRow {...swatchProps} showLooks={proto.customTileLooks ?? false} />
+    : swatchStyle === "cards" ? <SwatchCards {...swatchProps} />
+    : swatchStyle === "cardsInline" ? <SwatchCardsInline {...swatchProps} />
+    : swatchStyle === "dots" ? <SwatchDots {...swatchProps} />
+    : swatchStyle === "preview" ? <SwatchPreview {...swatchProps} />
+    : null;
+  const swatches = layout === "swatches" ? swatchVariant ?? (
+    <>
+      <BrandCard color={lookSource(stash)} looks={looks} look={stash.look ?? null} disabled={disabled} showHex={showHex} onColor={editBrand} onLook={pickSwatchLook} />
+      <div className={cn("grid gap-[8px]", accentField ? "grid-cols-3" : "grid-cols-2")}>
+        <SwatchTile label="Sidebar" color={stash.bg} disabled={disabled} showHex={showHex} {...(stash.text ? { against: { color: stash.text, min: 4.5 } } : {})} onChange={(h) => { if (!h) return; const next: CustomColors = { ...stash, bg: h, base: lookSource(stash), bgSet: true }; delete next.look; commit(next); }} />
+        <SwatchTile label="Text & icons" color={stash.text ?? derived.sidebar.fg} auto={!stash.text} against={{ color: stash.bg, min: 4.5 }} disabled={disabled} showHex={showHex} onChange={(h) => edit({ text: h ?? undefined, icon: undefined })} />
+        {accentField ? <SwatchTile label="Accent" color={stash.accent ?? derived.accent} auto={!stash.accent} against={{ color: stash.bg, min: 3 }} disabled={disabled} showHex={showHex} onChange={(h) => edit({ accent: h ?? undefined })} /> : null}
+      </div>
+    </>
+  ) : null;
   // Same label treatment as Font size (Dec 14, 2026): the label above, then the control.
   const gradient = <WindowGradientToggle value={value} onChange={onChange} disabled={disabled} />;
   // Label left, field right (Dec 14, 2026), the label in the same style as Font size's.
   // One grid for all three, so the labels take only the width they need and the fields line up.
-  const sideBySide = (
+  const sideBySide = swatches ?? (
     <>
     {card}
     <div className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-[12px] gap-y-[8px]">
@@ -3617,12 +3961,16 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const tagged = fieldDefs.some((f) => f.v && f.against && inlineFixFor(f.v, f.against) !== null);
   const failing = !!contrastSummary(value, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? false, selected: proto.navSelected ?? "solid", ink: proto.inkRule ?? "white3" }, false, darkRoute ? ["light", "dark"] : ["light"]);
   const warning = isCustom && (tagged || failing) ? <ContrastWarnings theme={value} showPass={false} force /> : null;
-  const gradientBelow = gradientPlace === "below" ? gradient : null;
+  // "heading" (default, Dec 15, 2026) lives on the Themes heading row; the
+  // dropdown layout has no heading row, so there it sits below the themes.
+  const gradientHead = gradientPlace === "heading" && look === "tile" ? gradient : null;
+  const gradientBelow = gradientPlace === "below" || (gradientPlace === "heading" && look !== "tile") ? gradient : null;
   const gradientWithCustom = gradientPlace === "custom" ? gradient : null;
   if (look === "tile") {
     // Closable (proto customClosable, Dec 14, 2026): the column can be shut while Custom stays selected.
-    const column = (isCustom || !!value.custom) && (!closable || open);
-    const reopen = closable && (isCustom || !!value.custom) && !open ? (
+    const shownRule = openRule === "always" || (openRule === "logo" && logoOpened) || isCustom || !!value.custom;
+    const column = shownRule && (!closable || open);
+    const reopen = closable && shownRule && !open ? (
       <button type="button" onClick={() => setOpen(true)} className="motion-tap text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline">
         Edit custom colors
       </button>
@@ -3634,25 +3982,34 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     const head = (text: string, id: string) => (heads ? <h3 id={id} className="mb-[8px] text-[14px] leading-[20px] font-medium text-pg-heading">{text}</h3> : null);
     return (
       <div className="flex flex-col gap-[16px]">
-        <div className={cn("grid grid-cols-1 gap-[16px]", split && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]")}>
+        {/* Side by side only when this block is wide enough (800px; a container query, Dec 15, 2026), else the column drops below the themes. */}
+        <div className="@container">
+        <div className={cn("grid grid-cols-1 gap-[16px]", split && (brandInTile ? "@min-[800px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : "@min-[800px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"))}>
           {/* The window gradient is the left column's 3rd row (Dec 14, 2026), level with the custom colors' 3rd. */}
           <div className="flex flex-col">
-            {head("Themes", `${uid}-themes`)}
+            {gradientHead ? (
+              <div className="mb-[8px] flex min-h-[20px] items-center justify-between gap-[12px]">
+                {heads ? <h3 id={`${uid}-themes`} className="text-[14px] leading-[20px] font-medium text-pg-heading">Themes</h3> : <span />}
+                <div className="-my-[4px]">{gradientHead}</div>
+              </div>
+            ) : head("Themes", `${uid}-themes`)}
             <div role="radiogroup" aria-label="Themes" className="grid content-start gap-[8px]" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
               {tiles}
-              {customTile}
+              {brandInTile ? customTileWithPicker : customTile}
             </div>
             {/* 36px tall from the tiles' bottom: the same box as the Icon color row beside it. */}
             {/* 8px more room under the tiles (Dec 14, 2026). */}
             {gradientBelow || reopen ? <div className="mt-[8px] flex h-[36px] items-center justify-between gap-[12px]">{gradientBelow ?? <span />}{reopen}</div> : null}
           </div>
           {column ? (
-            <div role="group" aria-label="Custom theme colors" className="flex flex-col gap-[12px] lg:border-l lg:border-pg-border lg:pl-[16px]">
-              {heads || closable ? (
+            <div role="group" aria-label="Custom theme colors" className="flex flex-col gap-[12px] border-t border-pg-border pt-[16px] @min-[800px]:border-t-0 @min-[800px]:border-l @min-[800px]:pt-0 @min-[800px]:pl-[16px]">
+              {heads || closable || shareUi ? (
                 <div className="-mb-[4px] flex min-h-[20px] items-center gap-[8px]">
                   {heads ? <h3 className="text-[14px] leading-[20px] font-medium text-pg-heading">Custom theme</h3> : null}
+                  {heads && brandInTile ? <span className="-my-[4px]"><InfoTip text="Your theme color sets these colors automatically." oneLine /></span> : null}
+                  {shareUi ? <div className="-my-[4px] ml-auto flex items-center gap-[2px]">{shareUi}</div> : null}
                   {closable ? (
-                    <button type="button" aria-label="Close custom colors" title="Close custom colors" onClick={() => setOpen(false)} className="motion-tap -my-[4px] ml-auto grid size-[28px] place-items-center rounded-[6px] text-pg-text hover:bg-pg-bg">
+                    <button type="button" aria-label="Close custom colors" title="Close custom colors" onClick={() => setOpen(false)} className={cn("motion-tap -my-[4px] grid size-[28px] place-items-center rounded-[6px] text-pg-text hover:bg-pg-bg", !shareUi && "ml-auto")}>
                       <X size={16} aria-hidden="true" />
                     </button>
                   ) : null}
@@ -3663,6 +4020,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
               {warning}
             </div>
           ) : null}
+        </div>
         </div>
       </div>
     );
@@ -3683,15 +4041,17 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       </button>
       {open ? (
         <div role="group" aria-label="Custom theme colors" className="flex flex-col gap-[12px]">
-          {card}
-          <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
+          {shareUi ? <div className="flex items-center gap-[2px]">{shareUi}</div> : null}
+          {swatches}
+          {swatches ? null : card}
+          {swatches ? null : <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-3">
             {fieldDefs.map((f) => (
               <div key={f.key} className="flex min-w-0 flex-col gap-[4px]">
                 <FieldLabel htmlFor={`${uid}-${f.key}`}>{f.name}</FieldLabel>
                 {hex(f)}
               </div>
             ))}
-          </div>
+          </div>}
           {gradientWithCustom}
           {warning}
         </div>

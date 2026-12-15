@@ -804,3 +804,24 @@
 :root[data-branding="on"][data-branding="on"][data-ask-border="soft"]:not([data-branding-topbar="plain"]) [data-header-theme] {
   --hdr-entry-border: color-mix(in srgb, var(--hdr-fg-muted) 50%, transparent) !important;
 }
+
+/*
+ * Accent avatars (Dec 14, 2026, proto railAvatarTint "accent", default). Every
+ * sub-account initials tile on the rail, collapsed or expanded, and in the
+ * account list, takes a light shade of the accent with deep accent initials
+ * (--brd-av-* set by BrandingApplier), instead of the gray wash and grayscale.
+ * Uploaded logos and glyph marks keep their own artwork. Outranks the rail
+ * avatar flip above.
+ */
+:root[data-branding="on"][data-rail-avatar-tint="accent"][data-rail-avatar-tint="accent"] [data-rail-mark] {
+  filter: none !important;
+}
+:root[data-branding="on"][data-rail-avatar-tint="accent"][data-rail-avatar-tint="accent"] [data-rail-mark] svg:has(text) stop:first-child {
+  stop-color: var(--brd-av-from) !important;
+}
+:root[data-branding="on"][data-rail-avatar-tint="accent"][data-rail-avatar-tint="accent"] [data-rail-mark] svg:has(text) stop:last-child {
+  stop-color: var(--brd-av-to) !important;
+}
+:root[data-branding="on"][data-rail-avatar-tint="accent"][data-rail-avatar-tint="accent"] [data-rail-mark] svg:has(text) text {
+  fill: var(--brd-av-ink) !important;
+}

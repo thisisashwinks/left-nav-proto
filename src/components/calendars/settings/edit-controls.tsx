@@ -57,7 +57,8 @@ export function SectionCard({
 
 /** The ⓘ after a label, with its explanation as a hover/focus tooltip. */
 /** `oneLine` (Dec 14, 2026): never wraps, for short one-line tips. */
-export function InfoTip({ text, oneLine }: { text: string; oneLine?: boolean }) {
+/** align "end" (Dec 15, 2026): the tip opens to the left of the icon, for icons near a right edge. */
+export function InfoTip({ text, oneLine, align = "center" }: { text: string; oneLine?: boolean; align?: "center" | "end" }) {
   return (
     <span className="group/tip relative inline-flex">
       <span
@@ -69,7 +70,7 @@ export function InfoTip({ text, oneLine }: { text: string; oneLine?: boolean }) 
       </span>
       <span
         role="tooltip"
-        className={`pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 w-max ${oneLine ? "whitespace-nowrap" : "max-w-[260px]"} -translate-x-1/2 rounded-[6px] bg-[var(--hr-gray-900,#101828)] px-[8px] py-[6px] text-[12px] leading-[16px] font-normal text-white opacity-0 shadow-lg transition-opacity group-hover/tip:opacity-100 group-focus-within/tip:opacity-100`}
+        className={`pointer-events-none absolute bottom-[calc(100%+6px)] z-20 w-max ${align === "end" ? "-right-[6px]" : "left-1/2 -translate-x-1/2"} ${oneLine ? "whitespace-nowrap" : "max-w-[260px]"} rounded-[6px] bg-[var(--hr-gray-900,#101828)] px-[8px] py-[6px] text-[12px] leading-[16px] font-normal text-white opacity-0 shadow-lg transition-opacity group-hover/tip:opacity-100 group-focus-within/tip:opacity-100`}
       >
         {text}
       </span>

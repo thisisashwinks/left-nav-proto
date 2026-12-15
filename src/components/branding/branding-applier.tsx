@@ -515,12 +515,20 @@ export function BrandingApplier(): null {
       delete root.dataset.accentReach;
       delete root.dataset.railAvatarFlip;
       delete root.dataset.askBorder;
+      delete root.dataset.railAvatarTint;
     };
     if (!chrome) {
       clear();
       return;
     }
     const vars = cssVarsFor(chrome);
+    // Dec 15, 2026 (proto askAiBorder "gray", default): the global search and
+    // Ask AI borders are gray-300 on every light surface, not a tone of the
+    // theme's ink, which read too dark. Dark surfaces keep their own line.
+    if ((proto.askAiBorder ?? "gray") === "gray") {
+      const pairs = [["sidebar", chrome.sidebar.bg], ["sidebar-fly", chrome.sidebar.flyBg], ["rail", chrome.rail.bg], ["rail-fly", chrome.rail.flyBg], ["topbar", chrome.topbar.bg]] as const;
+      for (const [k, bg] of pairs) if (isLightSurface(bg)) vars[`--brd-${k}-entry-border`] = "#D0D5DD";
+    }
     if (chrome.gradient) vars["--brd-gradient"] = chrome.gradient;
     if (chrome.gradientX) vars["--brd-gradient-x"] = chrome.gradientX;
     if (font && font.id !== "inter") vars["--brd-font"] = font.stack;
@@ -542,7 +550,16 @@ export function BrandingApplier(): null {
     if ((proto.railAvatarFlip ?? true) && chrome.rail.fg.toLowerCase() === "#ffffff") root.dataset.railAvatarFlip = "on";
     else delete root.dataset.railAvatarFlip;
     // Dec 14, 2026 (proto askAiBorder): Ask AI's ring takes the top bar's icon color.
-    root.dataset.askBorder = proto.askAiBorder ?? "icon";
+    root.dataset.askBorder = proto.askAiBorder ?? "gray";
+    // Dec 14, 2026 (proto railAvatarTint "accent", default): sub-account avatars
+    // take a light accent tile with deep accent initials (branding.css).
+    if ((proto.railAvatarTint ?? "accent") === "accent") {
+      const { from, to, ink } = accentAvatar(chrome, proto.railAvatarTintFlip ?? true, proto.railAvatarInk ?? "fallback");
+      root.style.setProperty("--brd-av-from", from);
+      root.style.setProperty("--brd-av-to", to);
+      root.style.setProperty("--brd-av-ink", ink);
+      root.dataset.railAvatarTint = "accent";
+    } else delete root.dataset.railAvatarTint;
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
@@ -554,7 +571,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and
@@ -662,4 +679,93 @@ export function BrandingApplier(): null {
   useTabTitle(assets.tabTitle?.trim() || undefined);
   useFavicon(assets.favicon || undefined);
   return null;
+}
+
+/**
+ * Accent avatar colors (Dec 15, 2026, proto railAvatarTint "accent"), on the
+ * staging build's rule (switchyard-slack-themes, studied Dec 15, 2026):
+ *
+ * - A flat tile, its lightness 0.16 (OKLCH) away from the rail it sits on:
+ *   darker on a light rail, lighter on a dark one, so it flips with the theme
+ *   the way the grayscale tiles do (proto railAvatarTintFlip, default on).
+ * - Hue from the accent (the sidebar's own when the accent is near grey);
+ *   chroma half the accent's, at least the sidebar's, at most 0.09.
+ * - Kept apart: while it sits within 0.07 (OKLab) of the rail or the sidebar,
+ *   it steps 0.02 further away; while the base ink (#101828 or white) is
+ *   under 5:1 on it, it steps 0.015 back. If that fails, the other direction.
+ *   One addition to staging: at least 1.3:1 from the rail, so a black rail
+ *   doesn't swallow it.
+ * - Initials: the tile mixed 85% toward the base ink, then on to 4.5:1.
+ *   Ink rule (proto railAvatarInk, Dec 15, 2026): the initials are tiny, so
+ *   "fallback" (default) keeps that tinted ink only at 7:1 or more, else gray
+ *   900 (white on a dark tile), else pure black. "tinted" stops at 4.5:1;
+ *   "neutral" is always gray 900 or white.
+ */
+function accentAvatar(chrome: DerivedChrome, flip: boolean, inkRule: "fallback" | "tinted" | "neutral" = "fallback"): { from: string; to: string; ink: string } {
+  const side = chrome.rail.bg;
+  const surfaces = [chrome.rail.bg, chrome.sidebar.bg];
+  const dark = flip && contrast(WHITE, side) > contrast(INK, side);
+  const base = dark ? WHITE : INK;
+  const S = toOklch(side);
+  const A = toOklch(chrome.accent);
+  const useAccent = A[1] >= 0.04;
+  const hue = useAccent ? A[2] : S[2];
+  const C = useAccent ? Math.min(Math.max(A[1] / 2, S[1]), 0.09) : Math.min(S[1], 0.03);
+  const far = (x: string) => Math.min(...surfaces.map((bg) => oklabDist(x, bg)));
+  const tryDir = (dir: number) => {
+    let L = Math.max(0, Math.min(1, S[0] + 0.16 * dir));
+    let x = fromOklch(L, C, hue);
+    for (let i = 0; i < 40 && (far(x) < 0.07 || contrast(x, side) < 1.3) && L > 0 && L < 1; i++) x = fromOklch((L = Math.max(0, Math.min(1, L + 0.02 * dir))), C, hue);
+    for (let i = 0; i < 40 && contrast(base, x) < 5 && Math.abs(L - S[0]) > 0.03; i++) x = fromOklch((L -= 0.015 * dir), C, hue);
+    return x;
+  };
+  const passes = (x: string) => contrast(base, x) >= 5 && far(x) >= 0.06 && contrast(x, side) >= 1.3;
+  const first = tryDir(dark ? 1 : -1);
+  let tile = first;
+  if (!passes(first)) {
+    const second = tryDir(dark ? -1 : 1);
+    tile = passes(second) || (!passes(first) && far(second) > far(first)) ? second : first;
+  }
+  const tileBase = contrast(WHITE, tile) > contrast(INK, tile) ? WHITE : INK;
+  let t = 0.85;
+  let ink = mix(tileBase, tile, t);
+  while (contrast(ink, tile) < 4.5 && t < 1) ink = mix(tileBase, tile, (t = Math.min(1, t + 0.03)));
+  if (inkRule === "neutral" || (inkRule === "fallback" && contrast(ink, tile) < 7)) {
+    ink = tileBase;
+    if (tileBase === INK && contrast(INK, tile) < 7) ink = "#000000";
+  }
+  return { from: tile, to: tile, ink };
+}
+
+/* OKLab / OKLCH, for the avatar rule above. */
+function lin(c: number) { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+function unlin(c: number) { return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055; }
+function toOklab(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => lin(parseInt(h.slice(i, i + 2), 16)));
+  const l = Math.cbrt(0.4122214708 * r! + 0.5363325363 * g! + 0.0514459929 * b!);
+  const m = Math.cbrt(0.2119034982 * r! + 0.6806995451 * g! + 0.1073969566 * b!);
+  const s = Math.cbrt(0.0883024619 * r! + 0.2817188376 * g! + 0.6299787005 * b!);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function toOklch(hex: string): [number, number, number] {
+  const [L, a, b] = toOklab(hex);
+  return [L, Math.hypot(a, b), Math.atan2(b, a)];
+}
+function oklabDist(x: string, y: string) {
+  const [a, b] = [toOklab(x), toOklab(y)];
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+/** OKLCH to hex, pulling chroma in until the color fits sRGB. */
+function fromOklch(L: number, C: number, h: number): string {
+  for (let c = C; ; c = Math.max(0, c - 0.005)) {
+    const a = c * Math.cos(h), b = c * Math.sin(h);
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+    if (c === 0 || rgb.every((v) => v >= -0.001 && v <= 1.001)) {
+      return "#" + rgb.map((v) => Math.round(Math.max(0, Math.min(1, unlin(Math.max(0, Math.min(1, v))))) * 255).toString(16).padStart(2, "0")).join("");
+    }
+  }
 }

@@ -4793,7 +4793,7 @@ function BrandingSection({
                 format={(v) => (v === "steady" ? "Stays put" : "Follows the text")}
                 keywords={`color picker hatch steady live moves jumps text adjusts background ${kw}`}
               />
-              <Note>Stays put: on a background, only colors no text can be read on are hatched, because text adjusts. On text and icons, the hatch uses the background from when the picker opened. Follows the text: measured against the paired color right now, so it moves while you pick.</Note>
+              <Note>Stays put: on a background, only colors no text can be read on are hatched, because text adjusts. On Text & icons, the hatch uses the background from when the picker opened. Follows the text: measured against the paired color right now, so it moves while you pick.</Note>
               <Toggle
                 label="Show contrast ratios"
                 checked={proto.showRatio ?? false}
@@ -4857,13 +4857,95 @@ function BrandingSection({
               {(proto.themeCustom ?? "tile") !== "off" ? (<>
                 <Segmented
                   label="Custom theme layout"
-                  options={["looks", "fields"] as const}
-                  value={proto.customLayout ?? "looks"}
-                  onChange={(v: "looks" | "fields") => setProto({ customLayout: v })}
-                  format={(v) => (v === "looks" ? "Color with Soft and Bold" : "Background, Text, and Icon")}
-                  keywords={`custom colors custom theme custom theme layout looks soft bold brand color card background text icon accent ${kw}`}
+                  options={["looks", "fields", "swatches"] as const}
+                  value={proto.customLayout ?? "swatches"}
+                  onChange={(v: "looks" | "fields" | "swatches") => setProto({ customLayout: v })}
+                  format={(v) => (v === "looks" ? "Color with Soft and Bold" : v === "fields" ? "Background, Text, and Icon" : "Brand card and swatches")}
+                  keywords={`custom colors custom theme custom theme layout looks soft bold brand color card swatches tiles sidebar background text icon accent ${kw}`}
                 />
-                {(proto.customLayout ?? "looks") === "looks" ? (
+                <Toggle
+                  label="Import and Share colors"
+                  checked={proto.customShare ?? false}
+                  onChange={(v: boolean) => setProto({ customShare: v })}
+                  keywords={`custom colors custom theme import share copy paste slack theme string hex ${kw}`}
+                />
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" ? (
+                  <Segmented
+                    label="Brand color is picked"
+                    options={["tile", "card"] as const}
+                    value={proto.customBrandPicker ?? "tile"}
+                    onChange={(v: "tile" | "card") => setProto({ customBrandPicker: v })}
+                    format={(v) => (v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
+                    keywords={`custom colors custom theme brand color picker custom tile color well rainbow ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "tile") === "tile" ? (
+                  <Segmented
+                    label="Custom tile color after switching themes"
+                    options={["always", "reset"] as const}
+                    value={proto.customWellKeep ?? "always"}
+                    onChange={(v: "always" | "reset") => setProto({ customWellKeep: v })}
+                    format={(v) => (v === "always" ? "Keep the picked color" : "Back to rainbow")}
+                    keywords={`custom colors custom theme custom tile color well swatch picked color keep reset rainbow ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "tile") === "tile" ? (
+                  <Toggle
+                    label="Soft and Bold above Sidebar"
+                    checked={proto.customTileLooks ?? false}
+                    onChange={(v: boolean) => setProto({ customTileLooks: v })}
+                    keywords={`custom colors custom theme soft bold looks deep custom tile ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" ? (
+                  <Segmented
+                    label="Auto tag sits"
+                    options={["header", "band", "bandTop", "under"] as const}
+                    value={proto.customAutoTag ?? "header"}
+                    onChange={(v: "band" | "bandTop" | "header" | "under") => setProto({ customAutoTag: v })}
+                    format={(v) => (v === "band" ? "On the color, bottom right" : v === "bandTop" ? "On the color, top right" : v === "header" ? "Beside the name" : "Under the name")}
+                    keywords={`custom colors custom theme auto tag placement color cards ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" ? (
+                  <Segmented
+                    label="Reset to auto icon"
+                    options={["header", "hover", "band"] as const}
+                    value={proto.customResetPlace ?? "header"}
+                    onChange={(v: "header" | "hover" | "band") => setProto({ customResetPlace: v })}
+                    format={(v) => (v === "header" ? "Name row, always" : v === "hover" ? "Name row, on hover" : "On the color")}
+                    keywords={`custom colors custom theme reset auto close x icon placement color cards ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && !((proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "tile") === "tile") ? (
+                  <Segmented
+                    label="Swatch style"
+                    options={["cards", "cardsInline", "dots", "preview", "tiles"] as const}
+                    value={proto.customSwatchStyle ?? "cards"}
+                    onChange={(v: "cards" | "cardsInline" | "dots" | "preview" | "tiles") => setProto({ customSwatchStyle: v })}
+                    format={(v) => (v === "cards" ? "Color cards" : v === "cardsInline" ? "Looks in the brand card" : v === "dots" ? "Light dots" : v === "preview" ? "Live preview" : "Round tiles")}
+                    keywords={`custom colors custom theme swatch style cards dots preview tiles brand soft bold ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" ? (
+                  <Toggle
+                    label="Show hex codes"
+                    checked={proto.customHex ?? false}
+                    onChange={(v: boolean) => setProto({ customHex: v })}
+                    keywords={`custom colors custom theme hex codes show swatches brand card ${kw}`}
+                  />
+                ) : null}
+                {(proto.themeCustom ?? "tile") === "tile" ? (
+                  <Segmented
+                    label="Custom colors show"
+                    options={["always", "hidden", "logo"] as const}
+                    value={proto.customOpen ?? "always"}
+                    onChange={(v: "always" | "hidden" | "logo") => setProto({ customOpen: v })}
+                    format={(v) => (v === "always" ? "Always open" : v === "hidden" ? "Hidden until Custom is picked" : "Hidden, opens on logo upload")}
+                    keywords={`custom colors custom theme open hidden always logo upload show column ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "looks" ? (
                   <Segmented
                     label="Soft and Bold"
                     options={["row", "inField", "card", "off"] as const}
@@ -4873,7 +4955,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme custom theme soft bold looks chips card swatches background color ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "looks") === "looks" && (proto.customLookUi ?? "inField") !== "off" ? (
+                {(proto.customLayout ?? "swatches") === "looks" && (proto.customLookUi ?? "inField") !== "off" ? (
                   <Segmented
                     label="Soft and Bold show"
                     options={["always", "picked"] as const}
@@ -4883,7 +4965,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme soft bold looks show always picked hidden default selected ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "looks") === "looks" ? (
+                {(proto.customLayout ?? "swatches") === "looks" ? (
                   <Segmented
                     label="Color field"
                     options={["merged", "separate"] as const}
@@ -4894,14 +4976,14 @@ function BrandingSection({
                   />
                 ) : null}
                 <Segmented
-                  label="Text and icons"
+                  label="Text & icons"
                   options={["one", "split"] as const}
                   value={proto.customInk ?? "one"}
                   onChange={(v: "one" | "split") => setProto({ customInk: v })}
                   format={(v) => (v === "one" ? "One color" : "Separate")}
                   keywords={`custom colors custom theme custom theme text icon color merged one separate ink ${kw}`}
                 />
-                {(proto.customLayout ?? "looks") === "looks" && (proto.customBrand ?? "merged") === "merged" ? (
+                {(proto.customLayout ?? "swatches") === "looks" && (proto.customBrand ?? "merged") === "merged" ? (
                   <Segmented
                     label="Color field label"
                     options={["theme", "bg", "brand", "base"] as const}
@@ -4919,7 +5001,7 @@ function BrandingSection({
                   format={(v) => (v === "live" ? "Live color, Auto tag" : "Grayed placeholder")}
                   keywords={`custom colors custom theme auto automatic text icons accent live color placeholder disabled hatched ${kw}`}
                 />
-                {(proto.customLayout ?? "looks") === "looks" ? (
+                {(proto.customLayout ?? "swatches") !== "fields" ? (
                   <Toggle
                     label="Accent field"
                     checked={proto.customAccentField ?? true}
@@ -4959,7 +5041,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme custom colors close collapse open panel column edit ${kw}`}
                   />
                 ) : null}
-                <Note>Color with Soft and Bold: the background color, with Soft and Bold inside the field. Soft is selected from the start and is the color already in view (a theme&apos;s background, or the logo&apos;s soft tint); Bold is a softer mid-tone of the brand. Picking either puts its color in the field; typing any other color clears both, and they are then made from it. Then Text and icons and Accent, each on Auto until set. Custom colors stay open and editable when another theme is picked, and editing one selects Custom again. Accent reaches Everything: selected, buttons, badges, Launchpad, and the gradient&apos;s shade.</Note>
+                <Note>Color with Soft and Bold: the background color, with Soft and Bold inside the field. Soft is selected from the start and is the color already in view (a theme&apos;s background, or the logo&apos;s soft tint); Bold is a softer mid-tone of the brand. Picking either puts its color in the field; typing any other color clears both, and they are then made from it. Then Text & icons and Accent, each on Auto until set. Custom colors stay open and editable when another theme is picked, and editing one selects Custom again. Accent reaches Everything: selected, buttons, badges, Launchpad, and the gradient&apos;s shade.</Note>
               </>) : null}
               {(proto.themeCustom ?? "tile") === "tile" ? (
                 <Segmented
@@ -4974,10 +5056,10 @@ function BrandingSection({
               {(proto.themeCustom ?? "tile") !== "off" ? (
                 <Segmented
                   label="Window gradient sits"
-                  options={["below", "advanced", "custom", "footer"] as const}
+                  options={["below", "heading", "advanced", "custom", "footer"] as const}
                   value={proto.gradientPlace ?? "below"}
-                  onChange={(v: "below" | "advanced" | "custom" | "footer") => setProto({ gradientPlace: v })}
-                  format={(v) => (v === "below" ? "Below the themes" : v === "advanced" ? "In Advanced" : v === "custom" ? "With custom colors" : "Footer, left")}
+                  onChange={(v: "heading" | "below" | "advanced" | "custom" | "footer") => setProto({ gradientPlace: v })}
+                  format={(v) => (v === "heading" ? "Themes heading, right" : v === "below" ? "Below the themes" : v === "advanced" ? "In Advanced" : v === "custom" ? "With custom colors" : "Footer, left")}
                   keywords={`custom colors custom theme window gradient position place themes advanced custom colors ${kw}`}
                 />
               ) : null}
@@ -5003,6 +5085,32 @@ function BrandingSection({
                 onChange={(v: boolean) => setProto({ avatarFlip: v })}
                 keywords={`avatar tile initials flip dark sidebar white text gradient agency rail ${kw}`}
               />
+              <Segmented
+                label="Sub-account avatars on themes"
+                options={["accent", "gray"] as const}
+                value={proto.railAvatarTint ?? "accent"}
+                onChange={(v: "accent" | "gray") => setProto({ railAvatarTint: v })}
+                format={(v) => (v === "accent" ? "Accent shades" : "Grayscale")}
+                keywords={`custom colors custom theme avatar rail sub-account accent tint light shade grayscale gray initials collapsed expanded ${kw}`}
+              />
+              {(proto.railAvatarTint ?? "accent") === "accent" ? (
+                <Toggle
+                  label="Accent avatars turn deep on dark sidebars"
+                  checked={proto.railAvatarTintFlip ?? true}
+                  onChange={(v: boolean) => setProto({ railAvatarTintFlip: v })}
+                  keywords={`avatar rail sub-account accent dark flip deep shade light initials ${kw}`}
+                />
+              ) : null}
+              {(proto.railAvatarTint ?? "accent") === "accent" ? (
+                <Segmented
+                  label="Accent avatar initials"
+                  options={["fallback", "tinted", "neutral"] as const}
+                  value={proto.railAvatarInk ?? "fallback"}
+                  onChange={(v: "fallback" | "tinted" | "neutral") => setProto({ railAvatarInk: v })}
+                  format={(v) => (v === "fallback" ? "Gray 900 when hard to read" : v === "tinted" ? "Tinted accent" : "Always gray 900 or white")}
+                  keywords={`avatar rail sub-account initials text color contrast accessibility gray 900 black tinted ${kw}`}
+                />
+              ) : null}
               <Toggle
                 label="Inactive rail avatars flip with white text"
                 checked={proto.railAvatarFlip ?? true}
@@ -5052,7 +5160,7 @@ function BrandingSection({
                   : proto.colorSet === "two"
                   ? "Navigation background and Primary only. Hover, selected, text, and icons are worked out from them."
                   : proto.colorSet === "four"
-                  ? "Brand, Primary, Selected, and Hover. Text and icons follow on their own; the rest is under More colors."
+                  ? "Brand, Primary, Selected, and Hover. Text & icons follow on their own; the rest is under More colors."
                   : proto.colorSet === "fourOnly"
                     ? "Brand, Primary, Selected, and Hover, and nothing else. No More colors; text, icons, and the rail follow on their own."
                   : proto.colorSet === "rows3"
@@ -5150,14 +5258,23 @@ function BrandingSection({
               <Note>On: themes color only the sidebar and rail; the top bar keeps the platform color. The gap beside the sidebar takes its color, and the breadcrumb steps in from it. Off: themes and Advanced can color the top bar.</Note>
               {!(proto.topbarFixed ?? false) ? (
                 <Segmented
-                  label="Ask AI border on themes"
-                  options={["icon", "soft", "line"] as const}
-                  value={proto.askAiBorder ?? "icon"}
-                  onChange={(v: "icon" | "soft" | "line") => setProto({ askAiBorder: v })}
-                  format={(v) => (v === "icon" ? "Top bar icon color" : v === "soft" ? "Half of it" : "Faint line")}
+                  label="Search and Ask AI border on themes"
+                  options={["gray", "icon", "soft", "line"] as const}
+                  value={proto.askAiBorder ?? "gray"}
+                  onChange={(v: "gray" | "icon" | "soft" | "line") => setProto({ askAiBorder: v })}
+                  format={(v) => (v === "gray" ? "Gray 300" : v === "icon" ? "Top bar icon color" : v === "soft" ? "Half of it" : "Faint line")}
                   keywords={`custom colors custom theme ask ai border ring outline top bar icon color search field theme ${kw}`}
                 />
               ) : null}
+              <Segmented
+                label="Ask AI button while the chat is open"
+                options={["toggle", "hide"] as const}
+                value={proto.askAiOpen ?? "toggle"}
+                onChange={(v: "toggle" | "hide") => setProto({ askAiOpen: v })}
+                format={(v) => (v === "toggle" ? "Stays, and closes it" : "Hidden")}
+                keywords={`ask ai button chat open close toggle hide disabled home full screen top bar ${kw}`}
+              />
+              <Note>Stays (default): the button is always in the top bar. With the chat open, pressing it closes the chat. It is disabled on Home and while the chat is full screen. Hidden: the button only shows while the chat is closed.</Note>
               {(proto.topbarFixed ?? false) ? (
                 <>
                   <Toggle

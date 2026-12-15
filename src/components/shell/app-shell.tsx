@@ -1946,12 +1946,15 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * every pointer move into the nav; a fresh object each time would redraw
    * all three entries for nothing.
    */
+  const askAiOpenRule = brandingCtx?.proto.askAiOpen ?? "toggle";
   const aiEntryState = React.useMemo(
     () => ({
       // The two-pane dock removes the button outright: the assistant is a
       // pane, and an entry offering to open it is pointing at the thing
       // beside it. Every other arrangement keeps it.
-      hideAsk: aiDockPane,
+      // Dec 14, 2026 (proto askAiOpen): "hide" takes the button away whenever
+      // the chat is open; "toggle" (default) keeps it, even beside the pane.
+      hideAsk: askAiOpenRule === "hide" ? ai.isMounted : askAiOpenRule === "toggle" ? false : aiDockPane,
       /*
        * On the Ask AI PAGE the button stays and stops working.
        *
@@ -1965,13 +1968,18 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
        * navigate and leaves the reader hunting for what moved. See
        * `askDisabled`.
        */
-      askDisabled: canvasPage?.productId === PROPOSED_ASK_AI_ID,
+      askDisabled:
+        canvasPage?.productId === PROPOSED_ASK_AI_ID ||
+        // Toggle (Dec 14, 2026): also off on Home, where the page is the
+        // assistant's composer, and while the chat is full screen.
+        (askAiOpenRule === "toggle" && (canvasPage?.productId === PROPOSED_HOME_ID || (ai.isMounted && aiMode === "full"))),
       // And everywhere the panel is open but is NOT its own pane, the
       // button carries a close — the same `close` the panel's own × calls,
       // so the two cannot put it away differently.
-      ...(ai.isMounted && !aiDockPane ? { onClose: aiSession.close } : {}),
+      ...(ai.isMounted && (askAiOpenRule === "toggle" || !aiDockPane) ? { onClose: aiSession.close } : {}),
+      askToggle: askAiOpenRule === "toggle",
     }),
-    [aiDockPane, ai.isMounted, aiSession.close, canvasPage?.productId],
+    [aiDockPane, ai.isMounted, aiSession.close, canvasPage?.productId, askAiOpenRule, aiMode],
   );
 
   /*

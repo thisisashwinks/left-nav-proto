@@ -119,6 +119,8 @@ export interface CustomColors {
   bg: string;
   /** Soft for this color (Dec 14, 2026): the color already in view when Custom opens (a theme's background, or the logo's soft tint); unset = a soft tint of the brand. */
   soft?: string;
+  /** The last color picked on the Custom tile (Dec 15, 2026), kept when another theme is picked so the tile's color well still shows it (proto customWellKeep "always"). */
+  lastPick?: string;
   /** Unset: worked out from the background. */
   text?: string;
   icon?: string;
@@ -1123,23 +1125,48 @@ export interface BrandingProto {
   /** Custom tile: the colors column takes space only once Custom is picked, and the tiles resize (default), or the space is always kept (Dec 14, 2026). */
   customSpace?: "resize" | "reserve";
   /** Window gradient, for every theme (Dec 14, 2026): under the themes (default), in Advanced with the fonts, or with the custom colors. */
-  gradientPlace?: "below" | "advanced" | "custom" | "footer";
+  /** Dec 15, 2026: "heading" (default) puts it at the right end of the Themes heading row. */
+  gradientPlace?: "heading" | "below" | "advanced" | "custom" | "footer";
   /**
    * Dark sidebar (Dec 14, 2026): when the sidebar's text flips to white, the
    * agency avatar tile's colors and initials flip with it (default on). Off:
    * the tile keeps its light-sidebar colors.
    */
   avatarFlip?: boolean;
-  /** Selected row on themes (Dec 14, 2026): the "solid" accent itself, with white text and icons when it is dark enough (default since Dec 14), the platform's "white" plate with gray ink, or the accent "tint". The rail never takes "solid": it falls back to "white". */
+  /** Selected row on themes (Dec 14, 2026): the "solid" accent itself, with white Text & icons when it is dark enough (default since Dec 14), the platform's "white" plate with gray ink, or the accent "tint". The rail never takes "solid": it falls back to "white". */
   navSelected?: "white" | "tint" | "solid";
-  /** When nav text and icons turn white (Dec 14, 2026): from 3:1 ("white3", default, and 3:1 then passes), or whichever reads better ("best", the earlier rule). */
+  /** When nav Text & icons turn white (Dec 14, 2026): from 3:1 ("white3", default, and 3:1 then passes), or whichever reads better ("best", the earlier rule). */
   inkRule?: InkRule;
   /** Inactive rail avatars on a sidebar with white text (Dec 14, 2026): a white gradient with gray-700 initials (default on), or the gray wash. */
   railAvatarFlip?: boolean;
   /** "Themes" and "Custom theme" headings over the two columns of the Custom tile layout (Dec 14, 2026), on by default. */
   themeHeadings?: boolean;
-  /** Custom theme layout (Dec 14, 2026): "looks" = a color card with Soft and Bold, then Text and icons and Accent (default); "fields" = Background, Text, and Icon rows (the earlier layout). */
-  customLayout?: "looks" | "fields";
+  /** Custom theme layout (Dec 14, 2026): "looks" = a color card with Soft and Bold, then Text & icons and Accent (default); "fields" = Background, Text, and Icon rows (the earlier layout). */
+  customLayout?: "looks" | "fields" | "swatches";
+  /** Hex codes under the swatch layout's colors (Dec 14, 2026): off by default; the picker shows them. */
+  customHex?: boolean;
+  /** The swatch layout's look (Dec 15, 2026): "cards" (default: name over a band of color), "cardsInline" (Soft and Bold inside the brand card), "dots" (light dots, Auto as a corner tag), "preview" (a live mini sidebar beside the list), or "tiles" (the earlier round tiles). */
+  customSwatchStyle?: "cards" | "cardsInline" | "dots" | "preview" | "tiles";
+  /** Where the brand color is picked (Dec 15, 2026): "tile" (default) = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above). */
+  customBrandPicker?: "tile" | "card";
+  /** Accent avatars flip to a deep accent shade with light initials on a dark rail (Dec 15, 2026), like the grayscale tiles do. On by default. */
+  railAvatarTintFlip?: boolean;
+  /** The Custom tile's color well after another theme is picked (Dec 15, 2026): "always" (default) keeps showing the last picked color, and picking Custom brings it back; "reset" goes back to the plain rainbow. */
+  customWellKeep?: "always" | "reset";
+  /** Accent avatars' initials (Dec 15, 2026): "fallback" (default) = tinted only at 7:1 or more, else gray 900 or white (black if gray 900 still fails); "tinted" = tinted at 4.5:1; "neutral" = always gray 900 or white. */
+  railAvatarInk?: "fallback" | "tinted" | "neutral";
+  /** With the brand picked on the Custom tile: Soft and Bold as a row above Sidebar (Dec 15, 2026). Off by default. */
+  customTileLooks?: boolean;
+  /** Color cards' Auto tag (Dec 15, 2026): "header" (default, right end of the name row), "band" (bottom right on the color), "bandTop" (top right on the color), or "under" (under the name). */
+  customAutoTag?: "band" | "bandTop" | "header" | "under";
+  /** Color cards' reset-to-auto × (Dec 15, 2026): "header" (default, right end of the name row), "hover" (there, on hover only), or "band" (on the color). */
+  customResetPlace?: "header" | "hover" | "band";
+  /** When the custom colors show (Dec 14, 2026): "always" open (default), "hidden" until Custom is picked, or hidden until a "logo" is uploaded, then open. */
+  customOpen?: "always" | "hidden" | "logo";
+  /** Import and Share for the custom colors, Slack-style (Dec 14, 2026): off by default. */
+  customShare?: boolean;
+  /** Sub-account avatars on a theme (Dec 14, 2026): "accent", a light accent tile with deep accent initials on every avatar, collapsed or expanded (default), or "gray", the grayscale treatment. */
+  railAvatarTint?: "accent" | "gray";
   /** Looks layout: the card's color IS the background ("merged", default), or a Brand color card plus its own Background row ("separate"). */
   customBrand?: "merged" | "separate";
   /** Text and icon as one color ("one", default) or two ("split"). Both layouts. */
@@ -1152,11 +1179,18 @@ export interface BrandingProto {
   customLookShow?: "always" | "picked";
   /** The Custom theme's Accent field (Dec 14, 2026): shown (default) or hidden, with the accent left automatic. */
   customAccentField?: boolean;
-  /** Ask AI's (and the top bar search's) border on a themed top bar (Dec 14, 2026): the top bar's "icon" color (default), a "soft" half of it, or the earlier faint "line". */
-  askAiBorder?: "icon" | "soft" | "line";
+  /** Search and Ask AI borders on themes (Dec 15, 2026): "gray" = gray-300 on light surfaces (default); or, for Ask AI, the top bar's "icon" color, a "soft" half of it, or the earlier faint "line". */
+  askAiBorder?: "gray" | "icon" | "soft" | "line";
+  /**
+   * The top bar's Ask AI button while the chat is open (Dec 14, 2026).
+   * "toggle" (default): always there; it closes the chat when the chat is open,
+   * and is disabled on Home and while the chat is full screen. "hide": it only
+   * shows while the chat is closed.
+   */
+  askAiOpen?: "toggle" | "hide";
   /** The Custom theme's color field label (Dec 14, 2026): "theme" (Theme color, default), "bg" (Background color), "brand" (Brand color), or "base" (Base color). */
   customColorLabel?: "bg" | "brand" | "theme" | "base";
-  /** Automatic Custom theme fields (Text and icons, Accent) (Dec 14, 2026): "live" (default) shows the color in use, with an Auto tag; "placeholder" is the earlier hatched, grayed look. */
+  /** Automatic Custom theme fields (Text & icons, Accent) (Dec 14, 2026): "live" (default) shows the color in use, with an Auto tag; "placeholder" is the earlier hatched, grayed look. */
   customAutoShow?: "live" | "placeholder";
   /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow", default), or keep what was set ("keep"). */
   customOnTheme?: "follow" | "keep";
@@ -1424,14 +1458,27 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   inkRule: "white3",
   railAvatarFlip: true,
   themeHeadings: true,
-  customLayout: "looks",
+  customLayout: "swatches",
+  customHex: false,
+  customSwatchStyle: "cards",
+  customBrandPicker: "tile",
+  railAvatarTintFlip: true,
+  customWellKeep: "always",
+  railAvatarInk: "fallback",
+  customTileLooks: false,
+  customAutoTag: "header",
+  customResetPlace: "header",
+  customOpen: "always",
+  customShare: false,
+  railAvatarTint: "accent",
   customBrand: "merged",
   customInk: "one",
   customClosable: true,
   customLookUi: "inField",
   customLookShow: "always",
   customAccentField: true,
-  askAiBorder: "icon",
+  askAiBorder: "gray",
+  askAiOpen: "toggle",
   customColorLabel: "theme",
   customAutoShow: "live",
   customOnTheme: "follow",
@@ -1580,7 +1627,7 @@ export const readableOn = (bg: string) => (contrast(WHITE, bg) >= contrast(INK, 
 export const isLightSurface = (bg: string) => luminance(bg) > 0.4;
 /**
  * Nav ink on a background (Dec 14, 2026, proto inkRule). "white3" (default):
- * white text and icons once white reaches 3:1, so a mid-dark brand color gets
+ * white Text & icons once white reaches 3:1, so a mid-dark brand color gets
  * the white ink people expect; "best": whichever of white or dark reads better.
  */
 export type InkRule = "white3" | "best";
@@ -1714,7 +1761,7 @@ function tokensFor(bg: string, accent: string, mode: Mode, selected: "white" | "
   // dark one it is a lift of the text colour, so the accent never fights the bg.
   // Dec 14, 2026 (proto navSelected "solid"): the row is filled with the exact
   // accent (the brand color unless one is set). Dark enough for white text
-  // (4.5:1) → white text and icons; otherwise the platform's gray-900 ink. An
+  // (4.5:1) → white Text & icons; otherwise the platform's gray-900 ink. An
   // accent too close to the sidebar falls back to the tint, or the row vanishes.
   const solid = selected === "solid" && contrast(accent, bg) >= 1.3;
   // Always white text on the solid row (Dec 14, 2026). White needs 3:1 under
