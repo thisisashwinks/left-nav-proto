@@ -4872,10 +4872,10 @@ function BrandingSection({
                 {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" ? (
                   <Segmented
                     label="Custom colors"
-                    options={["drill", "tile", "card"] as const}
+                    options={["drill", "swatch", "tile", "card"] as const}
                     value={proto.customBrandPicker ?? "drill"}
-                    onChange={(v: "drill" | "tile" | "card") => setProto({ customBrandPicker: v })}
-                    format={(v) => (v === "drill" ? "Custom opens under the tiles, 2 colors" : v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
+                    onChange={(v: "drill" | "swatch" | "tile" | "card") => setProto({ customBrandPicker: v })}
+                    format={(v) => (v === "drill" ? "Custom opens under the tiles, 2 colors" : v === "swatch" ? "Sidebar color only, a swatch on the Custom card" : v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
                     keywords={`custom colors custom theme brand color picker custom tile color well rainbow ${kw}`}
                   />
                 ) : null}
@@ -4889,6 +4889,16 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown accordion modal dialog open ${kw}`}
                   />
                 ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" && (proto.customDrillUi ?? "dropdown") === "dropdown" ? (
+                  <Segmented
+                    label="Click outside the dropdown"
+                    options={["close", "stay"] as const}
+                    value={(proto.customDropAwayClose ?? true) ? "close" : "stay"}
+                    onChange={(v: "close" | "stay") => setProto({ customDropAwayClose: v === "close" })}
+                    format={(v) => (v === "close" ? "Closes it" : "Keeps it open")}
+                    keywords={`custom colors custom theme dropdown click outside close dismiss ${kw}`}
+                  />
+                ) : null}
                 {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" ? (
                   <Segmented
                     label="Contrast warning sits"
@@ -4899,7 +4909,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown warning contrast hard to read inside outside ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" && (proto.customDropWarn ?? "card") === "card" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ((proto.customBrandPicker ?? "drill") === "swatch" || ((proto.customBrandPicker ?? "drill") === "drill" && (proto.customDropWarn ?? "card") === "card")) ? (
                   <Segmented
                     label="Custom card warning mark"
                     options={["tagText", "tagIcon", "icon", "iconText"] as const}

@@ -3643,6 +3643,9 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   // The Custom drill-down (proto customBrandPicker "drill", default, Dec 15, 2026): Custom is
   // a tile that opens a small tray under the themes with Sidebar and Text & icons.
   const drill = look === "tile" && layout === "swatches" && (proto.customBrandPicker ?? "drill") === "drill";
+  // Sidebar color only (proto customBrandPicker "swatch", Dec 16, 2026): the Custom card holds a
+  // color swatch, shown at all times: a rainbow while another theme is picked, the sidebar color once Custom is.
+  const swatchOnly = look === "tile" && layout === "swatches" && (proto.customBrandPicker ?? "drill") === "swatch";
   // Closed until the Custom card is clicked; the card opens and closes it (a dropdown, Dec 15, 2026).
   const [drillOpen, setDrillOpen] = React.useState(false);
   // Where the Custom dropdown's contrast warning sits (proto customDropWarn, Dec 15, 2026):
@@ -3806,7 +3809,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const drillText = viewStash.text ?? derived.sidebar.fg;
   const drillFails = !disabled && (!!inlineFixFor(drillSidebar, { color: drillText, min: 4.5 }) || !!inlineFixFor(drillText, { color: drillSidebar, min: 4.5 }));
   const warnMessage = "Some colors may be hard to read. Try a lighter or darker shade.";
-  const cardWarn = drill && isCustom && warnPlace === "card" && drillFails ? (
+  const cardWarn = ((drill && warnPlace === "card") || swatchOnly) && isCustom && drillFails ? (
     <span className="group/warn relative inline-flex shrink-0" aria-label={warnMessage} role="img">
       <span
         className={cn(
@@ -3829,14 +3832,15 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       type="button"
       role="radio"
       aria-checked={isCustom}
-      aria-expanded={isCustom && drillOpen}
+      aria-expanded={drillOpen}
       disabled={disabled}
       title={logoTagged ? "Custom - From your logo" : "Custom"}
       onClick={() => {
-        // First click picks Custom and opens its colors; once picked, it opens and closes them.
-        if (isCustom) { setDrillOpen((o) => !o); return; }
+        // Opening only looks (Dec 16, 2026): the theme in use stays selected until a color is
+        // changed. Saved custom colors (or a logo's) come back as soon as Custom is opened.
+        if (drillOpen) { setDrillOpen(false); return; }
         setDrillOpen(true);
-        onChange(openCustom());
+        if (!isCustom && stashEdited) onChange(build(stash));
       }}
       className={cn(tileClass(isCustom), "w-full")}
     >
@@ -3844,13 +3848,65 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       {label("Custom", isCustom)}
       {logoUntouched ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
       {cardWarn}
-      <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 transition-transform", isCustom ? "text-pg-heading" : "text-pg-muted", isCustom && drillOpen && "rotate-180")} />
+      {/* Picked: the same tick as the other themes, open or closed (Dec 16, 2026). */}
+      {isCustom ? <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" /> : null}
+      <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 transition-transform", isCustom || drillOpen ? "text-pg-heading" : "text-pg-muted", drillOpen && "rotate-180")} />
     </button>
+  );
+  const RAINBOW = "conic-gradient(#f04438, #f79009, #fdb022, #12b76a, #2e90fa, #7a5af8, #ee46bc, #f04438)";
+  const customTileSwatch = (
+    <div key="custom" className="relative min-w-0">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={isCustom}
+        disabled={disabled}
+        title={logoTagged ? "Custom - From your logo" : "Custom"}
+        onClick={() => {
+          // Opens the picker; the theme in use stays selected until a color is picked (Dec 16, 2026).
+          // Saved custom colors (or a logo's) come back right away.
+          if (!isCustom && stashEdited) onChange(build(stash));
+          setTilePickerSignal((n) => n + 1);
+        }}
+        className={cn(tileClass(isCustom), "w-full pl-[38px]")}
+      >
+        {label("Custom", isCustom)}
+        {logoUntouched ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
+        {cardWarn}
+        {isCustom ? <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" /> : null}
+      </button>
+      <PickButton
+        label="Sidebar"
+        title="Pick a sidebar color"
+        value={viewStash.bg}
+        against={{ color: viewStash.text ?? derived.sidebar.fg, min: 4.5 }}
+        onPick={(h: string) => { const next: CustomColors = { ...viewStash, bg: h, base: h, brand: h, bgSet: true }; delete next.look; delete next.accent; commit(next); }}
+        disabled={disabled}
+        openSignal={tilePickerSignal}
+        className="absolute top-1/2 left-[10px] grid size-[20px] -translate-y-1/2 place-items-center rounded-full hover:scale-110 data-[picking]:scale-110"
+      >
+        <span aria-hidden="true" className="size-[20px] rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: isCustom ? viewStash.bg : RAINBOW }} />
+      </PickButton>
+    </div>
   );
   // Functions, called at render below: the inside warning is worked out further down.
   // How Custom opens (proto customDrillUi, Dec 15, 2026): "dropdown" (default) floats under the card,
   // "accordion" opens in place under it and pushes the page down, "modal" opens a dialog.
   const drillUi = proto.customDrillUi ?? "dropdown";
+  // A click outside closes the dropdown (proto customDropAwayClose, default on, Dec 16, 2026).
+  // Clicks in the color picker (portaled with data-branding-portal) count as inside.
+  const drillWrap = React.useRef<HTMLDivElement>(null);
+  const awayClose = proto.customDropAwayClose ?? true;
+  React.useEffect(() => {
+    if (!drillOpen || drillUi !== "dropdown" || !awayClose) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || drillWrap.current?.contains(t) || t.closest?.("[data-branding-portal]")) return;
+      setDrillOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [drillOpen, drillUi, awayClose]);
   const drillPair = () => (
     <SwatchMiniPair
       stack
@@ -3864,7 +3920,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     />
   );
   const drillDropdown = () => {
-    if (!isCustom || !drillOpen) return null;
+    if (!drillOpen) return null;
     if (drillUi === "modal") {
       return createPortal(
         <div className="fixed inset-0 z-[125] grid place-items-center bg-[#10182899] p-[16px] font-sans" onMouseDown={(e) => { if (e.target === e.currentTarget) setDrillOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setDrillOpen(false); }}>
@@ -3908,7 +3964,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     );
   };
   const customTileDrill = () => (
-    <div key="custom" className="relative min-w-0">
+    <div key="custom" ref={drillWrap} className="relative min-w-0">
       {customTileDrillButton}
       {drillDropdown()}
     </div>
@@ -4099,14 +4155,14 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   if (look === "tile") {
     // Closable (proto customClosable, Dec 14, 2026): the column can be shut while Custom stays selected.
     const shownRule = openRule === "always" || (openRule === "logo" && logoOpened) || isCustom || !!value.custom;
-    const column = !drill && shownRule && (!closable || open);
+    const column = !drill && !swatchOnly && shownRule && (!closable || open);
     const reopen = closable && shownRule && !open ? (
       <button type="button" onClick={() => setOpen(true)} className="motion-tap text-[14px] leading-[20px] font-medium text-[var(--hr-primary-600)] hover:underline">
         Edit custom colors
       </button>
     ) : null;
     // Resize (default): no space for the column until Custom is picked, then the tiles narrow for it.
-    const split = column || reserve;
+    const split = column || (reserve && !swatchOnly);
     // Column headings (Dec 14, 2026, proto themeHeadings): the same height on both sides keeps the rows level.
     const heads = proto.themeHeadings ?? true;
     const head = (text: string, id: string) => (heads ? <h3 id={id} className="mb-[8px] text-[14px] leading-[20px] font-medium text-pg-heading">{text}</h3> : null);
@@ -4125,7 +4181,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
             ) : head("Themes", `${uid}-themes`)}
             <div role="radiogroup" aria-label="Themes" className="grid content-start gap-[8px]" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
               {tiles}
-              {drill ? customTileDrill() : brandInTile ? customTileWithPicker : customTile}
+              {drill ? customTileDrill() : swatchOnly ? customTileSwatch : brandInTile ? customTileWithPicker : customTile}
             </div>
             {drill && isCustom && warnPlace === "left" && warning ? (
               <div className="mt-[8px] grid grid-cols-3 gap-[8px]"><div className="col-span-3 @min-[800px]:col-span-2">{warning}</div></div>

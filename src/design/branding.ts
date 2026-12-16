@@ -1151,13 +1151,15 @@ export interface BrandingProto {
   customHex?: boolean;
   /** The swatch layout's look (Dec 15, 2026): "cards" (default: name over a band of color), "cardsInline" (Soft and Bold inside the brand card), "dots" (light dots, Auto as a corner tag), "preview" (a live mini sidebar beside the list), or "tiles" (the earlier round tiles). */
   customSwatchStyle?: "cards" | "cardsInline" | "dots" | "preview" | "tiles";
-  /** Where the custom colors live. "drill" (default, Dec 15, 2026) = Custom is a tile that opens a small tray under the themes with Sidebar and Text & icons only, no accent; "tile" = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above). */
-  customBrandPicker?: "drill" | "tile" | "card";
+  /** Where the custom colors live. "drill" (default, Dec 15, 2026) = Custom is a tile that opens a small tray under the themes with Sidebar and Text & icons only, no accent; "tile" = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above); "swatch" (Dec 16, 2026) = the sidebar color only, as a swatch on the Custom card: no dropdown, no text & icons; a rainbow while another theme is picked, the custom color once Custom is. */
+  customBrandPicker?: "drill" | "tile" | "card" | "swatch";
   /** The window gradient's far end (Dec 15, 2026): "base" (default) = a deeper shade of the sidebar color; "accent" = a shade of the accent (with accentReach "all"). */
   gradientShade?: "base" | "accent";
   /** Custom dropdown (customBrandPicker "drill"): the contrast warning "card" = a warning mark on the Custom card, message on hover (default); "left" = under the 2nd row of themes, left, with the window gradient below ; "right" = under the 2nd row, right, in the window gradient's row; "inside" = in the dropdown under the 2 colors. "outside" is the earlier name for "left". Dec 15, 2026. */
   /** How Custom opens with customBrandPicker "drill" (Dec 15, 2026): "dropdown" (default) floats under the card; "accordion" opens in place under it, one card below the other, and pushes the page down; "modal" opens a dialog. */
   customDrillUi?: "dropdown" | "accordion" | "modal";
+  /** With customDrillUi "dropdown": a click outside closes it (true, default, Dec 16, 2026); false keeps it open until the Custom card is clicked again. */
+  customDropAwayClose?: boolean;
   customDropWarn?: "card" | "left" | "right" | "inside" | "outside";
   /** With customDropWarn "card": the mark on the Custom card. "tagText" (default, Dec 15, 2026) = icon and "Hard to read" in a tag; "tagIcon" = the icon in a small tag; "icon" = the icon alone; "iconText" = icon and text, no tag. */
   customWarnBadge?: "icon" | "iconText" | "tagIcon" | "tagText";
@@ -1488,6 +1490,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   aiDockStyle: "joined",
   gradientShade: "base",
   customDrillUi: "dropdown",
+  customDropAwayClose: true,
   customDropWarn: "card",
   customWarnBadge: "tagText",
   gradientGrain: true,
