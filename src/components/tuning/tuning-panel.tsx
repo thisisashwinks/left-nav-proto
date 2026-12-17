@@ -887,6 +887,7 @@ import {
   type DarkStrength,
   type RailStep,
   type UnsavedUi,
+  grainAmountDefault,
 } from "@/design/branding";
 import {
   BULK_FLOWS,
@@ -4872,14 +4873,60 @@ function BrandingSection({
                 {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" ? (
                   <Segmented
                     label="Custom colors"
-                    options={["drill", "swatch", "tile", "card"] as const}
-                    value={proto.customBrandPicker ?? "drill"}
-                    onChange={(v: "drill" | "swatch" | "tile" | "card") => setProto({ customBrandPicker: v })}
-                    format={(v) => (v === "drill" ? "Custom opens under the tiles, 2 colors" : v === "swatch" ? "Sidebar color only, a swatch on the Custom card" : v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
+                    options={["inline", "drill", "swatch", "tile", "card"] as const}
+                    value={proto.customBrandPicker ?? "inline"}
+                    onChange={(v: "inline" | "drill" | "swatch" | "tile" | "card") => setProto({ customBrandPicker: v })}
+                    format={(v) => (v === "inline" ? "Custom card opens inline, 4th column" : v === "drill" ? "Custom opens under the tiles, 2 colors" : v === "swatch" ? "Sidebar color only, a swatch on the Custom card" : v === "tile" ? "On the Custom tile" : "In the Custom theme column")}
                     keywords={`custom colors custom theme brand color picker custom tile color well rainbow ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
+                  <Segmented
+                    label="Custom colors sit"
+                    options={["row", "stack"] as const}
+                    value={proto.customInlinePlace ?? "row"}
+                    onChange={(v: "stack" | "row") => setProto({ customInlinePlace: v })}
+                    format={(v) => (v === "stack" ? "One below the other, under Custom" : "Side by side, under Custom")}
+                    keywords={`custom colors custom theme inline stack row sidebar text icons ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
+                  <Toggle
+                    label="Divider before the Custom column"
+                    checked={proto.customInlineDivider ?? false}
+                    onChange={(v: boolean) => setProto({ customInlineDivider: v })}
+                    keywords={`custom colors custom column divider line separator ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
+                  <Segmented
+                    label="Custom column width"
+                    options={["wide", "equal"] as const}
+                    value={(proto.customInlineWide ?? true) ? "wide" : "equal"}
+                    onChange={(v: "wide" | "equal") => setProto({ customInlineWide: v === "wide" })}
+                    format={(v) => (v === "wide" ? "Wider (1.95x side by side; 1.2x stacked)" : "Same as a theme column")}
+                    keywords={`custom colors custom column width wide equal ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
+                  <Toggle
+                    label="Chevron on the Custom card"
+                    checked={proto.customInlineChevron ?? false}
+                    onChange={(v: boolean) => setProto({ customInlineChevron: v })}
+                    keywords={`custom card chevron dropdown icon arrow ${kw}`}
+                  />
+                ) : null}
+                {["inline", "drill"].includes(proto.customBrandPicker ?? "inline") ? (
+                  <Segmented
+                    label="Sidebar color name"
+                    options={["sidebar", "navBg", "navBgColor"] as const}
+                    value={proto.customSidebarLabel ?? "sidebar"}
+                    onChange={(v: "sidebar" | "navBg" | "navBgColor") => setProto({ customSidebarLabel: v })}
+                    format={(v) => (v === "sidebar" ? "Sidebar" : v === "navBg" ? "Navigation background" : "Navigation background color")}
+                    keywords={`custom colors sidebar name label navigation background color ${kw}`}
+                  />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "drill" ? (
                   <Segmented
                     label="Custom opens as"
                     options={["dropdown", "accordion", "modal"] as const}
@@ -4889,7 +4936,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown accordion modal dialog open ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" && (proto.customDrillUi ?? "dropdown") === "dropdown" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "drill" && (proto.customDrillUi ?? "dropdown") === "dropdown" ? (
                   <Segmented
                     label="Click outside the dropdown"
                     options={["close", "stay"] as const}
@@ -4899,7 +4946,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown click outside close dismiss ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "drill" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ["drill", "inline"].includes(proto.customBrandPicker ?? "inline") ? (
                   <Segmented
                     label="Contrast warning sits"
                     options={["card", "left", "right", "inside"] as const}
@@ -4909,7 +4956,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown warning contrast hard to read inside outside ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ((proto.customBrandPicker ?? "drill") === "swatch" || ((proto.customBrandPicker ?? "drill") === "drill" && (proto.customDropWarn ?? "card") === "card")) ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ((proto.customBrandPicker ?? "inline") === "swatch" || (["drill", "inline"].includes(proto.customBrandPicker ?? "inline") && (proto.customDropWarn ?? "card") === "card")) ? (
                   <Segmented
                     label="Custom card warning mark"
                     options={["tagText", "tagIcon", "icon", "iconText"] as const}
@@ -4919,7 +4966,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme warning icon tag hard to read contrast card badge ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "tile" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "tile" ? (
                   <Segmented
                     label="Custom tile color after switching themes"
                     options={["always", "reset"] as const}
@@ -4929,7 +4976,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme custom tile color well swatch picked color keep reset rainbow ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") === "tile" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "tile" ? (
                   <Toggle
                     label="Soft and Bold above Sidebar"
                     checked={proto.customTileLooks ?? false}
@@ -4957,7 +5004,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme reset auto close x icon placement color cards ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && !((proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "drill") !== "card") ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && !((proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") !== "card") ? (
                   <Segmented
                     label="Swatch style"
                     options={["cards", "cardsInline", "dots", "preview", "tiles"] as const}
@@ -5124,13 +5171,23 @@ function BrandingSection({
                 keywords={`window gradient grain noise dither texture organic ${kw}`}
               />
               {(proto.gradientGrain ?? true) ? (
+                <Segmented
+                  label="Grain look"
+                  options={["arc", "soft"] as const}
+                  value={proto.gradientGrainStyle ?? "arc"}
+                  onChange={(v: "arc" | "soft") => setProto({ gradientGrainStyle: v, gradientGrainAmount: undefined })}
+                  format={(v) => (v === "arc" ? "Fine specks, like Arc" : "Soft haze (earlier)")}
+                  keywords={`window gradient grain noise dither texture arc look style ${kw}`}
+                />
+              ) : null}
+              {(proto.gradientGrain ?? true) ? (
                 <ThemeRange
                   label="Grain amount"
-                  value={proto.gradientGrainAmount ?? 20}
+                  value={proto.gradientGrainAmount ?? grainAmountDefault(proto.gradientGrainStyle)}
                   min={0}
                   max={40}
                   unit="%"
-                  base={20}
+                  base={grainAmountDefault(proto.gradientGrainStyle)}
                   onChange={(v: number) => setProto({ gradientGrainAmount: v })}
                   keywords={`window gradient grain noise dither texture amount strength opacity ${kw}`}
                   hint="Opacity of the noise over the gradient"

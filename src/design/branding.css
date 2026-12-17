@@ -685,10 +685,10 @@
    seam (its text at 20%) so it reads on dark sidebars too. The gradient's
    accent end is derived in branding.ts (windowGradient). */
 :root[data-branding="on"][data-accent-reach="all"] [data-nav-column] .lp-ink {
-  color: var(--bc-indicator) !important;
+  color: var(--brd-lp-ink, var(--bc-indicator)) !important;
 }
 :root[data-branding="on"][data-accent-reach="all"] [data-nav-column] .lp-fill {
-  background-color: var(--bc-indicator) !important;
+  background-color: var(--brd-lp-ink, var(--bc-indicator)) !important;
 }
 :root[data-branding="on"][data-accent-reach="all"] [data-nav-column] circle.lp-track {
   stroke: var(--bc-seam) !important;
@@ -939,4 +939,23 @@
 :root[data-branding="on"][data-rail-selected="white"]:not([data-branding-gray]) [data-account-rail] button[aria-current="true"] {
   background-color: #ffffff !important;
   box-shadow: inset 0 0 0 1px var(--brd-rail-white-ring, transparent) !important;
+}
+
+/* ─── Pins and Launchpad on a themed sidebar (Dec 17, 2026) ───────────────
+   The pinned mark was gray-400 on every color; it takes the theme's muted ink
+   (a brand pin takes the accent, or the text color where the accent would
+   vanish). The Launchpad meter's track is the theme's seam on every reach. */
+:root[data-branding="on"] [data-nav-column] .pin-ink,
+:root[data-branding="on"] [data-nav-theme][role="dialog"] .pin-ink {
+  color: var(--nav-fg-muted) !important;
+}
+:root[data-branding="on"] [data-nav-column] .pin-ink-brand,
+:root[data-branding="on"] [data-nav-theme][role="dialog"] .pin-ink-brand {
+  color: var(--brd-lp-ink, var(--nav-fg-muted)) !important;
+}
+:root[data-branding="on"] [data-nav-column] circle.lp-track {
+  stroke: var(--bc-seam) !important;
+}
+:root[data-branding="on"] [data-nav-column] span.lp-track {
+  background-color: var(--bc-seam) !important;
 }

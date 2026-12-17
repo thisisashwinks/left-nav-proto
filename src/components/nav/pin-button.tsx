@@ -32,9 +32,11 @@ export function usePinCapHint(): string {
  */
 export function usePinnedInk(): string {
   const { pinMarkColour } = useTheme().effective;
+  // `pin-ink` / `pin-ink-brand`: hooks for a themed sidebar (branding.css, Dec 17, 2026),
+  // so the pin takes the theme's ink instead of staying gray on every color.
   return pinMarkColour === "brand"
-    ? "text-brand"
-    : "text-[var(--hr-gray-400)]";
+    ? "text-brand pin-ink-brand"
+    : "text-[var(--hr-gray-400)] pin-ink";
 }
 
 /**

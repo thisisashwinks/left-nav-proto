@@ -1151,8 +1151,18 @@ export interface BrandingProto {
   customHex?: boolean;
   /** The swatch layout's look (Dec 15, 2026): "cards" (default: name over a band of color), "cardsInline" (Soft and Bold inside the brand card), "dots" (light dots, Auto as a corner tag), "preview" (a live mini sidebar beside the list), or "tiles" (the earlier round tiles). */
   customSwatchStyle?: "cards" | "cardsInline" | "dots" | "preview" | "tiles";
-  /** Where the custom colors live. "drill" (default, Dec 15, 2026) = Custom is a tile that opens a small tray under the themes with Sidebar and Text & icons only, no accent; "tile" = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above); "swatch" (Dec 16, 2026) = the sidebar color only, as a swatch on the Custom card: no dropdown, no text & icons; a rainbow while another theme is picked, the custom color once Custom is. */
-  customBrandPicker?: "drill" | "tile" | "card" | "swatch";
+  /** Where the custom colors live. "inline" (default, Dec 17, 2026) = 6 themes in 3 columns, Custom in a 4th; picking Custom selects it at once and opens Sidebar and Text & icons inside the card, which stays open until another theme is picked; "drill" (Dec 15, 2026) = Custom is a tile that opens a small tray under the themes with Sidebar and Text & icons only, no accent; "tile" = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above); "swatch" (Dec 16, 2026) = the sidebar color only, as a swatch on the Custom card: no dropdown, no text & icons; a rainbow while another theme is picked, the custom color once Custom is. */
+  customBrandPicker?: "inline" | "drill" | "tile" | "card" | "swatch";
+  /** With customBrandPicker "inline" (Dec 17, 2026): where Sidebar and Text & icons go once Custom is picked. "row" (default, Dec 17, 2026) = side by side under the Custom card; "stack" = one below the other under it, the theme rows 20% taller so all fits in 2 rows. */
+  customInlinePlace?: "stack" | "row";
+  /** With customBrandPicker "inline": a vertical divider between the 6 themes and the Custom column (false, default, Dec 17, 2026). */
+  customInlineDivider?: boolean;
+  /** With customBrandPicker "inline": a chevron on the Custom card (false, default, Dec 17, 2026). */
+  customInlineChevron?: boolean;
+  /** With customBrandPicker "inline": the Custom column is 1.5x a theme column (true, default, Dec 17, 2026) so its 2 colors fit; false = equal. */
+  customInlineWide?: boolean;
+  /** The Custom colors' first name (Dec 17, 2026): "sidebar" (default) = Sidebar; "navBg" = Navigation background; "navBgColor" = Navigation background color. */
+  customSidebarLabel?: "sidebar" | "navBg" | "navBgColor";
   /** The window gradient's far end (Dec 15, 2026): "base" (default) = a deeper shade of the sidebar color; "accent" = a shade of the accent (with accentReach "all"). */
   gradientShade?: "base" | "accent";
   /** Custom dropdown (customBrandPicker "drill"): the contrast warning "card" = a warning mark on the Custom card, message on hover (default); "left" = under the 2nd row of themes, left, with the window gradient below ; "right" = under the 2nd row, right, in the window gradient's row; "inside" = in the dropdown under the 2 colors. "outside" is the earlier name for "left". Dec 15, 2026. */
@@ -1165,8 +1175,10 @@ export interface BrandingProto {
   customWarnBadge?: "icon" | "iconText" | "tagIcon" | "tagText";
   /** A fixed, subtle grain over the window gradient (Dec 15, 2026), so it reads less flat. On by default; no user control. */
   gradientGrain?: boolean;
-  /** The grain's strength, 0–40 (% opacity of the noise layer). Dec 15, 2026. */
+  /** The grain's strength, 0–40 (% opacity of the noise layer). Dec 15, 2026. Unset = the look's default: 4 for "arc", 20 for "soft" (Dec 17, 2026); picking a look resets it. */
   gradientGrainAmount?: number;
+  /** The grain's look (Dec 17, 2026): "arc" (default) = fine white and black specks, Arc-like, visible at a glance; "soft" = the earlier gray noise haze. */
+  gradientGrainStyle?: "arc" | "soft";
   /** Accent avatars flip to a deep accent shade with light initials on a dark rail (Dec 15, 2026), like the grayscale tiles do. On by default. */
   railAvatarTintFlip?: boolean;
   /** The Custom tile's color well after another theme is picked (Dec 15, 2026): "always" (default) keeps showing the last picked color, and picking Custom brings it back; "reset" goes back to the plain rainbow. */
@@ -1485,7 +1497,12 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customLayout: "swatches",
   customHex: false,
   customSwatchStyle: "cards",
-  customBrandPicker: "drill",
+  customBrandPicker: "inline",
+  customInlinePlace: "row",
+  customInlineDivider: false,
+  customInlineChevron: false,
+  customInlineWide: true,
+  customSidebarLabel: "sidebar",
   scrollbars: "overlay",
   aiDockStyle: "joined",
   gradientShade: "base",
@@ -1494,7 +1511,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customDropWarn: "card",
   customWarnBadge: "tagText",
   gradientGrain: true,
-  gradientGrainAmount: 20,
+  gradientGrainStyle: "arc",
   railAvatarTintFlip: true,
   customWellKeep: "always",
   railAvatarInk: "fallback",
@@ -2385,3 +2402,6 @@ export function avatarColorFrom(color: string): string {
   while (l > 10 && contrast(WHITE, fromHsl(h, s, l)) < 3) l -= 4;
   return fromHsl(h, s, l);
 }
+
+/** The grain amount when none is set: 4 for the Arc-like specks, 20 for the earlier soft haze (Dec 17, 2026). */
+export const grainAmountDefault = (style: BrandingProto["gradientGrainStyle"]) => ((style ?? "arc") === "arc" ? 4 : 20);

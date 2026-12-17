@@ -28,6 +28,7 @@ import {
   type Appearance,
   type Mode,
   type SurfaceTokens,
+  grainAmountDefault,
 } from "@/design/branding";
 import { useBranding, useBrandingOptional } from "./branding-provider";
 
@@ -92,7 +93,15 @@ export const PALETTE_KEYS = [
 ] as const;
 type PaletteKey = (typeof PALETTE_KEYS)[number];
 
-/** Grain for the window gradient: gray fractal noise at low opacity, tiled at 160px. */
+/**
+ * Arc-like grain (proto gradientGrainStyle "arc", default, Dec 17, 2026): fine, crisp
+ * specks, white where the noise runs light and black where it runs dark, each with its
+ * own alpha, so it reads at a glance without the gray cast a flat noise layer adds.
+ * Amount 0–40 maps to the layer's opacity 0–100%.
+ */
+const arcGrainLayer = (amount: number) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0' result='g'/><feColorMatrix in='g' type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  4 0 0 0 -2.05' result='w'/><feColorMatrix in='g' type='matrix' values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 0 0 1.95' result='b'/><feMerge><feMergeNode in='w'/><feMergeNode in='b'/></feMerge></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${Math.min(1, amount / 40).toFixed(2)}'/></svg>`)}")`;
+/** The earlier soft grain (gradientGrainStyle "soft"): gray fractal noise at low opacity, tiled at 160px. */
 const grainLayer = (amount: number) =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(#n)' opacity='${(amount / 100).toFixed(2)}'/></svg>`)}")`;
 
@@ -527,6 +536,7 @@ export function BrandingApplier(): null {
       delete root.dataset.brandingGray;
       delete root.dataset.railSelected;
       root.style.removeProperty("--brd-rail-white-ring");
+      root.style.removeProperty("--brd-lp-ink");
       delete root.dataset.brandingFont;
       delete root.dataset.brandingTopbar;
       delete root.dataset.accentReach;
@@ -547,8 +557,8 @@ export function BrandingApplier(): null {
       for (const [k, bg] of pairs) if (isLightSurface(bg)) vars[`--brd-${k}-entry-border`] = "#D0D5DD";
     }
     // A fixed, subtle grain over the gradient (proto gradientGrain, default on, Dec 15, 2026): a tiled noise layer on top.
-    const grainAmt = proto.gradientGrainAmount ?? 20;
-    const grain = (proto.gradientGrain ?? true) && grainAmt > 0 ? `${grainLayer(grainAmt)}, ` : "";
+    const grainAmt = proto.gradientGrainAmount ?? grainAmountDefault(proto.gradientGrainStyle);
+    const grain = (proto.gradientGrain ?? true) && grainAmt > 0 ? `${(proto.gradientGrainStyle ?? "arc") === "arc" ? arcGrainLayer(grainAmt) : grainLayer(grainAmt)}, ` : "";
     if (chrome.gradient) vars["--brd-gradient"] = grain + chrome.gradient;
     if (chrome.gradientX) vars["--brd-gradient-x"] = grain + chrome.gradientX;
     if (font && font.id !== "inter") vars["--brd-font"] = font.stack;
@@ -587,6 +597,9 @@ export function BrandingApplier(): null {
     // Selected rail tile (proto railSelected, Dec 15, 2026): a white plate, bordered gray-200 near white.
     root.dataset.railSelected = proto.railSelected ?? "white";
     root.style.setProperty("--brd-rail-white-ring", contrast(WHITE, chrome.rail.bg) < 1.06 ? "#EAECF0" : "transparent");
+    // Launchpad progress and brand pins (Dec 17, 2026): the accent when it stands out from the
+    // sidebar (3:1), else the sidebar's text color, so they read on any light or dark color.
+    root.style.setProperty("--brd-lp-ink", contrast(chrome.sidebar.indicator, chrome.sidebar.bg) >= 3 ? chrome.sidebar.indicator : chrome.sidebar.fg);
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
@@ -598,7 +611,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.navHover, proto.railSelected]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.gradientGrainStyle, proto.navHover, proto.railSelected]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and

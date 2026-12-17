@@ -303,11 +303,23 @@ export function SwatchMiniPair({
   onSidebar,
   onText,
   stack,
-}: Pick<SwatchVariantProps, "sidebar" | "text" | "textAuto" | "showHex" | "disabled" | "onSidebar" | "onText"> & { /** One above the other (the dropdown). */ stack?: boolean }) {
+  sidebarLabel = "Sidebar",
+  height = 32,
+  gap = 8,
+}: Pick<SwatchVariantProps, "sidebar" | "text" | "textAuto" | "showHex" | "disabled" | "onSidebar" | "onText"> & {
+  /** One above the other (the dropdown). */ stack?: boolean;
+  /** The first card's name (proto customSidebarLabel, Dec 17, 2026). */ sidebarLabel?: string;
+  /** Card height and the gap between the 2 (the inline Custom card fits them to the theme rows). */ height?: number;
+  gap?: number;
+}) {
   // The right end, over the card: the "Use" fix tag when it is hard to read, then Auto or the reset ×.
+  // Tall cards (40px, side by side under the inline Custom card, Dec 17, 2026): "Auto" is plain muted
+  // text on the name's line instead of a tag, with 10px side padding and a 20px swatch.
+  const twoLine = height >= 40;
   const mini = (name: string, value: string, onPick: (h: string) => void, against: ContrastAgainst, auto?: boolean, onReset?: () => void) => {
     const fix = inlineFixFor(value, against);
     const reset = !auto && !!onReset && !disabled;
+    const tagAuto = auto && !twoLine;
     return (
       <div className="group/mini relative min-w-0">
         <PickButton
@@ -317,26 +329,27 @@ export function SwatchMiniPair({
           onPick={onPick}
           disabled={disabled}
           className={cn(
-            "relative flex h-[32px] w-full min-w-0 items-center gap-[8px] rounded-[8px] bg-pg-surface pr-[8px] pl-[6px] text-left hover:after:shadow-[inset_0_0_0_1px_var(--pg-muted)] data-[picking]:after:shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
+            "relative flex w-full min-w-0 items-center gap-[8px] rounded-[8px] bg-pg-surface pr-[8px] pl-[6px] text-left hover:after:shadow-[inset_0_0_0_1px_var(--pg-muted)] data-[picking]:after:shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
             EDGE,
           )}
-          style={{ paddingRight: 8 + (fix ? 64 : 0) + (auto || reset ? 34 : 0) }}
+          style={{ height, paddingLeft: twoLine ? 10 : undefined, paddingRight: twoLine ? 10 + (fix ? 64 : 0) + (reset ? 22 : 0) : 8 + (fix ? 64 : 0) + (tagAuto || reset ? 34 : 0) }}
         >
-          <span aria-hidden="true" className="size-[20px] shrink-0 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.14)]" style={{ background: value }} />
-          <span className="min-w-0 truncate text-[13px] leading-[18px] text-pg-heading">{name}</span>
+          <span aria-hidden="true" className={cn("shrink-0 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.14)]", height < 30 ? "size-[16px] rounded-[4px]" : "size-[20px]")} style={{ background: value }} />
+          <span className="min-w-0 truncate text-[13px] leading-[18px] text-pg-heading" title={name}>{name}</span>
+          {auto && twoLine ? <span className="ml-auto shrink-0 text-[13px] leading-[18px] text-pg-muted">Auto</span> : null}
           {showHex ? <span className="ml-auto shrink-0 font-mono text-[12px] leading-[16px] text-pg-muted">{value.toUpperCase()}</span> : null}
         </PickButton>
         <span className="absolute top-1/2 right-[6px] flex -translate-y-1/2 items-center gap-[4px]">
           {fix && !disabled ? <ContrastFixTag value={value} against={against} onPick={onPick} /> : null}
-          {auto ? <AutoTag className="pointer-events-none" /> : null}
+          {tagAuto ? <AutoTag className="pointer-events-none" /> : null}
           {reset ? <ResetToAuto label={name} onReset={onReset!} /> : null}
         </span>
       </div>
     );
   };
   return (
-    <div className={cn("grid gap-[8px]", stack ? "grid-cols-1" : "grid-cols-2")}>
-      {mini("Sidebar", sidebar, onSidebar, { color: text, min: 4.5 })}
+    <div className={cn("grid", stack ? "grid-cols-1" : "grid-cols-2")} style={{ gap }}>
+      {mini(sidebarLabel, sidebar, onSidebar, { color: text, min: 4.5 })}
       {mini("Text & icons", text, (h) => onText(h), { color: sidebar, min: 4.5 }, textAuto, () => onText(null))}
     </div>
   );
