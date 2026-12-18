@@ -69,11 +69,12 @@ import {
 import { CollapseToggle } from "@/components/nav/collapse-toggle";
 import { LeftNav } from "@/components/nav/left-nav";
 import {
-  agencyBuckets,
-  agencyFlyouts,
+  agencyConfigFor,
   agencyL3Id,
-  agencyPlaces,
+  agencySettingsBucket,
+  panelFor,
 } from "@/components/nav/agency-config";
+import { useProposed } from "@/components/proposed/proposed-changes";
 import { useAgencyLayout } from "@/components/nav/agency-layout";
 import { AskAiPage } from "@/components/ai/ask-ai-page";
 import { AgencyCompanyPage } from "@/components/settings/agency-company-page";
@@ -633,6 +634,23 @@ function TrialBand({ onEnd }: { onEnd?: () => void }) {
   );
 }
 
+/**
+ * True on a mouse/trackpad — `(hover: hover) and (pointer: fine)`. Starts
+ * true (the SSR guess for this desktop prototype) and follows the media query.
+ * Used only by proposed change 10's hover timings.
+ */
+function useFinePointer(): boolean {
+  const [fine, setFine] = React.useState(true);
+  React.useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const sync = () => setFine(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return fine;
+}
+
 function AppShellInner({ children }: { children?: React.ReactNode }) {
   const {
     effective,
@@ -642,6 +660,17 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
     setNavGeneration,
     legacyNavTheme,
   } = useTheme();
+  // Proposed changes A–C: the agency tree with Varun's switches applied. All
+  // off (the main URL) is the shipped tree, the same objects as before.
+  const proposed = useProposed();
+  const agencyCfg = agencyConfigFor({
+    customApps: proposed.agencyCustomApps,
+    subAccountsFlyout: proposed.agencySubAccountsFlyout,
+    defaultsMove: proposed.agencyDefaultsMove,
+  });
+  const agencyFlyouts = agencyCfg.flyouts;
+  const agencyPlaces = agencyCfg.places;
+  const agencyBuckets = agencyCfg.buckets;
   /*
     `appsRowName` lived here until Oct 22. It named the parent crumb above
     the mobile/desktop pair, and that crumb is gone: the app page prints one
@@ -965,7 +994,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
     for (const [id, config] of Object.entries(agencyFlyouts)) consider(id, config);
     consider(GET_APP_FLYOUT_ID, getAppFlyout);
     return ids;
-  }, [groupFlyouts, effective.tabsInNav]);
+  }, [groupFlyouts, effective.tabsInNav, agencyFlyouts]);
 
   /*
    * Which sub-account the session is in, plus its recents and favourites. Owned
@@ -1420,7 +1449,20 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * because the intent hook is the shell's, and gating each of its close call
    * sites separately would leave the hover clear as the one that still fired.
    */
-  const intent = useFlyoutIntent(FLYOUT_HOVER_GRACE_MS, layout.editing);
+  /*
+   * Proposed change 10, Varun's hover timings: open 120ms, close 280ms after
+   * the pointer leaves row and panel; a click pins (togglePin already does).
+   * Only with "Flyouts open: On hover" and a fine, hovering pointer — touch
+   * keeps click. Off (the main URL) passes today's numbers unchanged.
+   */
+  const finePointer = useFinePointer();
+  const pxHoverTiming =
+    proposed.hoverTiming && flyoutTrigger === "hover" && finePointer;
+  const intent = useFlyoutIntent(
+    pxHoverTiming ? 280 : FLYOUT_HOVER_GRACE_MS,
+    layout.editing,
+    pxHoverTiming ? 120 : 0,
+  );
 
 
   /*
@@ -1633,9 +1675,15 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * and logos live in Company setup › White label. Built once: the flyout is
    * compared by identity (see below).
    */
+  const agencySettingsPanel =
+    agencyCfg.settingsBucket === agencySettingsBucket
+      ? agencySettingsFlyout
+      : panelFor(agencyCfg.settingsBucket, agencySettingsFlyout.id);
   const settingsFlyout = React.useMemo(
-    () => ({ ...agencySettingsFlyout, entries: agencySettingsFlyout.entries.filter((e) => !(e.kind === "item" && e.item.id === "agency-branding")) }),
-    [],
+    () => ({ ...agencySettingsPanel, entries: agencySettingsPanel.entries.filter((e) => !(e.kind === "item" && e.item.id === "agency-branding")) }),
+    // Keyed on the bucket, not the panel: panelFor builds a fresh object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [agencyCfg.settingsBucket],
   );
   const previewTab = useIsPreviewTab();
   const labsOn = agencyScope ? labs.agencyOn : labs.accountOn(accounts.current.id);
@@ -2543,7 +2591,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
       onSelect: pick,
     });
     return out;
-  }, [agencyPlace, selectedId]);
+  }, [agencyPlace, selectedId, agencyBuckets]);
 
   /*
    * A record the open page has drilled into.
@@ -3040,7 +3088,10 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
   );
   const hoverFlyout =
     flyoutTrigger === "hover"
-      ? intent.hover
+      ? // Touch under Varun's timings: no preview, the click opens it.
+        proposed.hoverTiming && !finePointer
+        ? noHover
+        : intent.hover
       : flyoutTrigger === "sticky"
         ? stickyHover
         : noHover;
@@ -3313,6 +3364,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
       canvasPage,
       businessProfileShowing,
       layout.grouping,
+      agencyPlaces,
     ],
   );
 

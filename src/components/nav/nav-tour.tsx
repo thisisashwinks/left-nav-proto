@@ -681,7 +681,10 @@ function tickSome() {
 const MANAGE_HOLD: Hold = {
   isOpen: () => visible(`${RAIL} [aria-label="Cancel"]`) !== null,
   open: () => {
-    if (!visible(`${RAIL} [aria-label="Cancel"]`)) press(visible(MANAGE));
+    // No button (proposed changes hide it): nothing to open, so nothing to click.
+    const manage = visible(MANAGE);
+    if (!manage) return;
+    if (!visible(`${RAIL} [aria-label="Cancel"]`)) press(manage);
     setTimeout(() => {
       if (!withText(`${RAIL} button`, "Apply layout")) tickSome();
     }, 400);
@@ -1217,8 +1220,10 @@ const STEPS = {
     side: "right",
     rail: true,
     small: true,
-    find: () => visible(MANAGE),
+    // Without the button the step only points at the rail. See MANAGE_HOLD.
+    find: () => visible(MANAGE) ?? visible(RAIL),
     done: () => MANAGE_HOLD.isOpen(),
+    can: () => visible(MANAGE) !== null,
     perform: () => {
       if (!MANAGE_HOLD.isOpen()) MANAGE_HOLD.open();
     },

@@ -21,6 +21,7 @@ import {
   FilePlus2,
   SquareMenu,
   UserRound,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "@/components/theme/theme-provider";
@@ -45,6 +46,8 @@ import { cn } from "@/lib/utils";
 import { useAnchored } from "@/lib/use-anchored";
 import { announce, isFocusLost, menuKeyDown, restoreFocus } from "@/lib/a11y";
 import { DEFAULT_TEMPLATE_ID, useNavTemplates } from "./nav-templates";
+import { useProposed } from "@/components/proposed/proposed-changes";
+import { useBulkActions } from "@/components/bulk/bulk-provider";
 
 /*
  * One glyph per row, and the pairs chosen to depict the difference.
@@ -179,6 +182,25 @@ export function EditMoreMenu({
     newProductsFor,
   } = useNavTemplates();
   const { revertAccounts } = useNavLayout();
+  /*
+   * Proposed changes, 9 (Ashwin): the rail's "Manage sub-accounts" button
+   * moves here. It opens the bulk modal at its "Select sub-accounts" step,
+   * held by the bulk provider because this menu unmounts as the row is picked.
+   */
+  const { manageInLayouts } = useProposed();
+  const { settings: bulkSettings, openAccountPicker } = useBulkActions();
+  const manageAccountsRow =
+    manageInLayouts && bulkSettings.enabled ? (
+      <MenuRow
+        icon={Users}
+        label="Manage sub-accounts"
+        note="Apply a layout to many at once"
+        onSelect={() => {
+          onClose();
+          openAccountPicker();
+        }}
+      />
+    ) : null;
   const {
     templateDeleteMode,
     templateMenuShape: menuShape,
@@ -1010,6 +1032,7 @@ export function EditMoreMenu({
               branch
             />
           ) : null}
+          {manageAccountsRow}
           {templateConflict === "resolve" && divergence ? (
             /*
               The one per-account errand that has nowhere else to go once the ⋯
@@ -1104,6 +1127,7 @@ export function EditMoreMenu({
           onSelect={() => setView("apply")}
           branch
         />
+        {manageAccountsRow}
         {/*
           The rule only earns its place when there is something under it — with
           both axes off it would close a section that is not there.

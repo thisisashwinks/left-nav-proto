@@ -357,7 +357,7 @@ export function WordmarkWithName({ src, name, alt, flag = false }: { src: string
     };
   }, [layout, src, name]);
   const label = (
-    <span className="max-w-full min-w-0 truncate text-[15px] leading-[20px] font-semibold text-nav-fg" title={name}>
+    <span data-nav-name="" className="max-w-full min-w-0 truncate text-[15px] leading-[20px] font-semibold text-nav-fg" title={name}>
       {name}
     </span>
   );
@@ -486,7 +486,7 @@ export function BrandMark({
         )
       ) : null}
       {/* Agency and sub-account names: 15px semibold (Nov 26, 2026). */}
-      <span className="truncate text-[15px] leading-[20px] font-semibold text-nav-fg">
+      <span data-nav-name="" className="truncate text-[15px] leading-[20px] font-semibold text-nav-fg">
         {account.name}
       </span>
     </span>

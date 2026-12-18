@@ -613,6 +613,7 @@ function BlockHeading({
           {...fadeProps(collapsed)}
           type="button"
           onClick={action.onClick}
+          data-nav-viewall=""
           className={cn(PINNED_LINK, "w-full justify-between")}
         >
           {/* 12px here, a step up from the link's 11. Ashwin, Dec 14. */}
@@ -666,6 +667,7 @@ function BlockHeading({
           {...fadeProps(collapsed)}
           type="button"
           onClick={action.onClick}
+          data-nav-viewall=""
           className={PINNED_LINK}
         >
           {/*
@@ -1352,7 +1354,7 @@ function MergedItemRow({
           ) : null)}
         </span>
         <span {...fadeProps(collapsed)} className="flex min-w-0 flex-col">
-          <span className="truncate text-[length:var(--t-nav-font,14px)] leading-[18px] text-nav-fg">
+          <span data-nav-label="" className="truncate text-[length:var(--t-nav-font,14px)] leading-[18px] text-nav-fg">
             {row.label}
           </span>
           {row.detail ? (

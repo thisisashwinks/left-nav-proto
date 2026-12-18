@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Geist_Mono } from "next/font/google";
+import { Inter, Geist, Geist_Mono } from "next/font/google";
 import { Announcer } from "@/components/a11y/announcer";
 import { BrandProvider } from "@/components/accounts/brand-store";
 import { BrandingApplier } from "@/components/branding/branding-applier";
@@ -14,12 +14,25 @@ import { ThemeProvider } from "@/components/theme/theme-provider";
 import { DarkModeApplier } from "@/components/theme/dark-mode-applier";
 import { TuningPanel } from "@/components/tuning/tuning-panel";
 import { TuningProvider } from "@/components/tuning/tuning-provider";
+import { ProposedChangesProvider } from "@/components/proposed/proposed-changes";
+import "@/components/proposed/proposed-changes.css";
+import "@/components/proposed/proposed-visual.css";
+import "@/components/proposed/proposed-rail.css";
+import "@/components/proposed/proposed-flyout.css";
+import "@/components/proposed/proposed-agency.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DEFAULT_THEME } from "@/design/theme";
 import "./globals.css";
 
 const inter = Inter({
   variable: "--font-inter",
+  subsets: ["latin"],
+});
+
+// Varun's "Modern" type preset (proposed changes). Only worn under
+// html[data-px-type="modern"].
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
 });
 
@@ -47,7 +60,7 @@ export default function RootLayout({
       data-app-theme={DEFAULT_THEME.appTheme}
       data-tint={DEFAULT_THEME.tint}
       data-nav-dark={DEFAULT_THEME.navDarkTone}
-      className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${geist.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex h-dvh flex-col overflow-hidden bg-app text-app-fg">
         {/*
@@ -63,6 +76,7 @@ export default function RootLayout({
         <Announcer />
         <ThemeProvider>
           <TuningProvider>
+          <ProposedChangesProvider>
             {/*
               Plans OUTSIDE the layout store, not inside it.
 
@@ -91,6 +105,7 @@ export default function RootLayout({
                 </BrandProvider>
               </NavLayoutProvider>
             </NavProfilesProvider>
+          </ProposedChangesProvider>
           </TuningProvider>
         </ThemeProvider>
       </body>

@@ -85,6 +85,7 @@ export function BulkModal({
   onClose,
   onCompleted,
   onOpenHistory,
+  onBack,
 }: {
   /** The ticked rows, in table order. Never empty — the toolbar gates on it. */
   accounts: readonly Account[];
@@ -103,6 +104,12 @@ export function BulkModal({
    */
   onCompleted?: () => void;
   onOpenHistory: () => void;
+  /**
+   * A step before this modal's first one, owned by the caller — the proposed
+   * "Select sub-accounts" step. When set, the first step draws Back and it
+   * calls this. The rail never passes it, so its entry is unchanged.
+   */
+  onBack?: () => void;
 }) {
   /*
    * The selection, editable from inside the review.
@@ -400,10 +407,14 @@ export function BulkModal({
             navigation, where the eye already goes to find out where it is, and
             the footer is left saying one thing: continue, or stop.
           */}
-          {backTo() ? (
+          {backTo() || (onBack && !ran && step !== "applying" && step !== "done") ? (
             <button
               type="button"
-              onClick={() => setStep(backTo()!)}
+              onClick={() => {
+                const prev = backTo();
+                if (prev) setStep(prev);
+                else onBack?.();
+              }}
               aria-label="Back"
               title="Back"
               className="motion-tap -mt-[1px] flex size-[24px] shrink-0 items-center justify-center rounded-[6px] text-pg-muted hover:bg-pg-row-border hover:text-pg-heading"

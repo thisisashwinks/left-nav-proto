@@ -98,6 +98,7 @@ import { lastInputWasPointer, trapTab } from "./tab-trap";
 import { SelectStripRow } from "./select-strip";
 import { useFlipRows } from "@/lib/use-flip-rows";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
+import { useProposed } from "@/components/proposed/proposed-changes";
 import type { AccountsSession } from "./use-accounts";
 
 /** The rail's widths — the shell adds the live one to panel offsets. */
@@ -645,6 +646,8 @@ function RailTools({
    * which is the one thing React cannot survive.
    */
   const underlined = useTheme().effective.railSearchField === "underline";
+  // Proposed changes (9): no "Manage sub-accounts" button; the field takes its width.
+  const hideManage = useProposed().hideManageButton;
 
   if (!expanded && !collapsedSearch && spot !== "underAgency") return null;
 
@@ -948,8 +951,9 @@ function RailTools({
    * Wrapped only when it is a glyph: with the word on it, a pill repeating
    * that word would be a label for a label.
    */
+  // Hidden only as the way IN: once picking (entered from edit mode), it is Cancel.
   const ctaSlot =
-    ctaShape === "icon" && !picking ? (
+    hideManage && !picking ? null : ctaShape === "icon" && !picking ? (
       <RailTooltip label={MANAGE_ACCOUNTS_LABEL} placement="above">
         {ctaBtn}
       </RailTooltip>
@@ -5979,8 +5983,15 @@ function RailRow({
    * one tile you can already find. Only the MARK changes either way; the button
    * around it keeps its padding, so every tap target is the size it always was.
    */
-  const size =
-    markSize ??
+  /*
+   * Proposed changes (9): every strip mark is a full-colour 24px rounded
+   * square in a 36px button. Not the directory (`listShape`), which keeps its
+   * own 20px rows. CSS half in proposed-rail.css, keyed on the data-px hooks.
+   */
+  const pxRail = useProposed().railAvatars && !listShape;
+  const size = pxRail
+    ? RAIL_TILE_SIZE
+    : markSize ??
     (effective.railSizing === "uniform"
       ? RAIL_TILE_SIZE
       : selected
@@ -6340,6 +6351,14 @@ function RailRow({
           aria-current={selected && tick === undefined ? "true" : undefined}
           // The agency's square mark (Nov 24): its selection is square too.
           {...(squareMark ? { "data-rail-square": "" } : {})}
+          // Proposed changes (9): hooks for proposed-rail.css, compact strip only.
+          {...(pxRail && !expanded
+            ? {
+                "data-px-tile": "",
+                ...(selected ? { "data-px-current": "" } : {}),
+                ...(coverMark ? { "data-px-agency": "" } : {}),
+              }
+            : {})}
           {...(tick === undefined
             ? {}
             : { role: "checkbox", "aria-checked": tick })}
@@ -6576,12 +6595,14 @@ function RailRow({
                 "ring-[1.5px] ring-nav-rail-border ring-offset-2 ring-offset-[var(--rail-fill,var(--nav-rail-bg))]",
               ring && (squareMark ? "rounded-[6px]" : "rounded-full"),
               effective.railTileColour === "active-only" &&
+                !pxRail &&
                 !selected &&
                 !listShape &&
                 !spotlit &&
                 "grayscale group-hover/rail-row:grayscale-0",
               // The outline reading of the same rule. See `.rail-tile-outline`.
               effective.railTileColour === "outline" &&
+                !pxRail &&
                 !selected &&
                 !listShape &&
                 !spotlit &&
@@ -6623,7 +6644,7 @@ function RailRow({
                     initials: account.logo.initials ?? initialsFor(account.name),
                     // Grey under `initials`, the account's own hue under
                     // `tinted`. See RAIL_AVATARS.
-                    tint: railAvatars === "tinted",
+                    tint: railAvatars === "tinted" || pxRail,
                   })}
               size={size}
               /*
@@ -6636,6 +6657,13 @@ function RailRow({
                 its own width. Ashwin, Oct 16.
               */
               radius={
+                // Proposed changes (9): sub-accounts stay circles, as in the
+                // expanded rail; the agency keeps a 6px square (Ashwin, Dec 18).
+                pxRail
+                  ? squareMark
+                    ? 6
+                    : 999
+                  :
                 // An uploaded sub-account icon fills a circle (Nov 24); the
                 // agency's mark stays square (Ashwin, Nov 24).
                 account.logoUploaded && !squareMark

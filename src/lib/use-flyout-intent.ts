@@ -45,10 +45,24 @@ export function useFlyoutIntent(
    * is held rather than stuck.
    */
   hold = false,
+  /**
+   * How long the FIRST panel (opened over nothing) waits before appearing.
+   * 0 — the default, and the main URL — opens it on the pointer's arrival.
+   * Varun's hover timings (proposed change 10) pass 120.
+   */
+  openDelayMs = 0,
 ): FlyoutIntent {
   const [pinnedId, setPinnedId] = React.useState<string | null>(null);
   const [hoveredId, setHoveredId] = React.useState<string | null>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The pending first open under `openDelayMs`. */
+  const openTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelOpen = React.useCallback(() => {
+    if (openTimer.current !== null) {
+      clearTimeout(openTimer.current);
+      openTimer.current = null;
+    }
+  }, []);
   /*
    * The dwell that protects a diagonal, shared with the L3 cascade.
    *
@@ -89,6 +103,7 @@ export function useFlyoutIntent(
   React.useEffect(() => {
     return () => {
       if (timer.current !== null) clearTimeout(timer.current);
+      if (openTimer.current !== null) clearTimeout(openTimer.current);
       cancelPending();
     };
   }, [cancelPending]);
@@ -99,6 +114,7 @@ export function useFlyoutIntent(
         clearTimeout(timer.current);
         timer.current = null;
       }
+      cancelOpen();
       /*
        * With a panel already showing, no sibling steals it instantly — every
        * switch waits out a dwell, so sweeping the list doesn't strobe a panel
@@ -112,19 +128,28 @@ export function useFlyoutIntent(
         return;
       }
       cancelPending();
+      if (openDelayMs > 0 && showing === null) {
+        openTimer.current = setTimeout(() => {
+          openTimer.current = null;
+          setHoveredId(id);
+        }, openDelayMs);
+        return;
+      }
       setHoveredId(id);
     },
-    [cancelPending, deferSwitch],
+    [cancelPending, cancelOpen, deferSwitch, openDelayMs],
   );
 
   const scheduleClear = React.useCallback(() => {
     cancelClear();
+    // Leaving before a delayed first open lands means it never opens.
+    cancelOpen();
     if (hold) return;
     timer.current = setTimeout(() => {
       timer.current = null;
       setHoveredId(null);
     }, clearDelayMs);
-  }, [cancelClear, clearDelayMs, hold]);
+  }, [cancelClear, cancelOpen, clearDelayMs, hold]);
 
   React.useEffect(() => {
     // A pending switch must not outlive the panel it was deferring to.
@@ -162,12 +187,13 @@ export function useFlyoutIntent(
   const togglePin = React.useCallback(
     (id: string) => {
       cancelClear();
+      cancelOpen();
       const closing = pinnedId === id && pinnedBy.current === "click";
       pinnedBy.current = "click";
       setPinnedId(closing ? null : id);
       setHoveredId(closing ? null : id);
     },
-    [cancelClear, pinnedId],
+    [cancelClear, cancelOpen, pinnedId],
   );
 
   /**
@@ -193,10 +219,11 @@ export function useFlyoutIntent(
 
   const close = React.useCallback(() => {
     cancelClear();
+    cancelOpen();
     pinnedBy.current = "click";
     setPinnedId(null);
     setHoveredId(null);
-  }, [cancelClear]);
+  }, [cancelClear, cancelOpen]);
 
   return {
     activeId: hoveredId ?? pinnedId,

@@ -1,0 +1,19 @@
+/* Proposed changes (agency). Varun nav proposal, Dec 9 2026. Gate every rule on html[data-px-*] or a component prop; never change the main URL. */
+
+/*
+ * B. Sub-accounts flyout (and Settings, where its rows can move to).
+ * The panel is found by its aria-label, which is the bucket's title.
+ * Section headings: uppercase 11px 600, .05em, zinc-600.
+ * Row labels wrap instead of truncating, so "Domain purchase" reads in full.
+ */
+html[data-px-agency-sub-flyout] #nav-flyout-panel:is([aria-label="Sub-accounts"], [aria-label="Settings"]) span.uppercase {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #52525b;
+}
+html[data-px-agency-sub-flyout] #nav-flyout-panel:is([aria-label="Sub-accounts"], [aria-label="Settings"]) [data-fly-row] span.truncate {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}

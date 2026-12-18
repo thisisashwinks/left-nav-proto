@@ -473,6 +473,8 @@ export function NavItemRow({
       // The full name on hover once the row has cut it — the nav's own rows
       // truncate too, and a renamed one can be longer than the column.
       ref={labelRef}
+      // Proposed changes (proposed-visual.css): the row's label.
+      data-nav-label=""
       className={cn(
         "truncate text-[length:var(--t-nav-font,14px)] leading-[normal]",
         // Agency Settings: the wrapper takes flex-1 instead, so the logo warning hugs the text (Dec 3, 2026).
@@ -736,6 +738,8 @@ export function NavItemRow({
         type="button"
         // Advanced item colors (Dec 3, 2026) target rows by this. See branding.css.
         data-nav-row=""
+        // Proposed changes (proposed-visual.css): here / trail, for the active-state fill.
+        {...(marking ? { "data-nav-mark": marking } : {})}
         /*
           A row below another row has no tile in the bar — the strip only
           ever drew L1 — so it leaves whole, glyph and all, and keeps its

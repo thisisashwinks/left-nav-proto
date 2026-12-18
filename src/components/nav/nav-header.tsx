@@ -411,7 +411,7 @@ export function NavHeader({
                   radius={999}
                 />
                 {agencyPlateName ? (
-                  <span className="min-w-0 truncate text-[15px] leading-[20px] font-semibold text-nav-fg">
+                  <span data-nav-name="" className="min-w-0 truncate text-[15px] leading-[20px] font-semibold text-nav-fg">
                     {agencyPlate.name}
                   </span>
                 ) : null}

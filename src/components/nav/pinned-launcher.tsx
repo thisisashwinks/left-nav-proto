@@ -2918,7 +2918,7 @@ function DirectoryTree({
    * answers to them.
    */
   const { l3Disclosure, flyoutTrigger } = useTheme().effective;
-  const inline = (disclosure ?? l3Disclosure) === "inline";
+  const inline = (disclosure ?? l3Disclosure) !== "panel"; // "sections" (proposed) reads as inline here
   const [openGroup, setOpenGroup] = React.useState<string | null>(null);
   /*
    * The same dwell every other panel-to-the-right in this nav uses.

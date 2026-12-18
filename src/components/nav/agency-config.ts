@@ -20,6 +20,7 @@ import {
   Handshake,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   Lightbulb,
   Link2,
   type LucideIcon,
@@ -50,6 +51,7 @@ import {
   NEW_BADGE,
   type FlyoutBadge,
   type FlyoutConfig,
+  type FlyoutEntry,
 } from "@/components/flyout/types";
 import type { NavEntry, NavItem } from "./types";
 
@@ -108,6 +110,17 @@ export interface AgencyBucket {
   description?: string;
   /** Empty for the four buckets that are destinations rather than panels. */
   children: AgencyChild[];
+  /**
+   * Headings inside the panel (proposed changes only). Each names children by
+   * id; those rows draw under the heading, after the unsectioned rows. The
+   * rows stay in `children`, so the places index and breadcrumb are unchanged.
+   */
+  sections?: { id: string; label: string; childIds: readonly string[] }[];
+  /**
+   * L2 rows whose L3 draws as an always-open section (proposed changes only):
+   * the L2's label becomes a heading and its L3 pages are listed under it.
+   */
+  openL3?: readonly string[];
 }
 
 export interface AgencyL3 {
@@ -373,11 +386,7 @@ export const agencyL3Id = (parentId: string, label: string) =>
  * One list owns the mapping now; a panel is a projection of it.
  */
 export function panelFor(bucket: AgencyBucket, id = bucket.id): FlyoutConfig {
-  return {
-    id,
-    title: bucket.label,
-    variant: "product",
-    entries: bucket.children.map((c) => ({
+  const entries = bucket.children.map((c): FlyoutEntry => ({
           kind: "item",
           item: {
             id: c.id,
@@ -408,8 +417,49 @@ export function panelFor(bucket: AgencyBucket, id = bucket.id): FlyoutConfig {
                 }
               : {}),
       },
-    })),
-  };
+    }));
+  if (!bucket.sections?.length && !bucket.openL3?.length) {
+    return { id, title: bucket.label, variant: "product", entries };
+  }
+
+  /*
+   * Proposed changes only: headings in the panel. Rows that sit under a
+   * heading move after the plain rows, so a heading never appears to own the
+   * rows that follow it by accident.
+   */
+  const byId = new Map(bucket.children.map((c, i) => [c.id, entries[i]!]));
+  const sectioned = new Set([
+    ...(bucket.sections ?? []).flatMap((s) => s.childIds),
+    ...(bucket.openL3 ?? []),
+  ]);
+  const out: FlyoutEntry[] = entries.filter(
+    (e) => e.kind === "item" && !sectioned.has(e.item.id),
+  );
+  for (const childId of bucket.openL3 ?? []) {
+    const c = bucket.children.find((x) => x.id === childId);
+    if (!c?.l3) continue;
+    out.push({ kind: "label", id: `${c.id}-section`, text: c.label });
+    for (const x of c.l3) {
+      out.push({
+        kind: "item",
+        item: {
+          id: agencyL3Id(c.id, x.label),
+          label: x.label,
+          icon: x.icon,
+          ...(x.badge ? { badge: x.badge } : {}),
+        },
+      });
+    }
+  }
+  for (const section of bucket.sections ?? []) {
+    const rows = section.childIds.flatMap((cid) => {
+      const e = byId.get(cid);
+      return e ? [e] : [];
+    });
+    if (rows.length === 0) continue;
+    out.push({ kind: "label", id: section.id, text: section.label }, ...rows);
+  }
+  return { id, title: bucket.label, variant: "product", entries: out };
 }
 
 export const agencyFlyouts: Record<string, FlyoutConfig> = Object.fromEntries(
@@ -445,9 +495,12 @@ export interface AgencyPlace {
   tabs: readonly string[];
 }
 
-export const agencyPlaces: Record<string, AgencyPlace> = (() => {
+function placesFor(
+  buckets: readonly AgencyBucket[],
+  settings: AgencyBucket,
+): Record<string, AgencyPlace> {
   const out: Record<string, AgencyPlace> = {};
-  for (const bucket of [...agencyBuckets, agencySettingsBucket]) {
+  for (const bucket of [...buckets, settings]) {
     out[bucket.id] = {
       label: bucket.label,
       icon: bucket.icon,
@@ -477,7 +530,12 @@ export const agencyPlaces: Record<string, AgencyPlace> = (() => {
     }
   }
   return out;
-})();
+}
+
+export const agencyPlaces: Record<string, AgencyPlace> = placesFor(
+  agencyBuckets,
+  agencySettingsBucket,
+);
 
 /** How the agency has edited its own tree. Everything is optional. */
 export interface AgencyOverrides {
@@ -487,6 +545,8 @@ export interface AgencyOverrides {
   hidden?: readonly string[];
   /** Editing shows hidden rows, faded, so they can be brought back. */
   showHidden?: boolean;
+  /** The tree to draw. Defaults to the shipped one; see `agencyConfigFor`. */
+  buckets?: readonly AgencyBucket[];
 }
 
 /**
@@ -498,10 +558,18 @@ export interface AgencyOverrides {
  * source of truth.
  */
 export function agencyEntriesFor(o: AgencyOverrides = {}): NavEntry[] {
-  const byId = new Map(agencyBuckets.map((b) => [b.id, b]));
+  const buckets = o.buckets ?? agencyBuckets;
+  const byId = new Map(buckets.map((b) => [b.id, b]));
   const ordered = o.order
-    ? o.order.map((id) => byId.get(id)).filter((b): b is AgencyBucket => !!b)
-    : agencyBuckets;
+    ? [
+        ...o.order.map((id) => byId.get(id)).filter((b): b is AgencyBucket => !!b),
+        // A bucket the saved order predates (Custom apps, proposed changes)
+        // goes last rather than vanishing.
+        ...buckets.filter(
+          (b) => !agencyBuckets.includes(b) && !o.order!.includes(b.id),
+        ),
+      ]
+    : buckets;
 
   return ordered
     .filter((b) => o.showHidden || !o.hidden?.includes(b.id))
@@ -533,3 +601,134 @@ export const agencyPinnedSeed: string[] = [
   "agency-ask-ai",
   "agency-saas-configurator",
 ];
+
+/* ------------------------------------------------------------------------ */
+/* Proposed changes A–C (Varun's agency nav notes, Dec 9 2026).              */
+/* ------------------------------------------------------------------------ */
+
+/** The agency switches from `useProposed()`. All off is the shipped tree. */
+export interface AgencyProposedOptions {
+  /** A. Custom/niche app links grouped under one "Custom apps" flyout. */
+  customApps?: boolean;
+  /** B. Sub-accounts: Workflow settings as an open section, full labels. */
+  subAccountsFlyout?: boolean;
+  /** C. What moves into Settings ▸ Sub-account defaults. */
+  defaultsMove?: "off" | "launchpad" | "all";
+}
+
+export interface AgencyConfig {
+  buckets: AgencyBucket[];
+  settingsBucket: AgencyBucket;
+  flyouts: Record<string, FlyoutConfig>;
+  places: Record<string, AgencyPlace>;
+}
+
+/**
+ * Sample custom menu links (A). Production piles these up as loose rows at the
+ * bottom of the agency sidebar; the shipped demo data has none, so they exist
+ * only while the switch is on.
+ */
+export const AGENCY_CUSTOM_APPS_ID = "agency-custom-apps";
+const agencyCustomAppsBucket: AgencyBucket = {
+  id: AGENCY_CUSTOM_APPS_ID,
+  label: "Custom apps",
+  icon: LayoutGrid,
+  description: "Links you added to the nav for your own tools.",
+  children: [
+    child("agency-custom-niche-login", "Niche apps login flow", Link2, "Custom menu link."),
+    child("agency-custom-salon", "Salon", Link2, "Custom menu link."),
+    child("agency-custom-gym", "Gym niche app", Link2, "Custom menu link."),
+    child("agency-custom-home-services", "Home services", Link2, "Custom menu link."),
+    child("agency-custom-wavv-admin", "WAVV admin", Link2, "Custom menu link."),
+    child("agency-custom-message-hub", "Message hub", Link2, "Custom menu link."),
+  ],
+};
+
+const SUB_ACCOUNT_DEFAULTS_MOVES = {
+  off: [],
+  launchpad: ["agency-launchpad-settings"],
+  all: [
+    "agency-launchpad-settings",
+    "agency-workflow-settings",
+    "agency-domain-purchase",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+const SHIPPED: AgencyConfig = {
+  buckets: agencyBuckets,
+  settingsBucket: agencySettingsBucket,
+  flyouts: agencyFlyouts,
+  places: agencyPlaces,
+};
+
+const configCache = new Map<string, AgencyConfig>();
+
+/**
+ * The agency tree with the proposed switches applied.
+ *
+ * Cached per combination, so the flyouts keep their identity across renders
+ * (the shell compares panels by identity). All off returns the module
+ * constants themselves: the main URL draws exactly what it always has.
+ * Moved rows keep their ids, so they open the same pages.
+ */
+export function agencyConfigFor(o: AgencyProposedOptions = {}): AgencyConfig {
+  const move = o.defaultsMove ?? "off";
+  const key = `${!!o.customApps}|${!!o.subAccountsFlyout}|${move}`;
+  if (key === "false|false|off") return SHIPPED;
+  const hit = configCache.get(key);
+  if (hit) return hit;
+
+  const moved: readonly string[] = SUB_ACCOUNT_DEFAULTS_MOVES[move];
+  const subAccounts = agencyBuckets.find((b) => b.id === "agency-sub-accounts")!;
+
+  const buckets = agencyBuckets.map((b): AgencyBucket => {
+    if (b !== subAccounts) return b;
+    const children = b.children.filter((c) => !moved.includes(c.id));
+    return {
+      ...b,
+      children,
+      ...(o.subAccountsFlyout && children.some((c) => c.id === "agency-workflow-settings")
+        ? { openL3: ["agency-workflow-settings"] }
+        : {}),
+    };
+  });
+  if (o.customApps) buckets.push(agencyCustomAppsBucket);
+
+  const movedChildren = moved.flatMap((id) => {
+    const c = subAccounts.children.find((x) => x.id === id);
+    return c ? [c] : [];
+  });
+  const settingsBucket: AgencyBucket =
+    movedChildren.length === 0
+      ? agencySettingsBucket
+      : {
+          ...agencySettingsBucket,
+          children: [...agencySettingsBucket.children, ...movedChildren],
+          sections: [
+            {
+              id: "agency-settings-sub-account-defaults",
+              label: "Sub-account defaults",
+              childIds: movedChildren.map((c) => c.id),
+            },
+          ],
+        };
+
+  const flyouts = Object.fromEntries(
+    buckets
+      .filter((bucket) => bucket.children.length > 0)
+      .map((bucket): [string, FlyoutConfig] => [
+        bucket.id,
+        // Untouched buckets reuse the shipped panel, identity and all.
+        agencyBuckets.includes(bucket) ? agencyFlyouts[bucket.id]! : panelFor(bucket),
+      ]),
+  );
+
+  const config: AgencyConfig = {
+    buckets,
+    settingsBucket,
+    flyouts,
+    places: placesFor(buckets, settingsBucket),
+  };
+  configCache.set(key, config);
+  return config;
+}

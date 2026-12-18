@@ -479,6 +479,13 @@ interface FlyoutRowProps {
   childEdit?: FlyoutChildEdit;
   /** Present when L3 lives in a dropdown beside the panel. */
   cascade?: FlyoutCascadeApi;
+  /**
+   * L3_DISCLOSURES "sections" (Varun, Dec 9 2026): a parent is a small
+   * uppercase heading that still links to its own page, its children always
+   * listed under it, un-indented, with no toggle. Read-only only — edit mode
+   * keeps the inline disclosure, whose controls the heading has no room for.
+   */
+  sections?: boolean;
 }
 
 /**
@@ -525,6 +532,7 @@ export function FlyoutRow({
   edit,
   childEdit,
   cascade,
+  sections = false,
 }: FlyoutRowProps) {
   const v = VARIANT[variant];
   const Icon = item.icon;
@@ -608,9 +616,21 @@ export function FlyoutRow({
    * have given a chevron to every leaf product in the list, including the
    * ones that never had pages to lose.
    */
+  /*
+   * Sections mode: a parent whose only child is itself has nothing to head,
+   * so it is drawn as the plain row it really is. See `sections`.
+   */
+  const sectionsOn = sections && !edit;
+  const onlyChild =
+    item.children?.length === 1 ? item.children[0] : undefined;
+  const selfOnly =
+    sectionsOn &&
+    onlyChild !== undefined &&
+    (onlyChild.id === item.id || onlyChild.label === item.label);
   const hasChildren =
     ((item.children?.length ?? 0) > 0 || emptiedParent) &&
-    (tabsInNav || !item.tabs);
+    (tabsInNav || !item.tabs) &&
+    !selfOnly;
   const [inlineOpen, setInlineOpen] = React.useState(defaultOpen || autoOpen);
   /*
    * Two sources for one flag.
@@ -697,7 +717,7 @@ export function FlyoutRow({
    */
   const onRowClick = () => {
     if (!hasChildren) {
-      onSelect?.(item.id);
+      onSelect?.(selfOnly && onlyChild ? onlyChild.id : item.id);
       return;
     }
     if (cascade) {
@@ -728,6 +748,9 @@ export function FlyoutRow({
   const iconBox = (
     <NewDotIcon on={itemCarriesNew(item, tabsInNav)}>
       <div
+        // Hook for the proposed flyout polish (proposed-flyout.css). Not the AI
+        // sparkle, which wears its own ink.
+        {...(item.ai ? {} : { "data-px-fly-icon": "" })}
         className={cn(
           "flex shrink-0 items-center justify-center",
           // The icon leans in a touch on hover — enough to feel responsive
@@ -1209,6 +1232,44 @@ export function FlyoutRow({
 
   if (!hasChildren) return withTrailing(row);
 
+  /*
+   * Sections: the parent as a heading over an always-open list. Still a link
+   * to its own page; no icon, no chevron, no toggle. 14px above, 2px when it
+   * opens the panel. Ink is the nav's tokens here; the exact light-nav greys
+   * are in proposed-flyout.css on `data-px-section-head`.
+   */
+  if (sectionsOn) {
+    return (
+      <div className="relative w-full shrink-0" data-px-section="">
+        <button
+          type="button"
+          data-fly-row=""
+          data-px-section-head=""
+          aria-current={active ? "true" : undefined}
+          onClick={() => onSelect?.(item.id)}
+          style={rowStyle}
+          className={cn(
+            "motion-row-in flex h-[24px] w-full shrink-0 items-center rounded-[var(--t-nav-radius,7px)] px-[9px] text-left",
+            "text-[11px] leading-[16px] font-semibold tracking-[0.05em] uppercase",
+            "text-nav-fg-muted hover:text-nav-fg",
+            rowIndex === 0 ? "mt-[2px]" : "mt-[14px]",
+          )}
+        >
+          <span className="min-w-0 truncate">{item.label}</span>
+        </button>
+        <FlyoutChildRows
+          nodes={item.children ?? []}
+          depth={0}
+          parentId={item.id}
+          activeId={activeId}
+          onSelect={onSelect}
+          tabsInNav={tabsInNav}
+          flat
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       ref={rowRef}
@@ -1363,10 +1424,13 @@ export function FlyoutChildRows({
   edit,
   parentId,
   cascade,
+  flat = false,
 }: {
   nodes: readonly FlyoutChildItem[];
   depth: number;
   cascade?: FlyoutCascadeApi;
+  /** Sections mode: listed under a heading, so no indent. See `sections`. */
+  flat?: boolean;
   /**
    * The row the page behind the panel is currently on.
    *
@@ -1412,8 +1476,10 @@ export function FlyoutChildRows({
           centre: 25px of space on the left against 6px on the right, in a
           floating box whose padding is supposed to be even.
         */
-        cascade ? "mt-0 ml-0 pl-0" : "mt-[2px]",
-        !cascade && (depth === 0 ? "ml-[19px] pl-[14px]" : "ml-[9px] pl-[12px]"),
+        cascade || flat ? "mt-0 ml-0 pl-0" : "mt-[2px]",
+        !cascade &&
+          !flat &&
+          (depth === 0 ? "ml-[19px] pl-[14px]" : "ml-[9px] pl-[12px]"),
       )}
     >
       {/*

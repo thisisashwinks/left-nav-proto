@@ -1,0 +1,58 @@
+/* Proposed changes (flyout). Varun nav proposal, Dec 9 2026. Gate every rule on html[data-px-*] or a component prop; never change the main URL. */
+
+/*
+ * 11. Flyout polish. Colours only on the default light nav: no accent tint,
+ * no agency branding, and a light nav theme. Dark and branded navs keep their
+ * own tokens. The stroke weight is theme-neutral, so it applies everywhere.
+ */
+html[data-px-flyout-polish][data-tint="off"]:not([data-branding="on"])
+  #nav-flyout-panel[data-nav-theme="light"] {
+  background: #ffffff !important;
+  box-shadow:
+    1px 0 0 rgba(24, 24, 27, 0.08),
+    8px 0 24px -12px rgba(24, 24, 27, 0.18) !important;
+}
+
+html[data-px-flyout-polish][data-tint="off"]:not([data-branding="on"])
+  #nav-flyout-panel[data-nav-theme="light"]
+  [data-px-fly-title] {
+  color: #09090b;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+html[data-px-flyout-polish][data-tint="off"]:not([data-branding="on"])
+  #nav-flyout-panel[data-nav-theme="light"]
+  .group:not([aria-current="true"])
+  [data-px-fly-icon] {
+  color: #a1a1aa;
+}
+
+html[data-px-flyout-polish][data-tint="off"]:not([data-branding="on"])
+  #nav-flyout-panel[data-nav-theme="light"]
+  .group:not([aria-current="true"]):hover
+  [data-px-fly-icon] {
+  color: #71717a;
+}
+
+html[data-px-flyout-polish] #nav-flyout-panel [data-px-fly-icon] svg {
+  stroke-width: 1.5px;
+}
+
+/*
+ * Always-open sections (l3Disclosure "sections"). The heading's ink, on the
+ * default light nav only; elsewhere it keeps the nav's muted/full tokens set
+ * in flyout-row.tsx. Gated on the component rendering the hook at all, which
+ * only happens under that disclosure.
+ */
+html[data-tint="off"]:not([data-branding="on"])
+  [data-nav-theme="light"]
+  [data-px-section-head] {
+  color: #52525b;
+}
+
+html[data-tint="off"]:not([data-branding="on"])
+  [data-nav-theme="light"]
+  [data-px-section-head]:hover {
+  color: #09090b;
+}

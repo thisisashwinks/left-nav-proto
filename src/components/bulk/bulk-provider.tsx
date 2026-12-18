@@ -19,6 +19,7 @@ import {
   type BulkSettings,
   type FeatureAction,
 } from "./bulk-config";
+import { SelectAccountsFlow } from "@/components/proposed/select-accounts-step";
 
 /**
  * The bulk-actions store: the prototype's switches for this flow, the runs that
@@ -179,6 +180,14 @@ interface BulkValue {
     accountIds: readonly string[];
     accountNames: readonly string[];
   }) => BulkRun;
+
+  /**
+   * Proposed changes (9, Ashwin): opens the bulk modal at its "Select
+   * sub-accounts" step, for the More menu's "Manage sub-accounts" row. Held
+   * here rather than by the menu because the menu unmounts as the row is
+   * picked. The rail's own entry never comes through here.
+   */
+  openAccountPicker: () => void;
 }
 
 const BulkContext = React.createContext<BulkValue | null>(null);
@@ -196,6 +205,8 @@ export function BulkActionsProvider({ children }: { children: React.ReactNode })
   const [history, setHistory] = React.useState<readonly BulkRun[]>([]);
   const [notice, setNotice] = React.useState<BulkRun | null>(null);
   const seq = React.useRef(0);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const openAccountPicker = React.useCallback(() => setPickerOpen(true), []);
   const { applyToAccounts, profileFor } = useNavLayout();
   const { patchFor, link, unlink, linkFor, linkedIdFor, templates, strict } =
     useNavTemplates();
@@ -682,6 +693,7 @@ export function BulkActionsProvider({ children }: { children: React.ReactNode })
       templateImpact,
       applyTemplate,
       applyFeatures,
+      openAccountPicker,
     }),
     [
       settings,
@@ -698,10 +710,18 @@ export function BulkActionsProvider({ children }: { children: React.ReactNode })
       templateImpact,
       applyTemplate,
       applyFeatures,
+      openAccountPicker,
     ],
   );
 
-  return <BulkContext value={value}>{children}</BulkContext>;
+  return (
+    <BulkContext value={value}>
+      {children}
+      {pickerOpen ? (
+        <SelectAccountsFlow onClose={() => setPickerOpen(false)} />
+      ) : null}
+    </BulkContext>
+  );
 }
 
 /**

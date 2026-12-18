@@ -69,6 +69,9 @@ import type {
   ChildHit,
 } from "./catalogue-types";
 import { proposedCatalogue } from "./proposed-ia";
+// Varun's pages with no prototype screen (proposal 12). Indexed for lookup only,
+// never part of `allProducts`, so no account sees them unless his menus are on.
+import { varunCatalogue } from "@/components/proposed/varun-ia";
 import { FEATURED_PAGE_BY_ID } from "./featured-pages";
 // The shipped tree already agreed with these pages' headings; it reads the
 // shared names so it cannot quietly stop agreeing. See screen-names.ts.
@@ -640,7 +643,7 @@ export const allProducts: readonly CatalogueEntry[] = [
 ];
 
 const BY_ID = new Map<string, CatalogueEntry>(
-  allProducts.map((p) => [p.id, p]),
+  [...allProducts, ...varunCatalogue].map((p) => [p.id, p]),
 );
 
 /** Child id → the product that owns it, plus the ancestors above it. */
@@ -665,7 +668,7 @@ if (process.env.NODE_ENV !== "production") {
   // Both IAs share one index, so a duplicate id would silently shadow a product
   // in the launcher, the pins and the breadcrumbs. Prefixes (`suite-`, `ia-`)
   // are the convention; this is the proof.
-  const total = catalogue.length + proposedCatalogue.length;
+  const total = catalogue.length + proposedCatalogue.length + varunCatalogue.length;
   if (BY_ID.size !== total) {
     throw new Error(
       `Duplicate product id across the two catalogues: ${total - BY_ID.size} collision(s)`,

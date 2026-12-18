@@ -1751,7 +1751,7 @@ export function FlyoutPanel({
         )}
       >
         <div className="flex h-fit flex-1 items-center justify-between">
-          <h2 className={cn(PANEL_TITLE, "whitespace-nowrap")}>
+          <h2 data-px-fly-title="" className={cn(PANEL_TITLE, "whitespace-nowrap")}>
             {/*
               The panel's title is the ROW's name, and for one row that name
               is an axis — see APPS_ROW_LABELS. The config's own title is
@@ -1973,6 +1973,7 @@ export function FlyoutPanel({
             // id to mark one of its own.
             activeId={activeId}
             defaultOpen={soleExpandable}
+            sections={l3Disclosure === "sections"}
             rowIndex={Math.min(i, MAX_STAGGERED_ROWS)}
             {...(l3Disclosure === "panel"
               ? {

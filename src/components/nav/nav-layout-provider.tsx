@@ -5,6 +5,8 @@ import type { LucideIcon } from "lucide-react";
 import { INITIAL_ACCOUNT_ID } from "@/components/accounts/accounts-data";
 import { useTheme } from "@/components/theme/theme-provider";
 import { endThemeSession } from "@/components/branding/edit-session-theme";
+import { useProposed } from "@/components/proposed/proposed-changes";
+import { withVarunMenus } from "@/components/proposed/varun-menus";
 import { DEFAULT_THEME, type NavRecentsStart } from "@/design/theme";
 import { freshStart, navProfileFor, starterStart } from "./account-nav-profiles";
 import {
@@ -2190,5 +2192,24 @@ export function NavLayoutProvider({ children }: { children: React.ReactNode }) {
     pinLimit,
   ]);
 
-  return <NavLayoutContext value={value}>{children}</NavLayoutContext>;
+  /*
+   * Varun's menu set (proposal 12–15). The ONE switch point: everything that
+   * reads the sub-account tree reads it from here, so swapping `state` and
+   * `groups` in the value swaps the nav, the flyouts and the shell together.
+   * Off, the value passes through untouched. See varun-menus.ts.
+   */
+  const { varunMenus, varunRenames, varunSections, varunShortcuts } = useProposed();
+  const shown = React.useMemo(
+    () =>
+      varunMenus
+        ? withVarunMenus(value, {
+            renames: varunRenames,
+            sections: varunSections,
+            shortcuts: varunShortcuts,
+          })
+        : value,
+    [value, varunMenus, varunRenames, varunSections, varunShortcuts],
+  );
+
+  return <NavLayoutContext value={shown}>{children}</NavLayoutContext>;
 }

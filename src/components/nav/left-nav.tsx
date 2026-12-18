@@ -67,10 +67,11 @@ import { type EditBlock } from "@/components/nav/nav-profiles";
 import { PlanWall } from "./plan-wall";
 import {
   agencyBuckets,
+  agencyConfigFor,
   agencyEntriesFor,
-  agencyPlaces,
   agencySettings,
 } from "./agency-config";
+import { useProposed } from "@/components/proposed/proposed-changes";
 import { restaurantNavEntries } from "@/components/restaurant/restaurant-nav";
 import { CollapseToggle } from "./collapse-toggle";
 import {
@@ -995,6 +996,14 @@ export function LeftNav({
   );
   const layout = useNavLayout();
   const agencyLayout = useAgencyLayout();
+  // Proposed changes A–C. All off (main URL) is the shipped tree.
+  const proposed = useProposed();
+  const agencyCfg = agencyConfigFor({
+    customApps: proposed.agencyCustomApps,
+    subAccountsFlyout: proposed.agencySubAccountsFlyout,
+    defaultsMove: proposed.agencyDefaultsMove,
+  });
+  const agencyPlaces = agencyCfg.places;
   const templates = useNavTemplates();
   // The edit-mode palette changed the theme this session (branding, Nov 18):
   // that is something to save or discard, same as a moved row.
@@ -3384,6 +3393,7 @@ export function LeftNav({
           ? restaurantNavEntries
           : agencyScope
           ? agencyEntriesFor({
+              buckets: agencyCfg.buckets,
               order: agencyLayout.state.order,
               labels: agencyLayout.state.labels,
               // An override naming an icon that no longer exists resolves to
@@ -3417,6 +3427,7 @@ export function LeftNav({
     [
       agencyScope,
       agencyLayout.state,
+      agencyCfg,
       editing,
       state,
       groups,

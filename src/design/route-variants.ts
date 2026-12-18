@@ -132,6 +132,20 @@ export const ROUTE_THEMES: Record<string, Partial<ThemeState>> = {
   "/": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
   // Font picks (Dec 8, 2026): the main URL's look, with a font panel on top.
   "/fonts": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
+  /*
+   * Varun's nav proposal (Dec 9, 2026). The main URL's look, plus the four
+   * proposal changes that are existing axes. Everything else it turns on lives
+   * in ProposedChangesProvider. Ashwin, Dec 18.
+   */
+  "/proposed-changes": {
+    ...FEATURED_CARD_THEME,
+    navFeaturedSlot: "off",
+    navTourStyle: "off",
+    flyoutTrigger: "hover",
+    navWidthL1: 232,
+    navWidthL2: 288,
+    l3Disclosure: "sections",
+  },
   "/coachmarks": { navTourStyle: "flows" },
   "/tour": { navTourStyle: "flows" },
   // With the tours on but already closed, so Learn about new Sidebar shows.

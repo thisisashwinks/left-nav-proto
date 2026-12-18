@@ -1,0 +1,93 @@
+/* Proposed changes (rail). Varun nav proposal, Dec 9 2026. Gate every rule on html[data-px-*] or a component prop; never change the main URL. */
+
+/*
+ * 9. Rail avatars — the compact strip only.
+ *
+ * Hooks (account-rail.tsx, RailRow): [data-px-tile] on every compact account
+ * button while railAvatars is on, plus [data-px-current] on the account you are
+ * in and [data-px-agency] on the agency's own tile. The mark size (24), its 6px
+ * corner, full colour and the dropped greyscale filter are done in JSX; this
+ * file does the button box and the paint.
+ *
+ * Sizing applies on every theme. Colours only on the default light nav: not
+ * the dark nav, not a dark app, not a branded nav, not the accent tint.
+ */
+
+/* --- Sizing: every theme --- */
+
+html[data-px-rail] [data-account-rail] [data-px-tile] {
+  width: 36px !important;
+  height: 36px;
+  padding: 0 !important;
+  justify-content: center;
+  border-radius: 10px !important;
+}
+
+html[data-px-rail] [data-account-rail] [data-px-tile] [data-rail-mark] {
+  transition-property: transform, filter, opacity;
+}
+
+html[data-px-rail] [data-account-rail] [data-px-tile] [data-rail-mark] > :is(span, svg, img) {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 50% !important;
+  overflow: hidden;
+}
+/* Sub-accounts are circles, collapsed or not; the agency keeps its square (Ashwin, Dec 18). */
+html[data-px-rail] [data-account-rail] [data-px-tile][data-px-agency] [data-rail-mark] > :is(span, svg, img) {
+  border-radius: 6px !important;
+}
+html[data-px-rail] [data-account-rail] [data-px-tile]:not([data-px-agency]) {
+  border-radius: 50% !important;
+}
+
+/* Uploaded artwork fills its square rather than sitting inset on a white tile. */
+html[data-px-rail] [data-account-rail] [data-px-tile] [data-rail-mark] > span {
+  background-size: cover !important;
+}
+html[data-px-rail] [data-account-rail] [data-px-tile] [data-rail-mark] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Idle marks recede; the pointer and the current account bring them back. */
+html[data-px-rail] [data-account-rail] [data-px-tile]:not([data-px-current]) [data-rail-mark] {
+  opacity: 0.72;
+}
+html[data-px-rail] [data-account-rail] [data-px-tile]:not([data-px-current]):hover [data-rail-mark] {
+  opacity: 1;
+}
+
+/* --- Colour: the default light nav only --- */
+
+html[data-px-rail]:not([data-branding="on"]):not([data-app-theme="dark"]):not([data-tint]:not([data-tint="off"]))
+  [data-account-rail][data-nav-theme="light"]:not([data-rail-painted]):not([data-nav-overlay]) {
+  --rail-fill: #f4f4f5;
+  background-color: #f4f4f5;
+}
+
+html[data-px-rail]:not([data-branding="on"]):not([data-app-theme="dark"]):not([data-tint]:not([data-tint="off"]))
+  [data-account-rail][data-nav-theme="light"]
+  [data-px-tile]:not([data-px-current]):hover {
+  background-color: rgba(24, 24, 27, 0.05);
+  box-shadow: none;
+}
+
+html[data-px-rail]:not([data-branding="on"]):not([data-app-theme="dark"]):not([data-tint]:not([data-tint="off"]))
+  [data-account-rail][data-nav-theme="light"]
+  [data-px-tile][data-px-current] {
+  background-color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(24, 24, 27, 0.16),
+    0 1px 2px rgba(16, 24, 40, 0.06);
+}
+
+html[data-px-rail]:not([data-branding="on"]):not([data-app-theme="dark"]):not([data-tint]:not([data-tint="off"]))
+  [data-account-rail][data-nav-theme="light"]
+  [data-px-tile][data-px-agency][data-px-current] {
+  background-color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(24, 24, 27, 0.12),
+    0 1px 2px rgba(16, 24, 40, 0.06);
+}

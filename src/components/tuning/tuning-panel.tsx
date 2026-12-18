@@ -942,6 +942,16 @@ import { useTuning } from "./tuning-provider";
 import { useCanvasTintedPage } from "@/components/shell/page-canvas";
 import { FEATURED_CARD_THEME } from "@/design/route-variants";
 import {
+  useProposed,
+  TYPE_PRESETS,
+  TYPE_PRESET_LABELS,
+  AGENCY_DEFAULTS_MOVES,
+  AGENCY_DEFAULTS_MOVE_LABELS,
+  type TypePreset,
+  type AgencyDefaultsMove,
+  type ProposedState,
+} from "@/components/proposed/proposed-changes";
+import {
   EMPTY_SCREEN_LABELS,
   setEmptyState,
   useEmptyStateScreen,
@@ -1014,6 +1024,8 @@ function NavStructureSection({
 }) {
   const layout = useNavLayout();
   const { state, can } = layout;
+  // Search shows the Proposed changes copy of a shared control on its own URL.
+  const proposedRoute = useProposed().onProposedRoute;
   // Recents straddle the two stores: how many rows to show is a nav-structure
   // question, but the mode is a theme axis like the dock's caption and position.
   const {
@@ -2685,6 +2697,7 @@ function NavStructureSection({
           : "Only under the pointer, and not on the selected row either. Ten chevrons down a column is ten glyphs saying the same thing; the cost is that the nav looks flat until you touch it, and a reader deciding where to go has not touched it yet. The L2 disclosure caret is unaffected — that one reports state."}
       </Note>
 
+<SearchHome hide={proposedRoute}>
       <Segmented
         label="Flyouts open"
         options={FLYOUT_TRIGGERS}
@@ -2692,6 +2705,7 @@ function NavStructureSection({
         onChange={(v: FlyoutTrigger) => setFlyoutTrigger(v)}
         format={(v) => FLYOUT_TRIGGER_LABELS[v]}
       />
+</SearchHome>
       <Note>
         {flyoutTrigger === "hover"
           ? "Rollover previews a row's menu, with a dwell so sweeping the list doesn't strobe."
@@ -2908,6 +2922,7 @@ function NavStructureSection({
           : "Held off both edges by the canvas gap, with the radius and the shadow back — an inset surface with square corners reads as one that failed to reach the edge."}
       </Note>
 
+<SearchHome hide={proposedRoute}>
       <Segmented
         label="L3 rows appear"
         options={L3_DISCLOSURES}
@@ -2915,10 +2930,13 @@ function NavStructureSection({
         onChange={(v: L3Disclosure) => setL3Disclosure(v)}
         format={(v) => L3_DISCLOSURE_LABELS[v]}
       />
+</SearchHome>
       <Note>
         {l3Disclosure === "panel"
           ? "A dropdown beside the L2 panel, sized to its contents, cascading again for L4. The panel behind it never moves, so the L2 list stays where your eye left it."
-          : "Dropped open underneath their parent and indented, growing the L2 panel. One surface — and a deep tree pushes everything below it a long way down."}
+          : l3Disclosure === "sections"
+            ? "Always-open sections (Varun's proposal): each parent is a small uppercase heading, still a link, with its children listed under it and no toggle."
+            : "Dropped open underneath their parent and indented, growing the L2 panel. One surface — and a deep tree pushes everything below it a long way down."}
       </Note>
 
       <Segmented
@@ -6616,6 +6634,239 @@ function BulkActionsSection({
   );
 }
 
+/**
+ * A control that has two homes, found by search in only one.
+ *
+ * Four of Varun's proposed changes are existing axes, and Ashwin wanted their
+ * controls in both places: where they always lived, and in "Proposed changes".
+ * Both copies drive the same setting. Search shows the copy that belongs to the
+ * URL you are on — the Proposed changes copy on /proposed-changes, the original
+ * everywhere else — so a query never returns the same control twice.
+ */
+function SearchHome({ hide, children }: { hide: boolean; children: React.ReactNode }) {
+  const f = useTuningFilter();
+  const value = React.useMemo(
+    () => (hide && f.query !== "" ? { query: f.query, matches: () => false } : f),
+    [hide, f],
+  );
+  return <TuningFilterContext value={value}>{children}</TuningFilterContext>;
+}
+
+/**
+ * Varun's nav proposal (Slack #project-switchyard, Dec 9, 2026), one control per
+ * change. Off on the main URL; on at /proposed-changes, except his menu set.
+ */
+function ProposedChangesSection({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const p = useProposed();
+  const {
+    flyoutTrigger,
+    setFlyoutTrigger,
+    l3Disclosure,
+    setL3Disclosure,
+    navWidthL1,
+    setNavWidthL1,
+    navWidthL2,
+    setNavWidthL2,
+  } = useTheme();
+  const kw = "proposed changes varun proposal";
+  const ownKeys = Object.keys(p.base) as (keyof ProposedState)[];
+  const changedOwn = ownKeys.filter((k) => p[k] !== p.base[k]).length;
+  const axisBase = p.onProposedRoute
+    ? { flyoutTrigger: "hover", l3Disclosure: "sections", navWidthL1: 232, navWidthL2: 288 }
+    : {
+        flyoutTrigger: DEFAULT_THEME.flyoutTrigger,
+        l3Disclosure: DEFAULT_THEME.l3Disclosure,
+        navWidthL1: DEFAULT_THEME.navWidthL1,
+        navWidthL2: DEFAULT_THEME.navWidthL2,
+      };
+  const changedAxes =
+    (flyoutTrigger !== axisBase.flyoutTrigger ? 1 : 0) +
+    (l3Disclosure !== axisBase.l3Disclosure ? 1 : 0) +
+    (navWidthL1 !== axisBase.navWidthL1 ? 1 : 0) +
+    (navWidthL2 !== axisBase.navWidthL2 ? 1 : 0);
+  const reset = () => {
+    p.reset();
+    setFlyoutTrigger(axisBase.flyoutTrigger as FlyoutTrigger);
+    setL3Disclosure(axisBase.l3Disclosure as L3Disclosure);
+    setNavWidthL1(axisBase.navWidthL1);
+    setNavWidthL2(axisBase.navWidthL2);
+  };
+  const tog = (key: keyof ProposedState) => (v: boolean) => p.set(key, v as never);
+  const sharedHidden = !p.onProposedRoute;
+  const menusOff = !p.varunMenus;
+
+  return (
+    <Section
+      id="Proposed changes"
+      open={open}
+      onToggle={onToggle}
+      changedCount={changedOwn + changedAxes}
+      onReset={reset}
+    >
+      <Note>
+        {p.onProposedRoute
+          ? "Varun's nav proposal (Dec 9). On here, except his menu set, which is off until reviewed. Changes reset on refresh."
+          : "Varun's nav proposal (Dec 9). Everything is off on this URL. Open /proposed-changes to see it all on."}
+      </Note>
+
+      {/* ---- Sidebar look ---- */}
+      <Toggle label="Label weight" checked={p.labelWeight} onChange={tog("labelWeight")} keywords={`${kw} font weight 500 text darker menu labels`} />
+      <Note>Menu labels at weight 500, darker, slightly tighter. The washed-out look came from weight, not colour.</Note>
+
+      <Toggle label="Quieter icons" checked={p.quietIcons} onChange={tog("quietIcons")} keywords={`${kw} icon stroke 1.5 gray lighter`} />
+      <Note>Icons in a lighter gray on a 1.5px stroke, so the label leads the row instead of the icon.</Note>
+
+      <Segmented
+        label="Type preset"
+        options={TYPE_PRESETS}
+        value={p.typePreset}
+        onChange={(v: TypePreset) => p.set("typePreset", v)}
+        format={(v) => TYPE_PRESET_LABELS[v]}
+        keywords={`${kw} font geist inter density row height 32 36 preset modern readable`}
+      />
+      <Note>
+        {p.typePreset === "current"
+          ? "Current: the nav's own type and row height."
+          : p.typePreset === "readable"
+            ? "Readable: keeps Inter and 36px rows, with darker text and weight 500. The low-risk, token-level fix."
+            : "Modern: Geist, 13.5px labels, 32px rows, neutral zinc grays. Varun's direction for the redesign."}
+      </Note>
+
+      <Toggle label="Active and hover states" checked={p.activeState} onChange={tog("activeState")} keywords={`${kw} selected current page pill gray fill semibold`} />
+      <Note>The current page gets a gray fill, a semibold label and a dark icon instead of a faint white pill. A group holding the current page looks the same.</Note>
+
+      <Toggle label="Even Automations row" checked={p.automationsRow} onChange={tog("automationsRow")} keywords={`${kw} automations row height uneven spacing split`} />
+      <Note>Automations is built differently from the other rows and sat taller with different type. This makes it match.</Note>
+
+      <SearchHome hide={sharedHidden}>
+        <ThemeRange
+          label="Sidebar width"
+          keywords={`${kw} sidebar nav width l1 column 232 264`}
+          value={navWidthL1}
+          min={NAV_WIDTH_MIN}
+          max={NAV_WIDTH_MAX}
+          base={NAV_WIDTH_L1_DEFAULT}
+          onChange={setNavWidthL1}
+          hint="Proposed: 232px, 32px narrower, given back to the page. Same control as L1 column width under Nav structure."
+        />
+      </SearchHome>
+
+      <Toggle label="Search box" checked={p.searchBox} onChange={tog("searchBox")} keywords={`${kw} search field white outline shadow find`} />
+      <Note>A white box with a visible outline and soft shadow, and a darker label, so it no longer reads as empty space. One look in every state.</Note>
+
+      <Toggle label="Sidebar header" checked={p.sidebarHeader} onChange={tog("sidebarHeader")} keywords={`${kw} agency name pinned all products sentence case header`} />
+      <Note>{'Agency name darker and semibold, “Pinned” in sentence case, and “All products” darker because it is a link, not disabled text.'}</Note>
+
+      {/* ---- Flyouts ---- */}
+      <SearchHome hide={sharedHidden}>
+        <Segmented
+          label="Flyouts open"
+          options={FLYOUT_TRIGGERS}
+          value={flyoutTrigger}
+          onChange={(v: FlyoutTrigger) => setFlyoutTrigger(v)}
+          format={(v) => FLYOUT_TRIGGER_LABELS[v]}
+          keywords={`${kw} hover click flyout open trigger`}
+        />
+      </SearchHome>
+      <Note>Proposed: On hover. Same control as Flyouts open under Nav structure.</Note>
+
+      <Toggle
+        label="Hover timing"
+        checked={p.hoverTiming}
+        onChange={tog("hoverTiming")}
+        disabled={flyoutTrigger !== "hover"}
+        keywords={`${kw} hover delay 120 280 pin click`}
+      />
+      <Note>
+        {flyoutTrigger !== "hover"
+          ? "Needs Flyouts open: On hover."
+          : "Opens after 120ms of hover, closes 280ms after the pointer leaves, and a click on a group hover opened pins it. Touch keeps click."}
+      </Note>
+
+      <SearchHome hide={sharedHidden}>
+        <Segmented
+          label="L3 rows appear"
+          options={L3_DISCLOSURES}
+          value={l3Disclosure}
+          onChange={(v: L3Disclosure) => setL3Disclosure(v)}
+          format={(v) => L3_DISCLOSURE_LABELS[v]}
+          keywords={`${kw} third level sections expanded headings flatten`}
+        />
+      </SearchHome>
+      <Note>
+        {l3Disclosure === "sections"
+          ? "Always-open sections: each parent is a small uppercase heading (still a link to its page) with its children listed under it, no toggle. Varun flagged this one for discussion."
+          : "Proposed: Always-open sections. Same control as L3 rows appear under Nav structure."}
+      </Note>
+
+      <SearchHome hide={sharedHidden}>
+        <ThemeRange
+          label="Flyout width"
+          keywords={`${kw} flyout panel width l2 288 264 truncation`}
+          value={navWidthL2}
+          min={NAV_WIDTH_MIN}
+          max={NAV_WIDTH_MAX}
+          base={NAV_WIDTH_L2_DEFAULT}
+          onChange={setNavWidthL2}
+          hint="Proposed: 288px, wide enough to stop labels truncating. Same control as L2 panel width under Nav structure."
+        />
+      </SearchHome>
+
+      <Toggle label="Flyout polish" checked={p.flyoutPolish} onChange={tog("flyoutPolish")} keywords={`${kw} flyout white panel shadow muted icons layer`} />
+      <Note>The flyout turns white with a soft edge, so it reads as a layer above the sidebar, and its icons step back until hovered.</Note>
+
+      {/* ---- Account rail ---- */}
+      <Toggle label="Rail avatars" checked={p.railAvatars} onChange={tog("railAvatars")} keywords={`${kw} account rail avatar colour 24 square active tile`} />
+      <Note>Full-colour 24px avatars in even 36px buttons, a slightly darker strip, and a white tile for the account you are in. Easier to tell accounts apart.</Note>
+
+      <Toggle label="Hide Manage sub-accounts" checked={p.hideManageButton} onChange={tog("hideManageButton")} keywords={`${kw} rail manage sub-accounts select multi button hide`} />
+      <Note>
+        {p.hideManageButton && !p.manageInLayouts
+          ? "Hidden, with no other way into multi-select. Turn on the edit mode row below to keep one."
+          : "Removes the button beside the rail's account search. The search takes its width."}
+      </Note>
+
+      <Toggle label="Manage sub-accounts in edit mode" checked={p.manageInLayouts} onChange={tog("manageInLayouts")} keywords={`${kw} edit mode layouts more menu manage sub-accounts modal select apply layout`} />
+      <Note>{"A Manage sub-accounts row in edit mode\u2019s More menu, next to the layouts. It opens the Apply layout modal on a new first step: every sub-account, with search and checkboxes."}</Note>
+
+      {/* ---- Varun's menu set ---- */}
+      <Toggle label="Varun's menus" checked={p.varunMenus} onChange={tog("varunMenus")} keywords={`${kw} information architecture ia sidebar order clusters regroup menus`} />
+      <Note>
+        {"Swaps in Varun’s menus for the sub-account sidebar: Dashboard, Ask AI / CRM, Commerce, Client Apps / Marketing, Sites, Automations, AI / Reporting, Integrations, with his flyout contents. Your current menus are untouched when off."}
+      </Note>
+      <Toggle label="Menu renames" checked={p.varunRenames} disabled={menusOff} onChange={tog("varunRenames")} keywords={`${kw} rename creators client apps calendar connections standard reports`} />
+      <Note>{menusOff ? "Needs Varun's menus." : "Client Apps shows as Creators, Connections as Calendar connections, and Reports as Standard reports."}</Note>
+      <Toggle label="Flyout section headings" checked={p.varunSections} disabled={menusOff} onChange={tog("varunSections")} keywords={`${kw} sections headings setup work agents build monitor`} />
+      <Note>{menusOff ? "Needs Varun's menus." : "Groups each flyout under headings, such as CRM: Contacts, Conversations, Opportunities, Calendars, Work, and Setup. Off shows the same rows as one list."}</Note>
+      <Toggle label="Shortcut rows" checked={p.varunShortcuts} disabled={menusOff} onChange={tog("varunShortcuts")} keywords={`${kw} shortcuts cross links arrow analytics online stores tags custom fields`} />
+      <Note>{menusOff ? "Needs Varun's menus." : "13 arrow rows that link to pages living in another menu, such as Conversation analytics under Reporting and Tags under Settings."}</Note>
+
+      {/* ---- Agency nav ---- */}
+      <Toggle label="Group custom apps" checked={p.agencyCustomApps} onChange={tog("agencyCustomApps")} keywords={`${kw} agency custom apps niche links salon gym group`} />
+      <Note>Agency view: custom and niche app links (Salon, Gym niche app, WAVV Admin, and others) sit under one Custom apps menu instead of piling up at the bottom.</Note>
+
+      <Toggle label="Tidy Sub-accounts menu" checked={p.agencySubAccountsFlyout} onChange={tog("agencySubAccountsFlyout")} keywords={`${kw} agency sub-accounts flyout workflow settings domain purchase truncation`} />
+      <Note>Agency view: Workflow settings shows its 3 pages under a heading instead of a toggle, and Domain purchase shows its full label.</Note>
+
+      <Segmented
+        label="Sub-account defaults"
+        options={AGENCY_DEFAULTS_MOVES}
+        value={p.agencyDefaultsMove}
+        onChange={(v: AgencyDefaultsMove) => p.set("agencyDefaultsMove", v)}
+        format={(v) => AGENCY_DEFAULTS_MOVE_LABELS[v]}
+        keywords={`${kw} agency launchpad settings workflow settings domain purchase move settings`}
+      />
+      <Note>
+        {p.agencyDefaultsMove === "off"
+          ? "Off: Launchpad settings, Workflow settings, and Domain purchase stay under Sub-accounts."
+          : p.agencyDefaultsMove === "launchpad"
+            ? "Moves Launchpad settings into agency Settings, under Sub-account defaults."
+            : "Moves Launchpad settings, Workflow settings, and Domain purchase into agency Settings, under Sub-account defaults. They apply to every sub-account, so they read as settings."}
+      </Note>
+    </Section>
+  );
+}
+
 function Toggle({
   label,
   checked,
@@ -6731,6 +6982,7 @@ const SECTIONS = [
   "Search",
   "Nav structure",
   "Bulk actions",
+  "Proposed changes",
   ...TUNING_GROUPS,
 ] as const;
 
@@ -7741,8 +7993,11 @@ export function TuningPanel() {
    * back to the long list nobody could read.
    */
   const [showAllSections, setShowAllSections] = React.useState(false);
-  const [openSections, setOpenSections] =
-    React.useState<SectionId[]>(INITIAL_OPEN);
+  const { onProposedRoute } = useProposed();
+  const [openSections, setOpenSections] = React.useState<SectionId[]>(
+    // Varun's proposal leads on its own URL.
+    onProposedRoute ? [...INITIAL_OPEN, "Proposed changes"] : INITIAL_OPEN,
+  );
   const { state, set, isDefault, reset } = useTuning();
   /*
     The whole theme, alongside the fields destructured below.
@@ -9499,6 +9754,11 @@ export function TuningPanel() {
           )}
         >
           <ColumnStacks active={placement.dock === "bottom"}>
+        {/* Varun's proposal first, inside the scroller so it can scroll. */}
+        <ProposedChangesSection
+          open={openSections.includes("Proposed changes")}
+          onToggle={() => toggleSection("Proposed changes")}
+        />
         {/*
           Everything the edit card offers, behind a disclosure of its own.
 
@@ -11602,6 +11862,7 @@ export function TuningPanel() {
             where you started from.
           </Note>
 
+<SearchHome hide={onProposedRoute}>
           <ThemeRange
             label="L1 column width"
             keywords="sidebar nav width l1 column size px drag slider"
@@ -11622,6 +11883,7 @@ export function TuningPanel() {
             onChange={setNavWidthL2}
             hint="Where its rows start truncating is the thing to watch — “Email campaigns” and “Social planner” are the long ones."
           />
+          </SearchHome>
 
           <Segmented
             label="Admin actions"

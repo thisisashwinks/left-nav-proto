@@ -1,0 +1,282 @@
+/* Proposed changes (visual). Varun nav proposal, Dec 9 2026. Gate every rule on html[data-px-*] or a component prop; never change the main URL. */
+
+/*
+ * Sidebar (L1 column), items 1–5, 7, 8.
+ *
+ * Scopes used below:
+ *   ROWS   nav[aria-label="Main"]:not([data-nav-collapsed]) — the open sidebar;
+ *          the collapsed strip's tiles are motion.css's and stay untouched.
+ *   L1     [data-nav-tile] — every top-level row: NavItemRow's button and the
+ *          merged Pinned/Recents rows (merged-recents.tsx).
+ *   LIGHT  colours only on the default light nav: no branding, no accent tint,
+ *          nav theme light. Weight, size, stroke, height and spacing apply on
+ *          every theme (Ashwin's call).
+ *
+ * Unlayered, so these beat Tailwind's layered utilities without !important;
+ * !important only where an inline style or an unlayered rule competes.
+ */
+
+/* ── 1. Label weight ─────────────────────────────────────────────────── */
+html[data-px-label-weight] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+html[data-px-label-weight]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  color: #3f3f46;
+}
+html[data-px-label-weight]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:is(:hover, [aria-current="page"], [data-nav-mark="here"]) [data-nav-label] {
+  color: #09090b;
+}
+
+/* ── 2. Quiet icons ──────────────────────────────────────────────────── */
+/* Only glyphs drawn in the nav's neutral ink: accent-inked and AI glyphs keep their colour. */
+html[data-px-quiet-icons] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-glyph] svg {
+  stroke-width: 1.5px;
+}
+html[data-px-quiet-icons]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile] [data-nav-glyph] :is([class*="--nav-icon"], [class*="text-nav-fg"]) {
+  color: #71717a;
+}
+
+/* ── 3. Type presets ─────────────────────────────────────────────────── */
+/* After 1 and 2, so a preset's values win where both are on. */
+
+/* Modern: Geist across sidebar, top bar and flyout; 32px rows. */
+html[data-px-type="modern"] :is(nav[aria-label="Main"], header[data-header-theme], #nav-flyout-panel) {
+  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+}
+html[data-px-type="modern"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] {
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+html[data-px-type="modern"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  font-size: 13.5px;
+}
+html[data-px-type="modern"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed]) {
+  --nav-fg: #3f3f46;
+  --nav-fg-muted: #71717a;
+  --nav-fg-subtle: #71717a;
+}
+html[data-px-type="modern"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  color: #3f3f46;
+}
+html[data-px-type="modern"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:is(:hover, [aria-current="page"], [data-nav-mark="here"]) [data-nav-label] {
+  color: #09090b;
+}
+html[data-px-type="modern"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile] [data-nav-glyph] :is([class*="--nav-icon"], [class*="text-nav-fg"]) {
+  color: #71717a;
+}
+
+/* Readable: Inter kept; 36px rows, 14px/500 labels, 1.75px strokes. */
+html[data-px-type="readable"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] {
+  min-height: 36px;
+  padding: 8px;
+  border-radius: 7px;
+}
+html[data-px-type="readable"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.006em;
+}
+html[data-px-type="readable"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-glyph] svg {
+  stroke-width: 1.75px;
+}
+html[data-px-type="readable"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed]) {
+  --nav-fg: #1d2939;
+  --nav-fg-muted: #667085;
+  --nav-fg-subtle: #667085;
+}
+html[data-px-type="readable"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  color: #1d2939;
+}
+html[data-px-type="readable"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:is(:hover, [aria-current="page"], [data-nav-mark="here"]) [data-nav-label] {
+  color: #101828;
+}
+html[data-px-type="readable"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile] [data-nav-glyph] :is([class*="--nav-icon"], [class*="text-nav-fg"]) {
+  color: #667085;
+}
+
+/* ── 4. Active state ─────────────────────────────────────────────────── */
+/* The current row, and an L1 group whose panel holds it ([data-nav-mark="trail"]). */
+html[data-px-active] nav[aria-label="Main"]:not([data-nav-collapsed])
+  [data-nav-tile]:is([aria-current="page"], [data-nav-mark]) [data-nav-label] {
+  font-weight: 600;
+}
+html[data-px-active]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:is([aria-current="page"], [data-nav-mark]) {
+  background-color: rgba(24, 24, 27, 0.07) !important;
+  box-shadow: none !important;
+}
+html[data-px-active]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:is([aria-current="page"], [data-nav-mark]) [data-nav-label] {
+  color: #09090b !important;
+}
+html[data-px-active]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:is([aria-current="page"], [data-nav-mark]) [data-nav-glyph] :is([class*="--nav-icon"], [class*="text-nav-fg"]) {
+  color: #18181b !important;
+}
+html[data-px-active]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"]:not([data-nav-collapsed])
+  [data-nav-tile]:not([aria-current="page"], [data-nav-mark]):hover {
+  background-color: rgba(24, 24, 27, 0.05);
+  box-shadow: none;
+}
+
+/* ── 5. Automations row → one L1 row shape ───────────────────────────── */
+/*
+ * The live product's Automations split row has no twin here (every L1 row is a
+ * NavItemRow or a merged Pinned/Recents row). So the flag normalises every L1
+ * variant — compact-density rows, rows with trailing marks, merged rows — to
+ * the standard row height and label type. A type preset, when on, sets the
+ * numbers; this only makes every variant follow them.
+ */
+html[data-px-automations-row] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] {
+  min-height: calc(var(--t-nav-py, 9px) * 2 + 20px);
+  padding-block: var(--t-nav-py, 9px);
+}
+html[data-px-automations-row] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  font-size: var(--t-nav-font, 14px);
+  line-height: 20px;
+}
+/* The preset's numbers, restated after the normaliser so they still win. */
+html[data-px-automations-row][data-px-type="modern"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] {
+  min-height: 32px;
+  padding-block: 6px;
+}
+html[data-px-automations-row][data-px-type="modern"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  font-size: 13.5px;
+}
+html[data-px-automations-row][data-px-type="readable"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] {
+  min-height: 36px;
+  padding-block: 8px;
+}
+html[data-px-automations-row][data-px-type="readable"] nav[aria-label="Main"]:not([data-nav-collapsed]) [data-nav-tile] [data-nav-label] {
+  font-size: 14px;
+}
+
+/* ── 7. Search box ───────────────────────────────────────────────────── */
+/* The sidebar's search trigger: the separate field, or the merged pill holding it. */
+html[data-px-search-box] [data-nav-column] :is(button.ai-entry[title="Search"], div.ai-entry:has(> button[title="Search"])) :is([class*="truncate"], span[aria-hidden="true"]) {
+  font-weight: 500;
+}
+html[data-px-search-box]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"]
+  :is(button.ai-entry[title="Search"], div.ai-entry:has(> button[title="Search"])) {
+  background-color: #fff !important;
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.16), 0 1px 2px rgba(16, 24, 40, 0.05) !important;
+}
+html[data-px-search-box]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"]
+  :is(button.ai-entry[title="Search"], div.ai-entry:has(> button[title="Search"])):is(:hover, :active, :focus, :focus-within) {
+  background-color: #fff !important;
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.32), 0 1px 2px rgba(16, 24, 40, 0.05) !important;
+}
+html[data-px-search-box]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"]
+  :is(button.ai-entry[title="Search"]:focus-visible, div.ai-entry:has(> button[title="Search"]:focus-visible)) {
+  box-shadow: inset 0 0 0 1px rgba(24, 24, 27, 0.32), 0 1px 2px rgba(16, 24, 40, 0.05), 0 0 0 3px rgba(24, 24, 27, 0.12) !important;
+}
+/* Label, icon, keycap. */
+html[data-px-search-box]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"]
+  :is(button.ai-entry[title="Search"], div.ai-entry:has(> button[title="Search"])) [class*="truncate"] {
+  color: #3f3f46 !important;
+}
+html[data-px-search-box]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"]
+  :is(button.ai-entry[title="Search"], div.ai-entry:has(> button[title="Search"])) svg.lucide-search {
+  color: #71717a !important;
+}
+html[data-px-search-box]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"]
+  :is(button.ai-entry[title="Search"], div.ai-entry:has(> button[title="Search"])) span[aria-hidden="true"] {
+  color: #71717a !important;
+}
+
+/* ── 8. Sidebar header ───────────────────────────────────────────────── */
+/* Agency / account name. */
+html[data-px-header] [data-nav-column] [data-nav-name] {
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+html[data-px-header]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  [data-nav-column][data-nav-theme="light"] [data-nav-name] {
+  color: #09090b;
+}
+/* Section headings ("Pinned", "Recents", …): sentence case. */
+html[data-px-header] nav[aria-label="Main"] [data-nav-head] .uppercase {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+html[data-px-header]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"] [data-nav-head] .uppercase {
+  color: #71717a;
+}
+/* "All products". */
+html[data-px-header] nav[aria-label="Main"] [data-nav-viewall] > span {
+  font-size: 12px;
+}
+html[data-px-header]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  nav[aria-label="Main"][data-nav-theme="light"] [data-nav-viewall] {
+  color: #3f3f46;
+}
+
+/* ---- Flyout rows (L2 panel) follow the same label / type changes ----
+   Varun's 6.1: flyout titles use the sidebar's label size, weight and colour. */
+html[data-px-label-weight] #nav-flyout-panel [data-fly-row] {
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+html[data-px-quiet-icons] #nav-flyout-panel [data-fly-row] svg {
+  stroke-width: 1.5px;
+}
+html[data-px-type="modern"] #nav-flyout-panel [data-fly-row] {
+  font-size: 13.5px;
+  min-height: 32px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-radius: 6px;
+}
+html[data-px-type="readable"] #nav-flyout-panel [data-fly-row] {
+  font-size: 14px;
+  min-height: 36px;
+  border-radius: 7px;
+}
+html[data-px-type="modern"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  #nav-flyout-panel[data-nav-theme="light"] {
+  --nav-fg: #09090b;
+  --nav-fg-muted: #3f3f46;
+  --nav-fg-subtle: #71717a;
+}
+html[data-px-type="readable"]:not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  #nav-flyout-panel[data-nav-theme="light"] {
+  --nav-fg: #101828;
+  --nav-fg-muted: #1d2939;
+  --nav-fg-subtle: #667085;
+}
+html[data-px-label-weight]:not([data-px-type]):not([data-branding="on"]):is([data-tint="off"], :not([data-tint]))
+  #nav-flyout-panel[data-nav-theme="light"] [data-fly-row]:not(:hover) {
+  color: #3f3f46;
+}

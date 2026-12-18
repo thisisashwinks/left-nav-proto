@@ -15,6 +15,7 @@ import { childrenFor,
   type ResolvedGroup,
 } from "./grouping";
 import { FEATURED_PAGE_BY_ID } from "./featured-pages";
+import { varunFlyoutFor } from "@/components/proposed/varun-menus";
 
 /**
  * The panel a group opens.
@@ -66,6 +67,9 @@ export function flyoutForGroup(
   state: NavLayoutState,
   group: ResolvedGroup,
 ): FlyoutConfig {
+  // Varun's menu set (proposal 12–15) builds its own panels. Null otherwise.
+  const varun = varunFlyoutFor(group);
+  if (varun) return varun;
   const authored = flyouts[group.id];
 
   if (authored) {

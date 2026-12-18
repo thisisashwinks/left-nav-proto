@@ -6078,13 +6078,16 @@ export const SELECTED_MARK_LABELS: Record<SelectedMark, string> = {
  * and growing a second list inside it was the thing that made three levels feel
  * like one long page.
  */
-export const L3_DISCLOSURES = ["panel", "inline"] as const;
+export const L3_DISCLOSURES = ["panel", "inline", "sections"] as const;
 
 export type L3Disclosure = (typeof L3_DISCLOSURES)[number];
 
 export const L3_DISCLOSURE_LABELS: Record<L3Disclosure, string> = {
   panel: "Dropdown beside it",
   inline: "Inline, indented",
+  // Varun's proposal (Dec 9, 2026): every parent is a small uppercase heading,
+  // its children always listed under it un-indented, no toggle.
+  sections: "Always-open sections",
 };
 
 export const FLYOUT_TRIGGERS = ["click", "hover", "sticky"] as const;
