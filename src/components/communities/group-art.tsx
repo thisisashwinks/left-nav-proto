@@ -19,7 +19,7 @@ export function GroupCoverArt({ cover }: { cover: GroupCover }) {
   if (cover.kind === "upload") {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a local data URL from the file input
-      <img src={cover.src} alt="" className="size-full object-cover" />
+      <img src={cover.src} alt="" data-no-dim className="size-full object-cover" />
     );
   }
   if (cover.kind === "default") {

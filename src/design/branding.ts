@@ -28,6 +28,8 @@
  * Pure module: no React, no DOM. `design/` imports nothing back.
  */
 
+import { getDarkTune, tuneDarkSurface, type DarkTune } from "./dark-tune";
+
 /* ---------------------------------------------------------------------- */
 /* Types                                                                   */
 /* ---------------------------------------------------------------------- */
@@ -1154,7 +1156,12 @@ export interface BrandingProto {
   /** Where the custom colors live. "inline" (default, Dec 17, 2026) = 6 themes in 3 columns, Custom in a 4th; picking Custom selects it at once and opens Sidebar and Text & icons inside the card, which stays open until another theme is picked; "drill" (Dec 15, 2026) = Custom is a tile that opens a small tray under the themes with Sidebar and Text & icons only, no accent; "tile" = a color well on the Custom tile itself, so the column holds only Sidebar, Text & icons, and Accent; "card" = in the Custom theme column (the swatch styles above); "swatch" (Dec 16, 2026) = the sidebar color only, as a swatch on the Custom card: no dropdown, no text & icons; a rainbow while another theme is picked, the custom color once Custom is. */
   customBrandPicker?: "inline" | "drill" | "tile" | "card" | "swatch";
   /** With customBrandPicker "inline" (Dec 17, 2026): where Sidebar and Text & icons go once Custom is picked. "row" (default, Dec 17, 2026) = side by side under the Custom card; "stack" = one below the other under it, the theme rows 20% taller so all fits in 2 rows. */
-  customInlinePlace?: "stack" | "row";
+  /** "card" (default, Dec 18, 2026): one Custom card that grows down over both rows, with Sidebar and Text & icons side by side inside it; the 4 columns are equal. "row"/"stack": the Custom card stays 1 row, the 2 colors sit under it. */
+  customInlinePlace?: "card" | "stack" | "row";
+  /** Contrast help on the custom colors (Dec 18, 2026): the Hard to read mark, the Use suggestion tags, and the picker's readability line and hints. Off by default: the sidebar color drives everything; text color is the user's call, with Auto (white/black by luminance) as the base. */
+  customContrastWarn?: boolean;
+  /** The Custom card's dot shows the sidebar color once one is set (Dec 17, 2026). Off by default (Dec 18, 2026): it stays a rainbow. */
+  customDotColor?: boolean;
   /** With customBrandPicker "inline": a vertical divider between the 6 themes and the Custom column (false, default, Dec 17, 2026). */
   customInlineDivider?: boolean;
   /** With customBrandPicker "inline": a chevron on the Custom card (false, default, Dec 17, 2026). */
@@ -1179,6 +1186,8 @@ export interface BrandingProto {
   gradientGrainAmount?: number;
   /** The grain's look (Dec 17, 2026): "arc" (default) = fine white and black specks, Arc-like, visible at a glance; "soft" = the earlier gray noise haze. */
   gradientGrainStyle?: "arc" | "soft";
+  /** A crisp 1px line on the canvas card's edge while the window gradient is on (Dec 18, 2026): with grain, the soft shadow/lg alone read as a blurry gray strip. "alpha" (default) = rgba(16,24,40,0.14), so it darkens whatever is under it; "gray" = solid #D0D5DD (gray-300, ~15% darker than the #EAECF0 card border); "off" = the shadow only (earlier). */
+  gradientCanvasLine?: "alpha" | "gray" | "off";
   /** Accent avatars flip to a deep accent shade with light initials on a dark rail (Dec 15, 2026), like the grayscale tiles do. On by default. */
   railAvatarTintFlip?: boolean;
   /** The Custom tile's color well after another theme is picked (Dec 15, 2026): "always" (default) keeps showing the last picked color, and picking Custom brings it back; "reset" goes back to the plain rainbow. */
@@ -1228,7 +1237,7 @@ export interface BrandingProto {
   customColorLabel?: "bg" | "brand" | "theme" | "base";
   /** Automatic Custom theme fields (Text & icons, Accent) (Dec 14, 2026): "live" (default) shows the color in use, with an Auto tag; "placeholder" is the earlier hatched, grayed look. */
   customAutoShow?: "live" | "placeholder";
-  /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow", default), or keep what was set ("keep"). */
+  /** Picking a theme (Dec 14, 2026): the custom colors follow it, starting from its background ("follow"), or keep what was set ("keep", default Dec 18, 2026, so returning to Custom brings the colors back). */
   customOnTheme?: "follow" | "keep";
   /** A logo's color: prefills Custom ("custom", default) or adds logo themes to the presets ("preset", the earlier way). */
   logoColor?: "custom" | "preset";
@@ -1498,7 +1507,9 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customHex: false,
   customSwatchStyle: "cards",
   customBrandPicker: "inline",
-  customInlinePlace: "row",
+  customInlinePlace: "card",
+  customContrastWarn: false,
+  customDotColor: false,
   customInlineDivider: false,
   customInlineChevron: false,
   customInlineWide: true,
@@ -1512,6 +1523,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customWarnBadge: "tagText",
   gradientGrain: true,
   gradientGrainStyle: "arc",
+  gradientCanvasLine: "alpha",
   railAvatarTintFlip: true,
   customWellKeep: "always",
   railAvatarInk: "fallback",
@@ -1533,7 +1545,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   askAiOpen: "toggle",
   customColorLabel: "theme",
   customAutoShow: "live",
-  customOnTheme: "follow",
+  customOnTheme: "keep",
   navWidget: false,
   navWidgetEdge: "line",
   navWidgetGap: "all",
@@ -1771,6 +1783,8 @@ export interface DeriveOptions {
   grayGradient?: boolean;
   /** Sidebar hover is a lighter shade of the theme (Dec 15, 2026, proto navHover "shade"). Unset = true. */
   hoverShade?: boolean;
+  /** Dark nav darkening (Dec 18, 2026). Unset = the live store's value; the nav lab passes its own for before/after. */
+  darkTune?: DarkTune;
 }
 
 /** The platform's own top bar ground, per mode: what a plain (unthemed) top bar is. */
@@ -1921,6 +1935,16 @@ export function deriveChrome(
     sidebarBg = pick("sidebar") ?? bgOf("sidebar");
     topbarBg = pick("topbar") ?? bgOf("topbar");
     railBg = pick("rail") ?? bgOf("rail");
+  }
+
+  // Dec 18, 2026: dark nav darkening (design/dark-tune.ts). Every dark nav
+  // surface moves in OKLCH by the overall + per-hue controls before any ink,
+  // hover, or selected color is derived from it, so those follow the new ground.
+  if (mode === "dark") {
+    const tune = opts.darkTune ?? getDarkTune();
+    sidebarBg = tuneDarkSurface(sidebarBg, tune);
+    railBg = tuneDarkSurface(railBg, tune);
+    topbarBg = tuneDarkSurface(topbarBg, tune);
   }
 
   // Dec 8, 2026: the top bar keeps the platform's color unless proto topbarFixed is off.

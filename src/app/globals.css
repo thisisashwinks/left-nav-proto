@@ -859,3 +859,30 @@
 :root[data-scrollbars="overlay"] [data-scroll-region][class*="pr-[max("] {
   --nav-scroll-gutter: 0px;
 }
+
+/*
+ * Dark image dimming (Dec 18, 2026, Khoi's suggestion). On a dark page, bright
+ * content images (community banners and other PNGs) sit under a translucent
+ * dark layer, and hover brings back full brightness. brightness(1 - a) is the
+ * same pixels as a black overlay at opacity a, and works on a bare <img>.
+ * Written by DarkModeApplier: data-img-dim ("all" | "community"), --img-dim,
+ * data-img-dim-hover. SVGs, round avatars and [data-no-dim] are left alone
+ * in "all"; "community" dims only [data-dim-image] (the group banners).
+ */
+:root[data-img-dim="all"] [data-page-theme="dark"] img:not([src$=".svg"]):not(.rounded-full):not([data-no-dim]),
+:root[data-img-dim] [data-page-theme="dark"] [data-dim-image] {
+  filter: brightness(calc(1 - var(--img-dim, 0.24)));
+  transition: filter 200ms ease-out;
+}
+:root[data-img-dim][data-img-dim-hover="on"] [data-page-theme="dark"] img:not([data-no-dim]):hover,
+:root[data-img-dim][data-img-dim-hover="on"] [data-page-theme="dark"] [data-dim-group]:hover img,
+:root[data-img-dim][data-img-dim-hover="on"] [data-page-theme="dark"] [data-dim-group]:hover [data-dim-image],
+:root[data-img-dim][data-img-dim-hover="on"] [data-page-theme="dark"] [data-dim-image]:hover {
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-img-dim] [data-page-theme="dark"] img,
+  :root[data-img-dim] [data-page-theme="dark"] [data-dim-image] {
+    transition: none;
+  }
+}

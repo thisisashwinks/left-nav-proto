@@ -784,6 +784,20 @@ import {
 } from "@/components/bulk/bulk-config";
 import { useBulkActions } from "@/components/bulk/bulk-provider";
 import { useBranding } from "@/components/branding/branding-provider";
+import { useDarkTune } from "@/components/theme/use-dark-tune";
+import { useRouter } from "next/navigation";
+import {
+  DEFAULT_DARK_TUNE,
+  HUE_BANDS,
+  HUE_BAND_LABELS,
+  HUE_BAND_SWATCH,
+  navTuneActive,
+  resetDarkNav,
+  setBand,
+  setDarkTune,
+  type DarkEngine,
+  type HueBand,
+} from "@/design/dark-tune";
 import {
   BRANDING_ACCESS_LABELS,
   BRANDING_KEYWORDS,
@@ -4883,10 +4897,10 @@ function BrandingSection({
                 {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
                   <Segmented
                     label="Custom colors sit"
-                    options={["row", "stack"] as const}
-                    value={proto.customInlinePlace ?? "row"}
-                    onChange={(v: "stack" | "row") => setProto({ customInlinePlace: v })}
-                    format={(v) => (v === "stack" ? "One below the other, under Custom" : "Side by side, under Custom")}
+                    options={["card", "row", "stack"] as const}
+                    value={proto.customInlinePlace ?? "card"}
+                    onChange={(v: "card" | "stack" | "row") => setProto({ customInlinePlace: v })}
+                    format={(v) => (v === "card" ? "Inside the Custom card, which grows (equal columns)" : v === "stack" ? "One below the other, under Custom" : "Side by side, under Custom")}
                     keywords={`custom colors custom theme inline stack row sidebar text icons ${kw}`}
                   />
                 ) : null}
@@ -4898,7 +4912,7 @@ function BrandingSection({
                     keywords={`custom colors custom column divider line separator ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" && (proto.customInlinePlace ?? "card") !== "card" ? (
                   <Segmented
                     label="Custom column width"
                     options={["wide", "equal"] as const}
@@ -4915,6 +4929,24 @@ function BrandingSection({
                     onChange={(v: boolean) => setProto({ customInlineChevron: v })}
                     keywords={`custom card chevron dropdown icon arrow ${kw}`}
                   />
+                ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ["inline", "drill", "swatch"].includes(proto.customBrandPicker ?? "inline") ? (
+                  <>
+                    <Toggle
+                      label="Custom card dot shows the color"
+                      checked={proto.customDotColor ?? false}
+                      onChange={(v: boolean) => setProto({ customDotColor: v })}
+                      keywords={`custom card dot rainbow sidebar color swatch ${kw}`}
+                    />
+                    <Note>Off: the dot stays a rainbow. On: it shows the sidebar color once one is set.</Note>
+                    <Toggle
+                      label="Contrast help on custom colors"
+                      checked={proto.customContrastWarn ?? false}
+                      onChange={(v: boolean) => setProto({ customContrastWarn: v })}
+                      keywords={`custom colors contrast warning hard to read use suggestion fix tag accessibility picker aa ${kw}`}
+                    />
+                    <Note>Off: no Hard to read mark, no Use suggestions, and no readability line or hints in the color picker. Text stays on Auto (white or black by the sidebar&apos;s luminance) until it&apos;s set by hand.</Note>
+                  </>
                 ) : null}
                 {["inline", "drill"].includes(proto.customBrandPicker ?? "inline") ? (
                   <Segmented
@@ -4946,7 +4978,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown click outside close dismiss ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ["drill", "inline"].includes(proto.customBrandPicker ?? "inline") ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ["drill", "inline"].includes(proto.customBrandPicker ?? "inline") && (proto.customContrastWarn ?? false) ? (
                   <Segmented
                     label="Contrast warning sits"
                     options={["card", "left", "right", "inside"] as const}
@@ -4956,7 +4988,7 @@ function BrandingSection({
                     keywords={`custom colors custom theme dropdown warning contrast hard to read inside outside ${kw}`}
                   />
                 ) : null}
-                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && ((proto.customBrandPicker ?? "inline") === "swatch" || (["drill", "inline"].includes(proto.customBrandPicker ?? "inline") && (proto.customDropWarn ?? "card") === "card")) ? (
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customContrastWarn ?? false) && ((proto.customBrandPicker ?? "inline") === "swatch" || (["drill", "inline"].includes(proto.customBrandPicker ?? "inline") && (proto.customDropWarn ?? "card") === "card")) ? (
                   <Segmented
                     label="Custom card warning mark"
                     options={["tagText", "tagIcon", "icon", "iconText"] as const}
@@ -5115,7 +5147,7 @@ function BrandingSection({
                 <Segmented
                   label="Picking a theme"
                   options={["follow", "keep"] as const}
-                  value={proto.customOnTheme ?? "follow"}
+                  value={proto.customOnTheme ?? "keep"}
                   onChange={(v: "follow" | "keep") => setProto({ customOnTheme: v })}
                   format={(v) => (v === "follow" ? "Custom colors follow it" : "Custom colors stay")}
                   keywords={`custom colors custom theme pick theme follow keep sticky change background preset ${kw}`}
@@ -5193,6 +5225,15 @@ function BrandingSection({
                   hint="Opacity of the noise over the gradient"
                 />
               ) : null}
+              <Segmented
+                label="Canvas edge on the gradient"
+                options={["alpha", "gray", "off"] as const}
+                value={proto.gradientCanvasLine ?? "alpha"}
+                onChange={(v: "alpha" | "gray" | "off") => setProto({ gradientCanvasLine: v })}
+                format={(v) => (v === "alpha" ? "Crisp line, see-through dark" : v === "gray" ? "Crisp line, darker gray" : "Soft shadow only (earlier)")}
+                keywords={`window gradient canvas edge border line blurry shadow crisp hairline grain dither ${kw}`}
+              />
+              <Note>A 1px line on the canvas card&apos;s edge while the window gradient is on, in front of its soft shadow.</Note>
               <Segmented
                 label="Selected row on themes"
                 options={["white", "tint", "solid"] as const}
@@ -6686,6 +6727,7 @@ const SECTIONS = [
   "Edit card",
   "Theme",
   "Branding",
+  "Dark mode",
   "Search",
   "Nav structure",
   "Bulk actions",
@@ -7384,6 +7426,165 @@ function ColumnStacks({
           {column}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Dark mode (Dec 18, 2026): the page engine, the dark nav darkening controls,
+ * and bright-image dimming. All three live in design/dark-tune.ts and act on
+ * /dark-mode only; the lab at /dark-mode/nav-lab shows every preset before
+ * and after and exports the numbers for eng.
+ */
+function DarkModeSection({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { darkRoute } = useBranding();
+  const t = useDarkTune();
+  const router = useRouter();
+  const kw = "dark mode night oklch staging";
+  const d = DEFAULT_DARK_TUNE;
+  const changedCount =
+    (t.engine !== d.engine ? 1 : 0) +
+    (navTuneActive(t) ? 1 : 0) +
+    (t.imageDim !== d.imageDim || t.imageDimAmount !== d.imageDimAmount || t.imageHoverRestore !== d.imageHoverRestore || t.imageScope !== d.imageScope ? 1 : 0);
+  return (
+    <Section id="Dark mode" open={open} onToggle={onToggle} changedCount={changedCount} onReset={() => setDarkTune(DEFAULT_DARK_TUNE)}>
+      {!darkRoute ? <Note>These act on /dark-mode only. This URL has no dark mode.</Note> : null}
+      <Segmented
+        label="Page dark engine"
+        options={["staging", "proto"] as const}
+        value={t.engine}
+        onChange={(v: DarkEngine) => setDarkTune({ engine: v })}
+        format={(v) => (v === "staging" ? "Staging (OKLCH)" : "Prototype")}
+        keywords={`engine platform theme ramps highrise ${kw}`}
+      />
+      <Note>
+        {t.engine === "staging"
+          ? "Staging's engine from spm-ts #14567: every HighRise ramp is recomputed in OKLCH from the accent. Canvas #0c111d, surface #161b26."
+          : "The prototype's own hand-tuned dark: #0b0b0e canvas, #15151a surface."}
+      </Note>
+
+      <Toggle
+        label="Darken dark nav"
+        checked={t.navOn}
+        onChange={(v) => setDarkTune({ navOn: v })}
+        keywords={`sidebar rail top bar saturation chroma lightness ${kw}`}
+      />
+      <ThemeRange
+        label="Nav lightness (overall)"
+        value={t.navL}
+        min={-15}
+        max={10}
+        unit=" pts"
+        base={0}
+        onChange={(v) => setDarkTune({ navL: v })}
+        hint="OKLCH L shift for the dark sidebar, rail, and top bar. Negative is darker."
+        keywords={`darker darkness ${kw}`}
+      />
+      <ThemeRange
+        label="Nav saturation (overall)"
+        value={t.navC}
+        min={0}
+        max={150}
+        step={5}
+        unit="%"
+        base={100}
+        onChange={(v) => setDarkTune({ navC: v })}
+        hint="OKLCH chroma scale. Below 100% is less saturated."
+        keywords={`chroma saturated desaturate ${kw}`}
+      />
+      <ThemeRange
+        label="Nav max lightness"
+        value={t.navMaxL}
+        min={10}
+        max={100}
+        unit=""
+        base={100}
+        onChange={(v) => setDarkTune({ navMaxL: v })}
+        hint="A ceiling on OKLCH L (×0.01). 100 is no cap."
+        keywords={`cap ceiling ${kw}`}
+      />
+      <Note>Per hue, on top of the overall values. Grays (chroma under 0.02) take only the overall values.</Note>
+      {HUE_BANDS.map((b) => (
+        <BandRow key={b} band={b} />
+      ))}
+      <ActionRow label="Before/after for every preset" action="Open lab" onClick={() => router.push("/dark-mode/nav-lab")} />
+      <ActionRow label="Nav darkening" action="Reset" onClick={resetDarkNav} />
+
+      <Toggle
+        label="Dim bright images"
+        checked={t.imageDim}
+        onChange={(v) => setDarkTune({ imageDim: v })}
+        keywords={`png banner photo overlay brightness community ${kw}`}
+      />
+      <ThemeRange
+        label="Image overlay"
+        value={t.imageDimAmount}
+        min={0}
+        max={60}
+        unit="%"
+        base={d.imageDimAmount}
+        onChange={(v) => setDarkTune({ imageDimAmount: v })}
+        hint="Opacity of the dark layer over content images."
+        keywords={`dim overlay opacity ${kw}`}
+      />
+      <Toggle
+        label="Hover restores brightness"
+        checked={t.imageHoverRestore}
+        onChange={(v) => setDarkTune({ imageHoverRestore: v })}
+        keywords={`hover image ${kw}`}
+      />
+      <Segmented
+        label="Dims"
+        options={["all", "community"] as const}
+        value={t.imageScope}
+        onChange={(v: "all" | "community") => setDarkTune({ imageScope: v })}
+        format={(v) => (v === "all" ? "All content images" : "Community banners only")}
+        keywords={`scope images ${kw}`}
+      />
+      <Note>Try it on Communities › Groups at /dark-mode: its covers there are bright PNG banners.</Note>
+    </Section>
+  );
+}
+
+/** One hue band: lightness shift and chroma scale, side by side. */
+function BandRow({ band }: { band: HueBand }) {
+  const t = useDarkTune();
+  const v = t.bands[band];
+  const label = HUE_BAND_LABELS[band];
+  const { hidden, mark } = useFiltered(label, "hue band dark nav lightness saturation chroma");
+  const changed = v.l !== 0 || v.c !== 100;
+  return (
+    <div {...mark} className={cn("flex-col gap-[4px]", hidden ? "hidden" : "flex")}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-[6px] text-[11px] leading-none text-pg-muted">
+          <span className="size-[8px] rounded-full" style={{ background: HUE_BAND_SWATCH[band] }} />
+          {label}
+        </span>
+        <span className={cn("font-mono text-[11px] leading-none tabular-nums", changed ? "font-semibold text-brand" : "text-pg-text")}>
+          L {v.l > 0 ? `+${v.l}` : v.l} · C {v.c}%
+        </span>
+      </span>
+      <span className="grid grid-cols-2 gap-[8px]">
+        <input
+          type="range"
+          aria-label={`${label} lightness`}
+          min={-15}
+          max={10}
+          value={v.l}
+          onChange={(e) => setBand(band, { l: Number(e.target.value) })}
+          className="h-[4px] w-full cursor-pointer appearance-none rounded-full bg-pg-border accent-brand"
+        />
+        <input
+          type="range"
+          aria-label={`${label} saturation`}
+          min={0}
+          max={150}
+          step={5}
+          value={v.c}
+          onChange={(e) => setBand(band, { c: Number(e.target.value) })}
+          className="h-[4px] w-full cursor-pointer appearance-none rounded-full bg-pg-border accent-brand"
+        />
+      </span>
     </div>
   );
 }
@@ -10010,6 +10211,11 @@ export function TuningPanel() {
         <BrandingSection
           open={openSections.includes("Branding")}
           onToggle={() => toggleSection("Branding")}
+        />
+
+        <DarkModeSection
+          open={openSections.includes("Dark mode")}
+          onToggle={() => toggleSection("Dark mode")}
         />
 
         <NavStructureSection

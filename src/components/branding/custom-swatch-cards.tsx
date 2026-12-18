@@ -306,26 +306,30 @@ export function SwatchMiniPair({
   sidebarLabel = "Sidebar",
   height = 32,
   gap = 8,
+  contrast = true,
+  hideAuto = false,
 }: Pick<SwatchVariantProps, "sidebar" | "text" | "textAuto" | "showHex" | "disabled" | "onSidebar" | "onText"> & {
   /** One above the other (the dropdown). */ stack?: boolean;
   /** The first card's name (proto customSidebarLabel, Dec 17, 2026). */ sidebarLabel?: string;
   /** Card height and the gap between the 2 (the inline Custom card fits them to the theme rows). */ height?: number;
   gap?: number;
+  /** Contrast help (proto customContrastWarn): the Use tag, and the picker's readability line. */ contrast?: boolean;
+  /** No "Auto" text (inside the one Custom card, Dec 18, 2026, where the 2 colors share a theme column's width). */ hideAuto?: boolean;
 }) {
   // The right end, over the card: the "Use" fix tag when it is hard to read, then Auto or the reset ×.
   // Tall cards (40px, side by side under the inline Custom card, Dec 17, 2026): "Auto" is plain muted
   // text on the name's line instead of a tag, with 10px side padding and a 20px swatch.
   const twoLine = height >= 40;
   const mini = (name: string, value: string, onPick: (h: string) => void, against: ContrastAgainst, auto?: boolean, onReset?: () => void) => {
-    const fix = inlineFixFor(value, against);
+    const fix = contrast ? inlineFixFor(value, against) : null;
     const reset = !auto && !!onReset && !disabled;
-    const tagAuto = auto && !twoLine;
+    const tagAuto = auto && !twoLine && !hideAuto;
     return (
       <div className="group/mini relative min-w-0">
         <PickButton
           label={name}
           value={value}
-          against={against}
+          against={contrast ? against : undefined}
           onPick={onPick}
           disabled={disabled}
           className={cn(
@@ -336,7 +340,7 @@ export function SwatchMiniPair({
         >
           <span aria-hidden="true" className={cn("shrink-0 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.14)]", height < 30 ? "size-[16px] rounded-[4px]" : "size-[20px]")} style={{ background: value }} />
           <span className="min-w-0 truncate text-[13px] leading-[18px] text-pg-heading" title={name}>{name}</span>
-          {auto && twoLine ? <span className="ml-auto shrink-0 text-[13px] leading-[18px] text-pg-muted">Auto</span> : null}
+          {auto && twoLine && !hideAuto ? <span className="ml-auto shrink-0 text-[13px] leading-[18px] text-pg-muted">Auto</span> : null}
           {showHex ? <span className="ml-auto shrink-0 font-mono text-[12px] leading-[16px] text-pg-muted">{value.toUpperCase()}</span> : null}
         </PickButton>
         <span className="absolute top-1/2 right-[6px] flex -translate-y-1/2 items-center gap-[4px]">

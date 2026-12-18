@@ -1,0 +1,82 @@
+"use client";
+
+import * as React from "react";
+import { useBrandingOptional } from "@/components/branding/branding-provider";
+import { useLiveChrome } from "@/components/branding/branding-applier";
+import { accentFor } from "@/design/branding";
+import { stagingDarkPageCss } from "@/design/platform-theme";
+import { useDarkTune } from "./use-dark-tune";
+
+/**
+ * Dark mode engine + bright-image dimming (Dec 18, 2026). /dark-mode only.
+ *
+ * Engine: `data-dark-engine` on <html> picks which dark the pages wear.
+ *   "staging" writes the staging OKLCH stylesheet (design/platform-theme.ts):
+ *   ramps, contract tokens and page tokens, scoped to dark page planes.
+ *   The accent fed in is the theme's dark accent, as staging feeds its dark
+ *   pair's accent; the platform default (and primary reach "chrome") feeds
+ *   null, which staging reads as HighLevel blue.
+ *   "proto" writes nothing: the prototype's own dark in tokens.css stays.
+ *
+ * Images: `data-img-dim` ("all" | "community") with `--img-dim` (0–1) and
+ * `data-img-dim-hover`. The CSS is in globals.css ("Dark image dimming").
+ * brightness(1 − a) is used for the overlay, which gives the same pixels as a
+ * black layer at opacity a, and it works on a bare <img> where ::after can't.
+ */
+export function DarkModeApplier(): null {
+  const branding = useBrandingOptional();
+  const darkRoute = branding?.darkRoute ?? false;
+  const primaryReach = branding?.proto.primaryReach ?? "app";
+  const tune = useDarkTune();
+  const { chrome, theme } = useLiveChrome();
+
+  const accent = !chrome || primaryReach !== "app" ? null : (theme.fine?.dark?.accent ?? accentFor(theme, "dark"));
+  const engine = darkRoute ? tune.engine : null;
+
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const id = "proto-staging-dark";
+    let style = document.getElementById(id) as HTMLStyleElement | null;
+    if (engine !== "staging") {
+      style?.remove();
+      if (engine) root.dataset.darkEngine = engine;
+      else delete root.dataset.darkEngine;
+      return;
+    }
+    if (!style) {
+      style = document.createElement("style");
+      style.id = id;
+      document.head.appendChild(style);
+    }
+    style.textContent = stagingDarkPageCss(accent);
+    root.dataset.darkEngine = "staging";
+  }, [engine, accent]);
+
+  React.useEffect(() => {
+    const root = document.documentElement;
+    if (darkRoute && tune.imageDim && tune.imageDimAmount > 0) {
+      root.dataset.imgDim = tune.imageScope;
+      root.style.setProperty("--img-dim", String(tune.imageDimAmount / 100));
+      if (tune.imageHoverRestore) root.dataset.imgDimHover = "on";
+      else delete root.dataset.imgDimHover;
+    } else {
+      delete root.dataset.imgDim;
+      delete root.dataset.imgDimHover;
+      root.style.removeProperty("--img-dim");
+    }
+  }, [darkRoute, tune.imageDim, tune.imageDimAmount, tune.imageHoverRestore, tune.imageScope]);
+
+  React.useEffect(
+    () => () => {
+      const root = document.documentElement;
+      document.getElementById("proto-staging-dark")?.remove();
+      delete root.dataset.darkEngine;
+      delete root.dataset.imgDim;
+      delete root.dataset.imgDimHover;
+      root.style.removeProperty("--img-dim");
+    },
+    [],
+  );
+
+  return null;
+}

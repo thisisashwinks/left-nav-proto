@@ -11,6 +11,7 @@ import { PinFeedbackProvider } from "@/components/nav/pin-feedback";
 import { NavProfilesProvider } from "@/components/nav/nav-profiles";
 import { NavLayoutProvider } from "@/components/nav/nav-layout-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { DarkModeApplier } from "@/components/theme/dark-mode-applier";
 import { TuningPanel } from "@/components/tuning/tuning-panel";
 import { TuningProvider } from "@/components/tuning/tuning-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -75,6 +76,7 @@ export default function RootLayout({
                 <BrandProvider>
                 <BrandingProvider>
                   <BrandingApplier />
+                  <DarkModeApplier />
                   <PinFeedbackProvider>
                   <NavTemplatesProvider>
                     <AgencyLayoutProvider>

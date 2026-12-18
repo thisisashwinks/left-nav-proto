@@ -19,6 +19,7 @@
  */
 
 import * as React from "react";
+import { useDarkTune } from "@/components/theme/use-dark-tune";
 import { createPortal } from "react-dom";
 import { ContrastFixTag, ContrastFlag, ContrastPicker, inlineFixFor, nearestPassing, type ContrastAgainst, type ContrastLook } from "./contrast-picker";
 import { InfoTip } from "@/components/calendars/settings/edit-controls";
@@ -408,9 +409,10 @@ function HexField({
 /** Split circle: the sidebar colour over the accent, for the current mode (Nov 19). */
 function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
   const { proto } = useBranding();
+  const darkTune = useDarkTune();
   const d = React.useMemo(
-    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
-    [preset, mode, proto.railStep, proto.darkStrength],
+    () => deriveChrome(themeFromPreset(preset), mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3", darkTune }),
+    [preset, mode, proto.railStep, proto.darkStrength, darkTune],
   );
   return (
     <span
@@ -424,9 +426,10 @@ function PresetDot({ preset, mode }: { preset: BrandingPreset; mode: Mode }) {
 /** PresetDot for a theme that is no preset: the Advanced tile (Dec 11, 2026). */
 function ThemeDot({ theme, mode }: { theme: BrandingTheme; mode: Mode }) {
   const { proto } = useBranding();
+  const darkTune = useDarkTune();
   const d = React.useMemo(
-    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3" }),
-    [theme, mode, proto.railStep, proto.darkStrength, proto.topbarFixed],
+    () => deriveChrome(theme, mode, { railStep: proto.railStep, darkStrength: proto.darkStrength, topbarFixed: proto.topbarFixed ?? true, selected: proto.navSelected ?? "white", ink: proto.inkRule ?? "white3", darkTune }),
+    [theme, mode, proto.railStep, proto.darkStrength, proto.topbarFixed, darkTune],
   );
   return (
     <span
@@ -3597,7 +3600,9 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   // Inline Custom (proto customBrandPicker "inline", default, Dec 17, 2026): 6 themes, Custom beside them.
   const inline = look === "tile" && (proto.customLayout ?? "swatches") === "swatches" && (proto.customBrandPicker ?? "inline") === "inline";
   const presets = look === "tile" ? all.slice(0, inline ? 6 : 5) : all;
-  const inlinePlace = proto.customInlinePlace ?? "row";
+  const inlinePlace = proto.customInlinePlace ?? "card";
+  // One card (Dec 18, 2026): the Custom card itself grows down over both rows and holds the 2 colors.
+  const oneCard = inlinePlace === "card";
   // Stacked: the theme rows grow 20% (40 → 48px) so Custom and its 2 colors fit in the same 2 rows.
   const tileH = inline && inlinePlace === "stack" ? 48 : undefined;
   const sidebarLabel = { sidebar: "Sidebar", navBg: "Navigation background", navBgColor: "Navigation background color" }[proto.customSidebarLabel ?? "sidebar"];
@@ -3657,7 +3662,9 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   // Where the Custom dropdown's contrast warning sits (proto customDropWarn, Dec 15, 2026):
   // "left" (default) under the 2nd row, cols 1–2, gradient below; "right" beside the gradient; "inside" the dropdown.
   // "card" (default, Dec 15, 2026): no banner; a warning mark on the Custom card itself, with the message on hover.
-  const warnPlace = (() => { const v = proto.customDropWarn ?? "card"; return v === "outside" ? "left" : v; })();
+  // Contrast help on the custom colors is off by default (proto customContrastWarn, Dec 18, 2026): no mark, banner, Use tags, or picker hints.
+  const warnOn = proto.customContrastWarn ?? false;
+  const warnPlace = (() => { if (!warnOn) return "none" as const; const v = proto.customDropWarn ?? "card"; return v === "outside" ? "left" : v; })();
   const warnBadge = proto.customWarnBadge ?? "tagText";
   const warnInside = warnPlace === "inside";
   // The one color field's label (proto customColorLabel, Dec 14, 2026): "Theme color" by default.
@@ -3815,7 +3822,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   const drillText = viewStash.text ?? derived.sidebar.fg;
   const drillFails = !disabled && (!!inlineFixFor(drillSidebar, { color: drillText, min: 4.5 }) || !!inlineFixFor(drillText, { color: drillSidebar, min: 4.5 }));
   const warnMessage = "Some colors may be hard to read. Try a lighter or darker shade.";
-  const cardWarn = (((drill || inline) && warnPlace === "card") || swatchOnly) && isCustom && drillFails ? (
+  const cardWarn = (((drill || inline) && warnPlace === "card") || (swatchOnly && warnOn)) && isCustom && drillFails ? (
     <span className="group/warn relative inline-flex shrink-0" aria-label={warnMessage} role="img">
       <span
         className={cn(
@@ -3835,7 +3842,8 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   ) : null;
   // The Custom card's dot (Dec 17, 2026): the sidebar color once one is set and Custom is the
   // theme in use; the rainbow otherwise (another theme picked, or nothing changed yet).
-  const customDot = isCustom && (stash.bgSet || stash.picked) ? stash.bg : "conic-gradient(#f04438, #f79009, #fdb022, #12b76a, #2e90fa, #7a5af8, #ee46bc, #f04438)";
+  // A rainbow by default (Dec 18, 2026); proto customDotColor shows the sidebar color once one is set.
+  const customDot = (proto.customDotColor ?? false) && isCustom && (stash.bgSet || stash.picked) ? stash.bg : "conic-gradient(#f04438, #f79009, #fdb022, #12b76a, #2e90fa, #7a5af8, #ee46bc, #f04438)";
   const customTileDrillButton = (
     <button
       type="button"
@@ -3888,7 +3896,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
         label="Sidebar"
         title="Pick a sidebar color"
         value={viewStash.bg}
-        against={{ color: viewStash.text ?? derived.sidebar.fg, min: 4.5 }}
+        {...(warnOn ? { against: { color: viewStash.text ?? derived.sidebar.fg, min: 4.5 } } : {})}
         onPick={(h: string) => { const next: CustomColors = { ...viewStash, bg: h, base: h, brand: h, bgSet: true }; delete next.look; delete next.accent; commit(next); }}
         disabled={disabled}
         openSignal={tilePickerSignal}
@@ -3916,10 +3924,12 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [drillOpen, drillUi, awayClose]);
-  const drillPair = (o: { stack?: boolean; height?: number; gap?: number } = {}) => (
+  const drillPair = (o: { stack?: boolean; height?: number; gap?: number; hideAuto?: boolean } = {}) => (
     <SwatchMiniPair
       stack={o.stack ?? true}
       sidebarLabel={sidebarLabel}
+      contrast={warnOn}
+      hideAuto={o.hideAuto ?? false}
       {...(o.height ? { height: o.height } : {})}
       {...(o.gap !== undefined ? { gap: o.gap } : {})}
       sidebar={viewStash.bg}
@@ -4000,6 +4010,25 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       {inlineChevron ? <ChevronDown size={16} aria-hidden="true" className={cn("shrink-0 transition-transform", isCustom ? "rotate-180 text-pg-heading" : "text-pg-muted")} /> : null}
     </button>
   );
+  // Custom picked, one card: the card grows to 2 rows (40 + 8 + 40), its header on top and
+  // Sidebar and Text & icons side by side under it. Clicking the header does nothing (it stays open).
+  const customOneCard = () =>
+    isCustom ? (
+      <div key="custom" className={cn("motion-fade-in flex h-[88px] min-w-0 flex-col rounded-[8px] bg-pg-surface shadow-[inset_0_0_0_1.5px_var(--pg-heading)]", disabled && "opacity-50")}>
+        <div role="radio" aria-checked="true" aria-expanded="true" title={logoTagged ? "Custom - From your logo" : "Custom"} className="flex h-[42px] shrink-0 items-center gap-[8px] px-[10px]">
+          <span aria-hidden="true" className="size-[20px] shrink-0 rounded-full shadow-[inset_0_0_0_1px_rgba(16,24,40,0.12)]" style={{ background: customDot }} />
+          {label("Custom", true)}
+          {logoUntouched ? <span className="shrink-0 rounded-[6px] bg-[var(--hr-success-50,#ecfdf3)] px-[6px] text-[12px] leading-[18px] font-medium text-[var(--hr-success-700,#067647)]">Logo</span> : null}
+          {cardWarn}
+          <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" />
+        </div>
+        <div role="group" aria-label="Custom theme colors" className="px-[6px] pb-[6px]">
+          {drillPair({ stack: false, height: 40, gap: 6, hideAuto: true })}
+        </div>
+      </div>
+    ) : (
+      customInlineCard()
+    );
   const customTileDrill = () => (
     <div key="custom" ref={drillWrap} className="relative min-w-0">
       {customTileDrillButton}
@@ -4221,11 +4250,11 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
               // 1.2x stacked, 1.6x side by side (20% narrower than before, Dec 17, 2026).
               // Divider (proto customInlineDivider): a line between the themes and the Custom column.
               <div>
-                <div role="radiogroup" aria-label="Themes" className="grid items-start gap-[8px]" style={{ gridTemplateColumns: `repeat(3, minmax(0, 1fr)) minmax(0, ${(proto.customInlineWide ?? true) ? (inlinePlace === "row" ? 1.95 : 1.2) : 1}fr)` }}>
+                <div role="radiogroup" aria-label="Themes" className="grid items-start gap-[8px]" style={{ gridTemplateColumns: `repeat(3, minmax(0, 1fr)) minmax(0, ${!oneCard && (proto.customInlineWide ?? true) ? (inlinePlace === "row" ? 1.95 : 1.2) : 1}fr)` }}>
                   <div className="col-span-3 grid content-start gap-[8px]" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>{tiles}</div>
                   <div className={cn("flex min-w-0 flex-col", (proto.customInlineDivider ?? false) && "self-stretch border-l border-pg-border pl-[8px]")}>
-                    {customInlineCard()}
-                    {isCustom ? (
+                    {oneCard ? customOneCard() : customInlineCard()}
+                    {isCustom && !oneCard ? (
                       <div role="group" aria-label="Custom theme colors" className="motion-fade-in mt-[8px]">
                         {inlinePlace === "stack" ? drillPair({ height: 26, gap: 4 }) : drillPair({ stack: false, height: 40, gap: 8 })}
                       </div>

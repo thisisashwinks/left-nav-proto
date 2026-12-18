@@ -8,6 +8,7 @@ import { Select, TextInput } from "@/components/page/form-controls";
 import { showToast } from "@/components/page/toast";
 import { usePrototypeEmpty } from "@/components/page/empty-state-axis";
 import { useTheme } from "@/components/theme/theme-provider";
+import { useBrandingOptional } from "@/components/branding/branding-provider";
 import {
   CommunityIllustration,
   FaceAvatar,
@@ -37,6 +38,27 @@ const FILTER_OPTIONS = [
 const STATUS_LABEL: Record<GroupStatus, string> = { active: "Active", inactive: "Inactive" };
 
 /**
+ * Bright PNG banners (Dec 18, 2026), on /dark-mode only: real communities
+ * upload bright artwork, and those banners are what glare on a dark canvas.
+ * The groups that still wear the drawn default/brand cover take one of these
+ * for display; an uploaded cover is kept. Bright-image dimming in dark mode
+ * (globals.css "Dark image dimming") is tested against these.
+ */
+const BRIGHT_BANNERS = ["morning-yoga", "real-estate", "bakers-corner", "summer-bootcamp", "plant-parents", "creator-lab"].map(
+  (n) => `/communities/${n}.png`,
+);
+const BRIGHT_NAMES = ["Morning yoga club", "Real estate mastermind", "Bakers' corner", "Summer bootcamp", "Plant parents", "Creator lab"];
+
+function withBrightBanners(groups: CommunityGroup[]): CommunityGroup[] {
+  let i = 0;
+  return groups.map((g) => {
+    if (g.cover.kind === "upload") return g;
+    const n = i++ % BRIGHT_BANNERS.length;
+    return { ...g, name: BRIGHT_NAMES[n]!, cover: { kind: "upload", src: BRIGHT_BANNERS[n]! } };
+  });
+}
+
+/**
  * Creator Hub ▸ Communities ▸ Groups.
  *
  * Empty when the prototype's Empty state toggle is on, or when the account
@@ -49,7 +71,9 @@ export function CommunityGroupsPage() {
   const empty = usePrototypeEmpty("community-groups");
   const { effective } = useTheme();
   const stored = useGroups();
-  const groups = empty ? [] : stored;
+  const darkRoute = useBrandingOptional()?.darkRoute ?? false;
+  const shownStore = React.useMemo(() => (darkRoute ? withBrightBanners(stored) : stored), [darkRoute, stored]);
+  const groups = empty ? [] : shownStore;
   const [filter, setFilter] = React.useState<StatusFilter>("active");
   const [creating, setCreating] = React.useState(false);
   const [ownerFor, setOwnerFor] = React.useState<CommunityGroup | null>(null);
@@ -143,9 +167,9 @@ function GroupCard({
 }) {
   return (
     // No overflow-hidden on the card itself: the status menu has to escape it.
-    <article className="flex flex-col rounded-[12px] bg-pg-surface shadow-[inset_0_0_0_1px_var(--pg-card-border),0_1px_2px_0_rgba(16,24,40,0.04)]">
+    <article data-dim-group className="flex flex-col rounded-[12px] bg-pg-surface shadow-[inset_0_0_0_1px_var(--pg-card-border),0_1px_2px_0_rgba(16,24,40,0.04)]">
       <div className="relative">
-        <div className="h-[200px] overflow-hidden rounded-t-[12px]">
+        <div data-dim-image={group.cover.kind === "upload" ? "" : undefined} className="h-[200px] overflow-hidden rounded-t-[12px]">
           <GroupCoverArt cover={group.cover} />
         </div>
         <div className="absolute bottom-0 left-1/2 size-[110px] -translate-x-1/2 translate-y-1/2 overflow-hidden rounded-full shadow-[0_0_0_4px_var(--pg-surface),0_4px_10px_-2px_rgba(16,24,40,0.18)]">

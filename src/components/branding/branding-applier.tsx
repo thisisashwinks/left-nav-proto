@@ -31,6 +31,7 @@ import {
   grainAmountDefault,
 } from "@/design/branding";
 import { useBranding, useBrandingOptional } from "./branding-provider";
+import { useDarkTune } from "@/components/theme/use-dark-tune";
 
 /**
  * Paints the live branding onto the real app chrome (Nov 18).
@@ -262,6 +263,8 @@ export function useLiveChrome(): LiveChrome {
   // Dec 14, 2026: accent reach "all" also ends the window gradient in an accent shade.
   // Dec 15, 2026: the gradient ends in a deeper shade of the sidebar color by default (proto gradientShade "base").
   const accentGradient = (proto.accentReach ?? "all") === "all" && (proto.gradientShade ?? "base") === "accent";
+  // Dec 18, 2026: the dark nav darkening controls (design/dark-tune.ts) re-derive the chrome live.
+  const darkTune = useDarkTune();
   return React.useMemo(() => {
     const theme = resolved(live);
     const chrome = isDefaultTheme(theme)
@@ -269,7 +272,7 @@ export function useLiveChrome(): LiveChrome {
       : (() => {
           // The Default theme with only the gradient on (Dec 15, 2026): gray gradient, white selected row, grayscale avatars.
           const grayLook = theme.gradient && isDefaultTheme({ ...theme, gradient: false });
-          return deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected: grayLook ? "white" : selected, ink, accentGradient, grayGradient: grayLook, hoverShade });
+          return deriveChrome(theme, mode, { railStep, darkStrength, topbarFixed, selected: grayLook ? "white" : selected, ink, accentGradient, grayGradient: grayLook, hoverShade, darkTune });
         })();
     return {
       accountId: activeThemeAccount,
@@ -279,7 +282,7 @@ export function useLiveChrome(): LiveChrome {
       assets: resolveAssets(live, activeThemeAccount),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, ink, accentGradient, hoverShade, minimal, keepGradient, keepMode]);
+  }, [live, activeThemeAccount, mode, railStep, darkStrength, topbarFixed, selected, ink, accentGradient, hoverShade, minimal, keepGradient, keepMode, darkTune]);
 }
 
 /**
@@ -531,6 +534,7 @@ export function BrandingApplier(): null {
       delete root.dataset.branding;
       delete root.dataset.brandingMode;
       delete root.dataset.brandingGradient;
+      delete root.dataset.brandingCanvasLine;
       delete root.dataset.sidebarTone;
       delete root.dataset.navHover;
       delete root.dataset.brandingGray;
@@ -602,6 +606,10 @@ export function BrandingApplier(): null {
     root.style.setProperty("--brd-lp-ink", contrast(chrome.sidebar.indicator, chrome.sidebar.bg) >= 3 ? chrome.sidebar.indicator : chrome.sidebar.fg);
     if (chrome.gradient) root.dataset.brandingGradient = "on";
     else delete root.dataset.brandingGradient;
+    // The canvas edge line over the gradient (proto gradientCanvasLine, Dec 18, 2026; branding.css).
+    const canvasLine = proto.gradientCanvasLine ?? "alpha";
+    if (chrome.gradient && canvasLine !== "off") root.dataset.brandingCanvasLine = canvasLine;
+    else delete root.dataset.brandingCanvasLine;
     // Dec 8, 2026: a top bar with no color of its own (kept fixed, or themed to the
     // platform's own ground) leaves the whole top bar area unbranded: no colored
     // gaps or canvas ground around a plain bar (branding.css "Mapping: top bar").
@@ -611,7 +619,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.gradientGrainStyle, proto.navHover, proto.railSelected]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.gradientGrainStyle, proto.gradientCanvasLine, proto.navHover, proto.railSelected]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and
@@ -705,6 +713,7 @@ export function BrandingApplier(): null {
       delete root.dataset.branding;
       delete root.dataset.brandingMode;
       delete root.dataset.brandingGradient;
+      delete root.dataset.brandingCanvasLine;
       delete root.dataset.sidebarTone;
       delete root.dataset.brandingFont;
     },
