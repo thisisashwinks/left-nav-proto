@@ -12,6 +12,7 @@ import { LogoChecklist } from "@/components/settings/logo-checks";
 import { LogoCropModal } from "@/components/settings/logo-crop-modal";
 import { useBrandOptional } from "@/components/accounts/brand-store";
 import { makeDarkLogo } from "@/lib/dark-logo";
+import { accounts as seedAccounts, agency as seedAgency } from "@/components/accounts/accounts-data";
 import {
   GuideAccordion,
   LogoGuidelines,
@@ -165,7 +166,7 @@ export function BrandAssetRow({
   hint,
   spec,
   aspect,
-  src,
+  src: shownSrc,
   fallback,
   onPick,
   onRemove,
@@ -255,6 +256,22 @@ export function BrandAssetRow({
   const darkKey = darkFor?.kind === "wordmark" ? "wordmarkDarkSrc" : "logoDarkSrc";
   const darkSrc = darkOn && darkFor ? brand?.uploads[darkFor.accountId]?.[darkKey] : undefined;
   /*
+   * The light logo, never the dark one (Dec 21, 2026). In dark mode the
+   * accounts hook swaps each dark version in for the surfaces (modeUploads),
+   * so a page that passes `agency.wordmarkSrc` hands this row the DARK logo as
+   * `src`. Read as a new light logo, it remade the dark version from itself,
+   * which changed its hash, which remade it again: the dark tile spun forever.
+   * Undo the swap here, once, for every caller: the light upload from the
+   * store, else the account's own seeded logo (what light mode shows with
+   * nothing uploaded). None at all means the light logo was removed.
+   */
+  const rawUp = darkFor ? brand?.uploads[darkFor.accountId] : undefined;
+  const rawDark = darkFor ? rawUp?.[darkKey] : undefined;
+  const lightKey = darkFor?.kind === "wordmark" ? "wordmarkSrc" : "logoSrc";
+  const swapped = Boolean(shownSrc && rawDark && shownSrc === rawDark);
+  const seed = darkFor ? [seedAgency, ...seedAccounts].find((a) => a.id === darkFor.accountId) : undefined;
+  const src = swapped ? (rawUp?.[lightKey] ?? seed?.[lightKey]) : shownSrc;
+  /*
    * Dark logo made for you (proto darkLogoAuto "auto", default, Dec 11, 2026):
    * only the light tile until a light logo exists (uploaded, or carried over
    * from the legacy navigation); then the dark tile appears with a version made
@@ -266,7 +283,10 @@ export function BrandAssetRow({
   const madeFrom = genKey && typeof window !== "undefined" ? window.localStorage.getItem(genKey) : null;
   const lightHash = src ? hashSrc(src) : null;
   const generated = Boolean(darkSrc && madeFrom);
-  const needDark = autoDark && darkOn && Boolean(src) && (!darkSrc || (generated && madeFrom !== lightHash));
+  // A light logo the stand-in model couldn't read: stop spinning, keep the slot uploadable.
+  const [failedFor, setFailedFor] = React.useState<string | null>(null);
+  const needDark =
+    autoDark && darkOn && Boolean(src) && failedFor !== lightHash && (!darkSrc || (generated && madeFrom !== lightHash));
   const making = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (!darkFor || !brand || !genKey) return;
@@ -284,7 +304,9 @@ export function BrandAssetRow({
         window.localStorage.setItem(genKey, lightHash!);
         brand.set(darkFor.accountId, darkKey, url);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (making.current === lightHash) setFailedFor(lightHash);
+      })
       .finally(() => {
         if (making.current === lightHash) making.current = null;
       });
@@ -495,7 +517,7 @@ export function BrandAssetRow({
           kind={aspect}
           round={round}
           surface={cropFor.to === "dark" ? DARK_TILE : navSurface()}
-          title={`${cropFor.to === "dark" ? "Dark sidebar version · " : ""}${label}`}
+          title={`${cropFor.to === "dark" ? (owner === "sub" ? "Dark version · " : "Dark sidebar version · ") : ""}${label}`}
           {...(cropFor.file ? { initialFile: cropFor.file } : {})}
           {...(proto.brandingPhase === "modal"
             ? {
@@ -718,7 +740,8 @@ function UploadTile({
                 src={src}
                 alt=""
                 className={cn(below ? "size-[48px]" : "size-[32px]", "object-cover", round ? "rounded-full" : below ? "rounded-[10px]" : "rounded-[8px]")}
-                style={{ outline: "1px solid var(--icon-edge, transparent)", outlineOffset: -1 }}
+                // The icon-edge hairline is a light-surface aid; on the dark tile it reads as a white ring.
+                style={dark ? undefined : { outline: "1px solid var(--icon-edge, transparent)", outlineOffset: -1 }}
               />
             )
           ) : (

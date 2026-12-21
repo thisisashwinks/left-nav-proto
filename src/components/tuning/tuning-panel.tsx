@@ -6235,13 +6235,13 @@ function BrandingSection({
           <Segmented
             label="Switch shows"
             options={["toggle", "menu"] as const}
-            value={proto.modeSwitchStyle ?? "toggle"}
+            value={proto.modeSwitchStyle ?? "menu"}
             onChange={(v: "toggle" | "menu") => setProto({ modeSwitchStyle: v })}
             format={(v) => (v === "toggle" ? "Light and dark" : "Light, dark, and system")}
             keywords={`top bar light dark system mode switch toggle menu icon color ${kw}`}
           />
           <Note>
-            {(proto.modeSwitchStyle ?? "toggle") === "toggle"
+            {(proto.modeSwitchStyle ?? "menu") === "toggle"
               ? "One icon that flips light and dark."
               : "The icon shows the current mode and opens Light, Dark, and System."}
           </Note>
@@ -7986,6 +7986,7 @@ const SCOPED_PHRASES: Record<string, string> = {
 };
 
 export function TuningPanel() {
+  const { darkRoute } = useBranding();
   const [open, setOpen] = React.useState(false);
   const [scope, setScope] = React.useState<Scope>("shell");
   const [query, setQuery] = React.useState("");
@@ -10855,6 +10856,9 @@ export function TuningPanel() {
             {" Only where Search and Ask AI are two controls \u2014 merged, they are one shape and \u201cSearch bar corners\u201d owns it. Set the two the same to keep the pair matched."}
           </Note>
 
+          {/* No coachmarks on /dark-mode (Dec 21, 2026): the tours are off there, so their controls go too. */}
+          {!darkRoute ? (
+          <>
           <ActionRow
             label="First-login tour"
             action="Replay"
@@ -11295,6 +11299,8 @@ export function TuningPanel() {
             inside it while it stays open. Off, the step only points at the
             button.
           </Note>
+          </>
+          ) : null}
 
           <Segmented
             label="Featured: slot"

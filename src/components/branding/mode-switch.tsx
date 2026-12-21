@@ -16,6 +16,7 @@ import { APPEARANCES, APPEARANCE_LABELS, resolveAppearance, type Appearance } fr
 import { useBranding } from "./branding-provider";
 import { AppearanceRadios } from "./branding-controls";
 import { useSystemDark, useUserMode } from "./branding-applier";
+import { useTheme } from "@/components/theme/theme-provider";
 
 /*
  * Light and dark for each user (Dec 10, 2026).
@@ -62,7 +63,7 @@ export function ModeSwitchHeaderButton() {
   };
 
   const button =
-    (proto.modeSwitchStyle ?? "toggle") === "toggle" ? (
+    (proto.modeSwitchStyle ?? "menu") === "toggle" ? (
       <button
         type="button"
         title={dark ? "Switch to light mode" : "Switch to dark mode"}
@@ -116,9 +117,18 @@ export function ModeSwitchHeaderButton() {
   );
 }
 
-/** proto modeSwitchStyle "menu": the icon shows the current mode and opens Light, Dark, and System. */
+/**
+ * proto modeSwitchStyle "menu": the icon shows the current mode and opens Light, Dark, and System.
+ *
+ * Dressed like the top bar's other menus (Dec 21, 2026; see header/account-menu):
+ * a 10px page-surface panel with a hairline and the same lift, full-width 36px
+ * rows at 13.5px with muted 16px icons, and the page's own hover. It wears the
+ * app's page theme (not the shadcn popover colours), so in dark mode it is a
+ * dark panel like the canvas it opens over. The tick is the brand colour.
+ */
 function ModeMenu({ value, onPick }: { value: Appearance; onPick: (a: Appearance) => void }) {
   const Icon = ICONS[value];
+  const { effective } = useTheme();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -128,13 +138,26 @@ function ModeMenu({ value, onPick }: { value: Appearance; onPick: (a: Appearance
           </button>
         }
       />
-      <DropdownMenuContent align="end" className="w-[160px]">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        data-page-theme={effective.appTheme}
+        className="w-[184px] min-w-0 rounded-[10px] bg-pg-surface p-0 py-[4px] font-sans text-pg-text shadow-[0_12px_32px_0_rgba(16,24,40,0.16),inset_0_0_0_1px_var(--pg-border)] ring-0"
+      >
         <DropdownMenuRadioGroup value={value} onValueChange={(v) => onPick(v as Appearance)}>
           {APPEARANCES.map((a) => {
             const I = ICONS[a];
             return (
-              <DropdownMenuRadioItem key={a} value={a}>
-                <I size={16} aria-hidden="true" />
+              <DropdownMenuRadioItem
+                key={a}
+                value={a}
+                className={cn(
+                  "motion-tap gap-[10px] rounded-none py-[9px] pr-[36px] pl-[14px] text-[13.5px] leading-[18px] text-pg-text",
+                  "focus:bg-pg focus:text-pg-heading data-highlighted:bg-pg data-highlighted:text-pg-heading",
+                  "data-checked:text-pg-heading [&_[data-slot=dropdown-menu-radio-item-indicator]]:right-[14px] [&_[data-slot=dropdown-menu-radio-item-indicator]_svg]:!text-brand",
+                )}
+              >
+                <I size={16} aria-hidden="true" className="!text-pg-muted" />
                 {APPEARANCE_LABELS[a]}
               </DropdownMenuRadioItem>
             );

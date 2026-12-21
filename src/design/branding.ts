@@ -1394,7 +1394,7 @@ export interface BrandingProto {
   darkLogoAuto?: "auto" | "manual";
   /** Light/dark switch in the top bar, right of Ask AI (Dec 10, 2026): agency and sub-accounts ("both", default), one of them, or "none". Needs themeMode. */
   modeSwitchIn?: "both" | "agency" | "sub" | "none";
-  /** The top bar switch: one icon flipping light and dark ("toggle", default), or a menu with Light, Dark, and System. */
+  /** The top bar switch: a menu with Light, Dark, and System ("menu", default since Dec 21, 2026), or one icon flipping light and dark ("toggle"). */
   modeSwitchStyle?: "toggle" | "menu";
   /** What the agency's top bar switch changes: the agency user's own view ("me", default), or the agency's mode for everyone, after a confirm. */
   agencyModeSwitch?: "me" | "everyone";
@@ -1605,7 +1605,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   darkIcon: true,
   darkSubLogos: true,
   modeSwitchIn: "both",
-  modeSwitchStyle: "toggle",
+  modeSwitchStyle: "menu",
   agencyModeSwitch: "me",
   fontScope: "chrome",
   saveTarget: "agency",

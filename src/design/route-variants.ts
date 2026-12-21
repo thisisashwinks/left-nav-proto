@@ -146,6 +146,9 @@ export const ROUTE_THEMES: Record<string, Partial<ThemeState>> = {
     navWidthL2: 288,
     l3Disclosure: "sections",
   },
+  // Dark mode (Dec 21, 2026): no coachmarks, no Personalize card. Ashwin.
+  "/dark-mode": { navTourStyle: "off" },
+  "/dark-mode/nav-lab": { navTourStyle: "off" },
   "/coachmarks": { navTourStyle: "flows" },
   "/tour": { navTourStyle: "flows" },
   // With the tours on but already closed, so Learn about new Sidebar shows.

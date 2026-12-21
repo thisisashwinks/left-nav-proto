@@ -68,7 +68,14 @@ export function BusinessProfilePage({ account }: { account: Account }) {
     setFriendly(account.name);
     setAvatarDraft({});
   }
-  const shownWordmark = logoDraft.wordmark === undefined ? account.wordmarkSrc : logoDraft.wordmark ?? undefined;
+  /*
+   * The saved upload, not the account as the nav shows it (Dec 21, 2026): with
+   * sub-account logos kept off the sidebar (proto subLogoUploads "keep"), the
+   * account carries no wordmark, so a saved logo looked unsaved here. The
+   * square row already read the store; the rectangle now does too.
+   */
+  const shownWordmark =
+    logoDraft.wordmark === undefined ? uploads[account.id]?.wordmarkSrc ?? account.wordmarkSrc : logoDraft.wordmark ?? undefined;
   // The upload itself, even when "Sidebar icon shows: Avatar" hides it in the nav.
   const shownIcon =
     logoDraft.icon === undefined ? uploads[account.id]?.logoSrc ?? account.logoSrc : logoDraft.icon ?? undefined;
@@ -125,7 +132,7 @@ export function BusinessProfilePage({ account }: { account: Account }) {
     if (autoSave) {
       setIconError(null);
       set(account.id, "logoSrc", src);
-      templates.notify("Sidebar icon saved.");
+      templates.notify("Square logo saved.");
       return;
     }
     const img = new Image();
@@ -145,7 +152,7 @@ export function BusinessProfilePage({ account }: { account: Account }) {
       set(account.id, "logoSrc", src);
       clear(account.id, "wordmarkSrc");
     } else setLogoDraft((d) => ({ ...d, icon: src, wordmark: null }));
-    templates.notify("Sidebar icon saved. Your business name shows in the header.");
+    templates.notify("Square logo saved.");
   };
   const commit = async () => {
     const wordmark = logoDraft.wordmark;
@@ -217,9 +224,15 @@ export function BusinessProfilePage({ account }: { account: Account }) {
               decision about how this account appears.
             */}
             <BrandAssetRow
-              label="Full logo"
-              hint="Your primary logo, displayed in emails and the classic sidebar."
-              spec="Ideal: 540 × 84 px, 3:1 to 6:1 · Max 2.5 MB"
+              // Named and described like the agency's (Dec 21, 2026), and no
+              // sidebar: a sub-account's uploads don't reach the nav.
+              label="Rectangle logo"
+              // Tiles under the copy (Dec 21, 2026): with light and dark side by
+              // side, "beside" squeezed the copy into a narrow column and the two
+              // rows' tiles stopped lining up. Under, both rows share one left edge.
+              place="below"
+              hint="Your wide logo, shown in emails."
+              spec="Rectangular, 3:1 to 6:1 · Ideal 540 × 84 px · Max 2.5 MB"
               aspect="wide"
             darkFor={{ accountId: account.id, kind: "wordmark" }}
             owner="sub"
@@ -237,8 +250,9 @@ export function BusinessProfilePage({ account }: { account: Account }) {
             <div aria-hidden="true" className="h-px w-full bg-pg-border" />
 
             <BrandAssetRow
-              label="Sidebar icon"
-              hint="A compact version, shown in the new sidebar and as your browser tab’s favicon."
+              label="Square logo"
+              place="below"
+              hint="Your square logo, shown as your browser tab icon."
               spec="Square, 1:1 · Ideal 560 × 560 px · Max 2.5 MB"
               aspect="square"
             darkFor={{ accountId: account.id, kind: "logo" }}
@@ -400,7 +414,7 @@ function LocationId({ id }: { id: string }) {
       <span className="text-[13px] leading-[18px] text-pg-muted">
         Location ID
       </span>
-      <InfoDot label="The unique id for this sub-account, used by the API." />
+      <InfoDot label="The unique ID for this sub-account, used by the API." align="end" side="bottom" />
       <span className="max-w-[180px] truncate font-mono text-[13px] leading-[18px] text-pg-heading">
         {id}
       </span>
@@ -435,17 +449,40 @@ function LocationId({ id }: { id: string }) {
 }
 
 /**
- * The ⓘ beside a label.
+ * The ⓘ beside a label or a card heading, with its explanation in a tooltip.
  *
- * A native `title` rather than a styled tooltip: every one of these on the page
- * is a sentence of explanation nobody needs twice, and the platform's own
- * tooltip is keyboard- and screen-reader-reachable for free.
+ * A styled tooltip (Dec 21, 2026), not a native `title`: the browser's one
+ * waits a second, wears the OS's colours, and on a card heading read as an
+ * icon that did nothing. This one opens at once on hover and on keyboard
+ * focus, sits above the icon, and wears the page's overlay pair, so it is a
+ * dark bubble on light pages and a light one in dark mode. `align="end"` opens
+ * it leftward, for icons near a right edge; `side="bottom"` opens it below, for
+ * card headings, which sit at the top of the scrolling page and would clip.
  */
-function InfoDot({ label }: { label: string }) {
+function InfoDot({ label, align = "center", side = "top" }: { label: string; align?: "center" | "end"; side?: "top" | "bottom" }) {
   return (
-    <span title={label} className="flex shrink-0 items-center text-pg-faint">
-      <Info size={13} aria-hidden="true" />
-      <span className="sr-only">{label}</span>
+    <span className="group/tip relative inline-flex shrink-0">
+      <span
+        tabIndex={0}
+        role="img"
+        aria-label={label}
+        className="motion-tap flex size-[16px] cursor-help items-center justify-center rounded-full text-pg-muted outline-none hover:text-pg-heading focus-visible:text-brand focus-visible:shadow-[0_0_0_2px_var(--brand)]"
+      >
+        <Info size={14} aria-hidden="true" />
+      </span>
+      <span
+        role="tooltip"
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute z-30 w-max max-w-[260px] rounded-[6px] px-[10px] py-[6px]",
+          "bg-[var(--pg-overlay-bg)] text-[12px] leading-[16px] font-normal whitespace-normal text-[var(--pg-overlay-fg)] shadow-[0_8px_16px_-4px_rgba(16,24,40,0.24)]",
+          side === "top" ? "bottom-[calc(100%+8px)] translate-y-[2px]" : "top-[calc(100%+8px)] -translate-y-[2px]",
+          "opacity-0 transition-[opacity,transform] duration-150 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100 group-hover/tip:translate-y-0 group-hover/tip:opacity-100",
+          align === "end" ? "-right-[8px]" : "left-1/2 -translate-x-1/2",
+        )}
+      >
+        {label}
+      </span>
     </span>
   );
 }
@@ -470,7 +507,7 @@ function Card({
           <h3 className="truncate text-[15px] leading-[21px] font-semibold text-pg-heading">
             {title}
           </h3>
-          {info ? <InfoDot label={info} /> : null}
+          {info ? <InfoDot label={info} side="bottom" /> : null}
         </span>
         {aside}
       </header>
