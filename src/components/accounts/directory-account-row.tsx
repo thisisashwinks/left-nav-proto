@@ -153,7 +153,7 @@ export function DirectoryAccountRow({
         ticked
           ? "bg-nav-active"
           : current
-            ? "bg-nav-selected shadow-[inset_0_0_0_1px_var(--nav-selected-ring),var(--nav-selected-shadow)]"
+            ? "bg-nav-selected shadow-[inset_0_0_0_1px_var(--nav-selected-ring),var(--nav-selected-shadow)] [--nav-fg:var(--nav-sel-fg)] [--nav-fg-muted:var(--nav-sel-fg-muted)] [--nav-fg-subtle:var(--nav-sel-fg-subtle)]"
             : cn(
                 "hover:bg-nav-hover hover:shadow-[inset_0_0_0_1px_var(--nav-hover-ring)]",
                 // The keyboard cursor borrows the hover fill, so one highlight

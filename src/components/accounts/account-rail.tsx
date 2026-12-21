@@ -6486,7 +6486,10 @@ function RailRow({
                   are.
                 */
                 selected
-                ? "bg-nav-selected shadow-[inset_0_0_0_1px_var(--nav-selected-ring)]"
+                ? // The selected plate's ink rides along (Dec 21, 2026), as on the
+                  // nav's own row (here.tsx): on a dark nav the plate is white and
+                  // the resting --nav-fg is white too, so the name vanished.
+                  "bg-nav-selected shadow-[inset_0_0_0_1px_var(--nav-selected-ring)] [--nav-fg:var(--nav-sel-fg)] [--nav-fg-muted:var(--nav-sel-fg-muted)] [--nav-fg-subtle:var(--nav-sel-fg-subtle)]"
                 : "hover:bg-nav-hover hover:shadow-[inset_0_0_0_1px_var(--nav-hover-ring)]"
               : selected && paintSelected
                 ? "bg-nav shadow-[inset_0_0_0_1px_var(--nav-border)]"

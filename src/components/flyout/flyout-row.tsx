@@ -1785,7 +1785,7 @@ function FlyoutChildRow({
             moment your pointer entered it. The selected neutral is a step
             darker than hover by construction — see --nav-selected.
           */
-          child.id === activeId && "bg-nav-selected text-nav-fg",
+          child.id === activeId && "bg-nav-selected text-nav-fg [--nav-fg:var(--nav-sel-fg)] [--nav-fg-muted:var(--nav-sel-fg-muted)] [--nav-fg-subtle:var(--nav-sel-fg-subtle)]",
           // 8px, matching the L2 row's own px — the two trailing clusters have
           // to start from the same right edge or nothing in them can line up.
           // In both modes: the pin's column is a flex spacer now rather than

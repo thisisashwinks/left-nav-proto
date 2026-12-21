@@ -2803,7 +2803,7 @@ function PanelTab({
           the way to invisible. Muted is gray-600 here. Ashwin, Oct 1.
         */
         selected
-          ? "bg-nav-selected font-medium text-nav-fg"
+          ? "bg-nav-selected font-medium text-nav-fg [--nav-fg:var(--nav-sel-fg)] [--nav-fg-muted:var(--nav-sel-fg-muted)] [--nav-fg-subtle:var(--nav-sel-fg-subtle)]"
           : "text-nav-fg-muted hover:text-nav-fg",
       )}
     >
