@@ -145,6 +145,7 @@ function withoutDarkMode(p: BrandingProto): BrandingProto {
     ...p,
     themeMode: false,
     modeSwitchIn: "none",
+    profileAppearance: false,
     darkWordmark: false,
     darkIcon: false,
     darkSubLogos: false,
@@ -154,10 +155,18 @@ function withoutDarkMode(p: BrandingProto): BrandingProto {
   };
 }
 
+/** The dark mode values link (Dec 21, 2026): see components/theme/dark-values-panel.tsx. */
+export const DARK_VALUES_ROUTE = "/dark-mode/values";
+
 export function BrandingProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const darkRoute = (pathname ?? "").startsWith(DARK_MODE_ROUTE);
-  const [saved, setSaved] = React.useState<BrandingState>(DEFAULT_BRANDING);
+  // Khoi's link (/dark-mode/values, Dec 21, 2026) opens on the Default theme in Dark. Read once at mount.
+  const [saved, setSaved] = React.useState<BrandingState>(() =>
+    (pathname ?? "").startsWith(DARK_VALUES_ROUTE)
+      ? { ...DEFAULT_BRANDING, agency: { ...DEFAULT_BRANDING.agency, theme: { ...DEFAULT_BRANDING.agency.theme, appearance: "dark" } } }
+      : DEFAULT_BRANDING,
+  );
   const [proto, setProtoState] = React.useState<BrandingProto>(DEFAULT_BRANDING_PROTO);
   const [draft, setDraft] = React.useState<BrandingState | null>(null);
   const [previewMode, setPreviewMode] = React.useState<Mode | null>(null);

@@ -222,6 +222,14 @@ export const DARK_CANVAS = "#0c111d";
 export const DARK_SURFACE = "#161b26";
 export const DARK_RAISED = "#1f242f";
 
+/** The dark page planes (Dec 21, 2026): staging's three by default; the dark values can move and tint them. */
+export interface DarkPlanes {
+  canvas: string;
+  surface: string;
+  raised: string;
+}
+export const DEFAULT_DARK_PLANES: DarkPlanes = { canvas: DARK_CANVAS, surface: DARK_SURFACE, raised: DARK_RAISED };
+
 const LIGHTER: [RampStep, number][] = [
   [25, 0.04],
   [50, 0.08],
@@ -261,14 +269,14 @@ const ON_ACCENT_DARK_INK = "#101828";
  * surface, 600 stays here (themeValues lifts it when it would not show on the page), and the deep
  * steps (text on tints) turn light.
  */
-export function darkRamp(light: Ramp): Ramp {
+export function darkRamp(light: Ramp, surfaceBase: string = DARK_SURFACE): Ramp {
   const hue = light[500];
   return {
-    25: oklchMix(DARK_SURFACE, hue, 0.08),
-    50: oklchMix(DARK_SURFACE, hue, 0.12),
-    100: oklchMix(DARK_SURFACE, hue, 0.2),
-    200: oklchMix(DARK_SURFACE, hue, 0.32),
-    300: oklchMix(DARK_SURFACE, hue, 0.5),
+    25: oklchMix(surfaceBase, hue, 0.08),
+    50: oklchMix(surfaceBase, hue, 0.12),
+    100: oklchMix(surfaceBase, hue, 0.2),
+    200: oklchMix(surfaceBase, hue, 0.32),
+    300: oklchMix(surfaceBase, hue, 0.5),
     400: light[400],
     500: light[500],
     600: light[600],
@@ -284,6 +292,8 @@ export interface ThemeInput {
   /** `#rrggbb`; null or the shipped blue keeps HighLevel's accent. */
   accent: string | null;
   mode: ThemeMode;
+  /** Dark page planes; unset = staging's own (DEFAULT_DARK_PLANES). */
+  planes?: DarkPlanes;
 }
 
 export interface ThemeValues {
@@ -312,24 +322,24 @@ export function readableLightRamp(scale: Ramp, target = BRAND_500_ON_WHITE): Ram
   return { ...scale, 500: oklchMix(scale[500], scale[600], high) };
 }
 
-export function themeValues({ accent, mode }: ThemeInput): ThemeValues {
+export function themeValues({ accent, mode, planes = DEFAULT_DARK_PLANES }: ThemeInput): ThemeValues {
   const dark = mode === "dark";
   const brand = accent && /^#[0-9a-f]{6}$/i.test(accent) ? accent.toLowerCase() : SHIPPED_ACCENT;
   const lightAccent = accentScale(brand);
   const shadedRamp = dark
-    ? darkRamp(lightAccent)
+    ? darkRamp(lightAccent, planes.surface)
     : readableLightRamp(lightAccent, brand === SHIPPED_ACCENT ? SHIPPED_500_ON_WHITE : BRAND_500_ON_WHITE);
   const grayRamp = dark
     ? {
         ...DARK_GRAY_RAMP,
-        500: [DARK_SURFACE, DARK_RAISED].reduce((next, behind) => ensureContrast(next, behind, 4.5, WHITE), DARK_GRAY_RAMP[500]),
+        500: [planes.surface, planes.raised].reduce((next, behind) => ensureContrast(next, behind, 4.5, WHITE), DARK_GRAY_RAMP[500]),
       }
     : ramp(GRAY_RAMP);
-  const huedRamps: Record<string, Ramp> = dark ? Object.fromEntries(Object.keys(HUED_RAMPS).map((name) => [name, darkRamp(hued(name))])) : {};
+  const huedRamps: Record<string, Ramp> = dark ? Object.fromEntries(Object.keys(HUED_RAMPS).map((name) => [name, darkRamp(hued(name), planes.surface)])) : {};
   const state = (name: string) => (dark ? huedRamps[name]! : hued(name));
-  const surface = dark ? DARK_SURFACE : WHITE;
-  const canvas = dark ? DARK_CANVAS : grayRamp[50];
-  const raised = dark ? DARK_RAISED : WHITE;
+  const surface = dark ? planes.surface : WHITE;
+  const canvas = dark ? planes.canvas : grayRamp[50];
+  const raised = dark ? planes.raised : WHITE;
   const pole = dark ? WHITE : BLACK;
   const pageSurfaces = [canvas, surface, raised, grayRamp[50]];
   const accentInk = (scale: Ramp) =>
@@ -472,8 +482,8 @@ const PROTO_FAMILIES = ["success", "warning", "error", "blue", "blue-light", "cy
  * contract tokens, scoped to dark page planes so the nav keeps its own tokens
  * (staging styles the nav separately too, through `--switchyard-*`).
  */
-export function stagingDarkPageCss(accent: string | null): string {
-  const v = themeValues({ accent, mode: "dark" });
+export function stagingDarkPageCss(accent: string | null, planes: DarkPlanes = DEFAULT_DARK_PLANES): string {
+  const v = themeValues({ accent, mode: "dark", planes });
   const decl: string[] = [];
   for (const step of RAMP_STEPS) decl.push(`--hr-gray-${step}:${v.grayRamp[step]}`);
   for (const step of RAMP_STEPS) decl.push(`--hr-primary-${step}:${v.accentRamp[step]}`);
@@ -493,5 +503,7 @@ export function stagingDarkPageCss(accent: string | null): string {
     `:root[data-dark-engine="staging"] [data-page-theme="dark"]{${body}}`,
     `:root[data-dark-engine="staging"][data-app-theme="dark"]{--app-bg:${v.tokens["--hl-surface-canvas"]};--app-fg:${v.grayRamp[900]};--app-fg-muted:${v.grayRamp[500]}}`,
     `:root[data-dark-engine="staging"] [data-shell-theme="dark"]{--shell-canvas-ring:${v.grayRamp[200]}}`,
+    // Dec 21, 2026: the dark top bar wears the content canvas (tinted with it), not its own fixed gray.
+    `:root[data-dark-engine="staging"] [data-header-theme="dark"]{--hdr-bg:${planes.surface};--hdr-border:${planes.raised}}`,
   ].join("\n");
 }

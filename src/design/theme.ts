@@ -3497,6 +3497,19 @@ export const RAIL_HOVER_LABELS: Record<RailHover, string> = {
 };
 
 /**
+ * What opens the rail's names (Dec 21, 2026, /rail-trigger). Sean flagged
+ * the rail opening too easily on hover. Click only: hover does nothing, a
+ * click on the rail's empty space opens it, and it stays open until a click
+ * outside, Esc, or a pick. Ashwin, Dec 21.
+ */
+export const RAIL_OPEN_ONS = ["hover", "click"] as const;
+export type RailOpenOn = (typeof RAIL_OPEN_ONS)[number];
+export const RAIL_OPEN_ON_LABELS: Record<RailOpenOn, string> = {
+  hover: "Hover",
+  click: "Click only",
+};
+
+/**
  * How long a rest on the account rail waits before the names open, in ms.
  *
  * 800 by default (Ashwin, Oct 22), up from the 500 the rail shipped with:
@@ -8944,6 +8957,12 @@ export interface ThemeState {
   railHoverZone: RailHoverZone;
   /** How long that rest waits before the names open. See RAIL_HOVER_DELAYS. */
   railHoverDelay: RailHoverDelay;
+  /** Hover or click to open the names. See RAIL_OPEN_ONS. */
+  railOpenOn: RailOpenOn;
+  /** Exact hover delay from the /rail-trigger slider; null uses `railHoverDelay`. */
+  railHoverDelayMs: number | null;
+  /** The delay only counts while the pointer is still (Dec 21, 2026). */
+  railHoverRest: boolean;
   /** Whether the filled rail keeps its search glyph at 56px. */
   railCollapsedSearch: boolean;
   /** Whether the Manage button shares the field's row. See RAIL_TOOLS_LAYOUTS. */
@@ -9679,6 +9698,9 @@ export const DEFAULT_THEME: ThemeState = {
   manageAgencyRow: "hidden",
   railHoverZone: "column",
   railHoverDelay: "800",
+  railOpenOn: "hover",
+  railHoverDelayMs: null,
+  railHoverRest: false,
   /*
     Off: shut, the filled rail is a column of account marks and nothing
     else. The glyph read as a twelfth account rather than as a tool — a

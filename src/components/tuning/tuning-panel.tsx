@@ -785,7 +785,8 @@ import {
 import { useBulkActions } from "@/components/bulk/bulk-provider";
 import { useBranding } from "@/components/branding/branding-provider";
 import { useDarkTune } from "@/components/theme/use-dark-tune";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { DarkValuesPanel } from "@/components/theme/dark-values-panel";
 import {
   DEFAULT_DARK_TUNE,
   HUE_BANDS,
@@ -6258,6 +6259,17 @@ function BrandingSection({
               ? "Each user's choice is their own, from the top bar or Business profile › Appearance. It wins over the agency's mode in Themes."
               : "The agency's switch asks \u201cApply to all sub-accounts?\u201d and sets the mode in Themes for everyone. Users who picked their own mode keep it."}
           </Note>
+          <Toggle
+            label="Appearance in Business profile"
+            checked={proto.profileAppearance ?? false}
+            onChange={(v: boolean) => setProto({ profileAppearance: v })}
+            keywords={`appearance business profile sub-account light dark system color mode card ${kw}`}
+          />
+          <Note>
+            {(proto.profileAppearance ?? false)
+              ? "A Light, Dark, and System card under the address."
+              : "Hidden. Users pick their mode from the top bar only."}
+          </Note>
         </>
       ) : null}
         </>
@@ -7984,6 +7996,18 @@ const SCOPED_PHRASES: Record<string, string> = {
   "custom theme": "custom theme",
   "custom colours": "custom colors",
 };
+
+/** Pages with only their own controls (Dec 21, 2026: /dark-mode/tune, shared with Khoi) don't get the panel. */
+const NO_PANEL_ROUTES = ["/dark-mode/tune", "/rail-trigger"];
+const DARK_VALUES_ROUTE = "/dark-mode/values";
+
+export function TuningPanelGate() {
+  const pathname = usePathname() ?? "";
+  if (NO_PANEL_ROUTES.some((r) => pathname.startsWith(r))) return null;
+  // Khoi's link (Dec 21, 2026): only the dark mode values, open on load.
+  if (pathname.startsWith(DARK_VALUES_ROUTE)) return <DarkValuesPanel />;
+  return <TuningPanel />;
+}
 
 export function TuningPanel() {
   const { darkRoute } = useBranding();

@@ -28,7 +28,7 @@
  * Pure module: no React, no DOM. `design/` imports nothing back.
  */
 
-import { getDarkTune, tuneDarkSurface, type DarkTune } from "./dark-tune";
+import { darkFromCustom, darkPlanes, formulaActive, getDarkTune, tuneDarkSurface, type DarkTune } from "./dark-tune";
 
 /* ---------------------------------------------------------------------- */
 /* Types                                                                   */
@@ -1398,6 +1398,8 @@ export interface BrandingProto {
   modeSwitchStyle?: "toggle" | "menu";
   /** What the agency's top bar switch changes: the agency user's own view ("me", default), or the agency's mode for everyone, after a confirm. */
   agencyModeSwitch?: "me" | "everyone";
+  /** The Appearance card (Light, Dark, System) in the sub-account's Business profile (Dec 21, 2026). Off by default: the card does not render. Needs themeMode. */
+  profileAppearance?: boolean;
   /** Where the primary color reaches (Dec 10, 2026): canvas buttons and selected states too ("app", default), or the chrome only. */
   primaryReach?: BrandingReach;
   fontScope: BrandingReach;
@@ -1607,6 +1609,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   modeSwitchIn: "both",
   modeSwitchStyle: "menu",
   agencyModeSwitch: "me",
+  profileAppearance: false,
   fontScope: "chrome",
   saveTarget: "agency",
   entryPoints: { settingsPage: true, customizePanel: true, editPalette: true },
@@ -1921,7 +1924,14 @@ export function deriveChrome(
   const f = theme.fine?.[mode] ?? {};
   const pick = (k: FineKey) => (isHex(f[k]) ? f[k] : undefined);
   const accent = pick("accent") ?? accentFor(theme, mode);
-  const bgOf = (k: ChromeSurface) => surfaceBg(choiceFor(theme, k), theme.brand, mode, opts.darkStrength);
+  // Dec 21, 2026: a custom theme with no dark sidebar picked by hand takes its
+  // dark nav from the custom color formula (design/dark-tune.ts).
+  const tune = mode === "dark" ? (opts.darkTune ?? getDarkTune()) : null;
+  const custom = !!tune && !theme.presetId && !isDefaultTheme(theme);
+  const fromFormula = custom && formulaActive(tune);
+  const customPick = theme.custom?.bg ?? theme.fine?.light?.sidebar ?? theme.brand;
+  const bgOf = (k: ChromeSurface) =>
+    fromFormula ? darkFromCustom(isHex(theme.fine?.light?.[k]) ? theme.fine!.light![k]! : customPick, tune) : surfaceBg(choiceFor(theme, k), theme.brand, mode, opts.darkStrength);
 
   let sidebarBg: string, topbarBg: string, railBg: string;
   if (theme.together) {
@@ -1943,15 +1953,17 @@ export function deriveChrome(
   // Dec 18, 2026: dark nav darkening (design/dark-tune.ts). Every dark nav
   // surface moves in OKLCH by the overall + per-hue controls before any ink,
   // hover, or selected color is derived from it, so those follow the new ground.
-  if (mode === "dark") {
-    const tune = opts.darkTune ?? getDarkTune();
-    sidebarBg = tuneDarkSurface(sidebarBg, tune);
-    railBg = tuneDarkSurface(railBg, tune);
-    topbarBg = tuneDarkSurface(topbarBg, tune);
+  // Then the dark values (Dec 21, 2026): every color together ("all"), or each
+  // theme and custom color family on its own ("each").
+  if (tune) {
+    sidebarBg = tuneDarkSurface(sidebarBg, tune, theme.presetId, custom);
+    railBg = tuneDarkSurface(railBg, tune, theme.presetId, custom);
+    topbarBg = tuneDarkSurface(topbarBg, tune, theme.presetId, custom);
   }
 
   // Dec 8, 2026: the top bar keeps the platform's color unless proto topbarFixed is off.
-  if (opts.topbarFixed ?? false) topbarBg = PLAIN_TOPBAR[mode];
+  // Dark, staging engine (Dec 21, 2026): the fixed top bar wears the page canvas, tint and all.
+  if (opts.topbarFixed ?? false) topbarBg = tune && tune.engine === "staging" ? darkPlanes(sidebarBg, tune).surface : PLAIN_TOPBAR[mode];
 
   // Hand-set text and icon colours win over the readable defaults (Dec 4, 2026).
   const ex = theme.extras ?? {};

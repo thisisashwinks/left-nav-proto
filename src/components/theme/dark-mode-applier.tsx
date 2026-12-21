@@ -5,6 +5,7 @@ import { useBrandingOptional } from "@/components/branding/branding-provider";
 import { useLiveChrome } from "@/components/branding/branding-applier";
 import { accentFor } from "@/design/branding";
 import { stagingDarkPageCss } from "@/design/platform-theme";
+import { darkPlanes } from "@/design/dark-tune";
 import { useDarkTune } from "./use-dark-tune";
 
 /**
@@ -32,6 +33,9 @@ export function DarkModeApplier(): null {
 
   const accent = !chrome || primaryReach !== "app" ? null : (theme.fine?.dark?.accent ?? accentFor(theme, "dark"));
   const engine = darkRoute ? tune.engine : null;
+  // Page planes tinted by the sidebar's hue (Dec 21, 2026, dark values › Page background).
+  const sidebarBg = chrome?.sidebar.bg ?? null;
+  const planes = React.useMemo(() => darkPlanes(sidebarBg, tune), [sidebarBg, tune]);
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -48,9 +52,9 @@ export function DarkModeApplier(): null {
       style.id = id;
       document.head.appendChild(style);
     }
-    style.textContent = stagingDarkPageCss(accent);
+    style.textContent = stagingDarkPageCss(accent, planes);
     root.dataset.darkEngine = "staging";
-  }, [engine, accent]);
+  }, [engine, accent, planes]);
 
   React.useEffect(() => {
     const root = document.documentElement;

@@ -12,7 +12,7 @@ import { NavProfilesProvider } from "@/components/nav/nav-profiles";
 import { NavLayoutProvider } from "@/components/nav/nav-layout-provider";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { DarkModeApplier } from "@/components/theme/dark-mode-applier";
-import { TuningPanel } from "@/components/tuning/tuning-panel";
+import { TuningPanelGate } from "@/components/tuning/tuning-panel";
 import { TuningProvider } from "@/components/tuning/tuning-provider";
 import { ProposedChangesProvider } from "@/components/proposed/proposed-changes";
 import "@/components/proposed/proposed-changes.css";
@@ -96,7 +96,7 @@ export default function RootLayout({
                     <AgencyLayoutProvider>
                       <BulkActionsProvider>
                         <TooltipProvider>{children}</TooltipProvider>
-                        <TuningPanel />
+                        <TuningPanelGate />
                       </BulkActionsProvider>
                     </AgencyLayoutProvider>
                   </NavTemplatesProvider>

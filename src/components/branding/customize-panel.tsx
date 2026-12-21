@@ -785,7 +785,8 @@ export function BrandingThemeSection({
           <div className="flex flex-col gap-[16px]">
             <ThemeModeRow {...field} />
             {/* "Themes" over the grid once Color mode sits above it (Dec 10, 2026). */}
-            {(proto.themeMode ?? true) ? (
+            {/* Not when the picker heads its own grid (Custom tile + themeHeadings): it read "Themes" twice (Dec 21, 2026). */}
+            {(proto.themeMode ?? true) && !((proto.themeCustom ?? "tile") === "tile" && (proto.themeHeadings ?? true)) ? (
               <div className="flex flex-col gap-[4px]">
                 <span className="text-[14px] leading-[20px] font-medium text-pg-text">Themes</span>
                 <ThemePicker {...field} columns={4} />

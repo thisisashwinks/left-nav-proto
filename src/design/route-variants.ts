@@ -148,7 +148,11 @@ export const ROUTE_THEMES: Record<string, Partial<ThemeState>> = {
   },
   // Dark mode (Dec 21, 2026): no coachmarks, no Personalize card. Ashwin.
   "/dark-mode": { navTourStyle: "off" },
+  // Rail trigger (Dec 21, 2026): the main URL's look; only the rail's open options in the panel.
+  "/rail-trigger": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
   "/dark-mode/nav-lab": { navTourStyle: "off" },
+  "/dark-mode/tune": { navTourStyle: "off" },
+  "/dark-mode/values": { navTourStyle: "off" },
   "/coachmarks": { navTourStyle: "flows" },
   "/tour": { navTourStyle: "flows" },
   // With the tours on but already closed, so Learn about new Sidebar shows.

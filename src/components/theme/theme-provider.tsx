@@ -134,6 +134,7 @@ import type {
   RailToolsLayout,
   RailHoverZone,
   RailHoverDelay,
+  RailOpenOn,
   ManageAgencyRow,
   AgencyBarDismissal,
   RailToolsCta,
@@ -291,6 +292,9 @@ export type AccountTheme = Partial<
     | "barSubMark"
     | "barSwapHover"
     | "pinHeadingIconAlways"
+    | "railOpenOn"
+    | "railHoverDelayMs"
+    | "railHoverRest"
     | "flyoutTrigger"
     | "l3Disclosure"
     | "l2ClickAction"
@@ -419,6 +423,9 @@ interface ThemeContextValue extends ThemeState {
   setRailManageGlyph: (v: RailManageGlyph) => void;
   setRailHoverZone: (v: RailHoverZone) => void;
   setRailHoverDelay: (v: RailHoverDelay) => void;
+  setRailOpenOn: (v: RailOpenOn) => void;
+  setRailHoverDelayMs: (v: number | null) => void;
+  setRailHoverRest: (v: boolean) => void;
   setRailCollapsedSearch: (on: boolean) => void;
   setCreateAccountShut: (on: boolean) => void;
   setRailPinMotion: (v: RailPinMotion) => void;
@@ -1007,7 +1014,12 @@ export function ThemeProvider({
       setRailHoverZone: (railHoverZone) =>
         setState((s) => ({ ...s, railHoverZone })),
       setRailHoverDelay: (railHoverDelay) =>
-        setState((s) => ({ ...s, railHoverDelay })),
+        setState((s) => ({ ...s, railHoverDelay, railHoverDelayMs: null })),
+      setRailOpenOn: (railOpenOn) => setState((s) => ({ ...s, railOpenOn })),
+      setRailHoverDelayMs: (railHoverDelayMs) =>
+        setState((s) => ({ ...s, railHoverDelayMs })),
+      setRailHoverRest: (railHoverRest) =>
+        setState((s) => ({ ...s, railHoverRest })),
       setRailCollapsedSearch: (railCollapsedSearch) =>
         setState((s) => ({ ...s, railCollapsedSearch })),
       setCreateAccountShut: (createAccountShut) =>

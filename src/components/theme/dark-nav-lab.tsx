@@ -187,7 +187,7 @@ function PresetCard({ row, planes }: { row: Row; planes: { canvas: string; surfa
 }
 
 /** A sidebar slice on the page canvas: five rows, one hovered, one selected, beside a card. */
-function MiniNav({ title, t, planes }: { title: string; t: SurfaceTokens; planes: { canvas: string; surface: string } }) {
+export function MiniNav({ title, t, planes }: { title: string; t: SurfaceTokens; planes: { canvas: string; surface: string } }) {
   const rows = ["Dashboard", "Conversations", "Contacts", "Calendars", "Payments"];
   return (
     <div className="flex flex-col gap-[6px]">

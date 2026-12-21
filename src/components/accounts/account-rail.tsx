@@ -1751,11 +1751,29 @@ export function AccountRail({
    */
   const pressedRef = React.useRef(false);
   // The rest before opening, from the review axis. See RAIL_HOVER_DELAYS.
+  const triggerTheme = useTheme().effective;
   const expandDelay =
-    Number(useTheme().effective.railHoverDelay) || EXPAND_DELAY_MS;
+    triggerTheme.railHoverDelayMs ??
+    (Number(triggerTheme.railHoverDelay) || EXPAND_DELAY_MS);
+  /*
+   * /rail-trigger (Dec 21, 2026). Click only: the pointer says nothing in
+   * either direction; the empty-space click below opens it and a click
+   * outside or Esc closes it. Rest: the delay restarts on every movement,
+   * so a sweep across the strip never opens it. Refs, so `setHover` stays
+   * stable. Ashwin, Dec 21.
+   */
+  const clickOnly = triggerTheme.railOpenOn === "click";
+  const clickOnlyRef = React.useRef(clickOnly);
+  clickOnlyRef.current = clickOnly;
+  const restRef = React.useRef(triggerTheme.railHoverRest);
+  restRef.current = triggerTheme.railHoverRest;
+  const openPendingRef = React.useRef(false);
+  const lastMoveRef = React.useRef<{ x: number; y: number } | null>(null);
   const setHover = React.useCallback(
     (next: boolean) => {
+      if (clickOnlyRef.current) return;
       if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
+      openPendingRef.current = false;
       // Locked, the pointer says nothing. Opening is refused outright; closing
       // is still allowed through, so a rail already open when the mode starts
       // settles shut instead of being frozen wide.
@@ -1775,9 +1793,11 @@ export function AccountRail({
        */
       if (filledRef.current && !next) return;
       if (busyRef.current && !next) return;
+      openPendingRef.current = next;
       hoverTimer.current = setTimeout(
         () => {
           hoverTimer.current = null;
+          openPendingRef.current = false;
           onExpandedChange(next);
         },
         next ? expandDelay : COLLAPSE_DELAY_MS,
@@ -1785,6 +1805,23 @@ export function AccountRail({
     },
     [onExpandedChange, locked, expandDelay],
   );
+  // Click only: a click outside the rail or Esc closes it (Dec 21, 2026).
+  React.useEffect(() => {
+    if (!clickOnly || !expanded) return;
+    const onDown = (e: PointerEvent) => {
+      if ((e.target as Element).closest?.("[data-account-rail], [data-rail-trigger-panel]")) return;
+      onExpandedChange(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onExpandedChange(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [clickOnly, expanded, onExpandedChange]);
   React.useEffect(() => {
     return () => {
       if (hoverTimer.current !== null) clearTimeout(hoverTimer.current);
@@ -3556,9 +3593,21 @@ export function AccountRail({
           );
           if (onControl) {
             pressedRef.current = true;
-          } else if (effective.railHover === "expand" && !locked) {
+          } else if (
+            (effective.railHover === "expand" || clickOnly) &&
+            !locked
+          ) {
             onExpandedChange(true);
           }
+        }}
+        // Pointer must rest (Dec 21, 2026): a move of more than 2px while
+        // the open is pending starts the delay over.
+        onPointerMove={(e) => {
+          const last = lastMoveRef.current;
+          lastMoveRef.current = { x: e.clientX, y: e.clientY };
+          if (!restRef.current || !openPendingRef.current || !last) return;
+          if (Math.hypot(e.clientX - last.x, e.clientY - last.y) <= 2) return;
+          setHover(true);
         }}
         // An overlay, not a flow column: the shell holds a fixed 56px slot and
         // this widens OVER the nav — the page never moves under the pointer.

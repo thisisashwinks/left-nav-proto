@@ -871,7 +871,7 @@
  */
 :root[data-img-dim="all"] [data-page-theme="dark"] img:not([src$=".svg"]):not(.rounded-full):not([data-no-dim]),
 :root[data-img-dim] [data-page-theme="dark"] [data-dim-image] {
-  filter: brightness(calc(1 - var(--img-dim, 0.24)));
+  filter: brightness(calc(1 - var(--img-dim, 0.3)));
   transition: filter 200ms ease-out;
 }
 :root[data-img-dim][data-img-dim-hover="on"] [data-page-theme="dark"] img:not([data-no-dim]):hover,

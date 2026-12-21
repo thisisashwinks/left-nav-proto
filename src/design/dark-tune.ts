@@ -1,4 +1,4 @@
-import { hexToOklch, oklchToHex } from "./platform-theme";
+import { DEFAULT_DARK_PLANES, hexToOklch, oklchToHex, type DarkPlanes } from "./platform-theme";
 
 /**
  * Dark mode tuning (Dec 18, 2026): one store for the three dark-mode
@@ -81,6 +81,32 @@ export interface DarkTune {
   imageHoverRestore: boolean;
   /** Dim every content image on the dark page, or only the community banners. */
   imageScope: "all" | "community";
+  /**
+   * Custom color formula (Dec 21, 2026, Khoi sync): a custom theme's dark nav
+   * is its color moved to one OKLCH lightness, hue kept, chroma capped at
+   * CUSTOM_CHROMA_PER_L × L. Only when no dark sidebar was picked by hand.
+   */
+  formulaOn: boolean;
+  /** The formula's single control: target OKLCH lightness, in points (0–100). */
+  formulaL: number;
+  /**
+   * Per-theme dark nav (Dec 21, 2026): a lightness shift and chroma scale on
+   * a standard theme's shipped dark sidebar, keyed by preset id. A theme
+   * listed here takes only these values (not the overall or per-hue ones).
+   */
+  themes: Record<string, BandTune>;
+  /**
+   * Dec 21, 2026 (Khoi's panel): "all" moves every dark sidebar together with
+   * the overall lightness and saturation (navL, navC, plus the per-hue bands);
+   * "each" moves each theme (themes) and each custom color family (customs) on its own.
+   */
+  mode: "all" | "each";
+  /** Custom colors no theme covers, by hue family (yellow, orange, teal, pink): used while mode is "each". */
+  customs: Partial<Record<HueBand, BandTune>>;
+  /** Page background (Dec 21, 2026): canvas lightness shift in points; cards keep their step above it. */
+  canvasL: number;
+  /** How much of the sidebar's hue tints the canvas, cards, and dark top bar, in percent. 0 = pure gray. */
+  canvasTint: number;
 }
 
 const NEUTRAL_BAND: BandTune = { l: 0, c: 100 };
@@ -93,10 +119,28 @@ export const DEFAULT_DARK_TUNE: DarkTune = {
   navMaxL: 100,
   bands: Object.fromEntries(HUE_BANDS.map((b) => [b, { ...NEUTRAL_BAND }])) as Record<HueBand, BandTune>,
   imageDim: true,
-  imageDimAmount: 24,
+  imageDimAmount: 30,
   imageHoverRestore: true,
   imageScope: "all",
+  formulaOn: true,
+  formulaL: 31,
+  themes: {},
+  mode: "all",
+  customs: {},
+  canvasL: 0,
+  canvasTint: 50,
 };
+
+/** The custom color families the panel offers (Dec 21, 2026): hues no standard theme covers. */
+export const CUSTOM_FAMILIES: { band: HueBand; label: string; sample: string }[] = [
+  { band: "yellow", label: "Yellow", sample: "#facc15" },
+  { band: "orange", label: "Orange", sample: "#f97316" },
+  { band: "teal", label: "Teal", sample: "#14b8a6" },
+  { band: "pink", label: "Pink", sample: "#ec4899" },
+];
+
+/** The formula's chroma ceiling per unit of lightness: the shipped dark sidebars sit at or under ~0.36. */
+export const CUSTOM_CHROMA_PER_L = 0.3;
 
 const KEY = "proto.dark-tune.v1";
 let state: DarkTune = DEFAULT_DARK_TUNE;
@@ -110,7 +154,9 @@ function load() {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return;
     const p = JSON.parse(raw) as Partial<DarkTune>;
-    state = { ...DEFAULT_DARK_TUNE, ...p, bands: { ...DEFAULT_DARK_TUNE.bands, ...(p.bands ?? {}) } };
+    // Dec 21, 2026: the overlay default moved 24% → 30%; a saved 24 was the old default, not a choice.
+    if (p.imageDimAmount === 24) p.imageDimAmount = DEFAULT_DARK_TUNE.imageDimAmount;
+    state = { ...DEFAULT_DARK_TUNE, ...p, bands: { ...DEFAULT_DARK_TUNE.bands, ...(p.bands ?? {}) }, themes: { ...(p.themes ?? {}) }, customs: { ...(p.customs ?? {}) } };
   } catch {
     /* a bad value keeps the defaults */
   }
@@ -140,6 +186,34 @@ export function setBand(band: HueBand, patch: Partial<BandTune>) {
 export function resetDarkNav() {
   const d = DEFAULT_DARK_TUNE;
   setDarkTune({ navOn: d.navOn, navL: d.navL, navC: d.navC, navMaxL: d.navMaxL, bands: d.bands });
+}
+
+export function setThemeTune(id: string, patch: Partial<BandTune>) {
+  const s = getDarkTune();
+  setDarkTune({ themes: { ...s.themes, [id]: { ...NEUTRAL_BAND, ...s.themes[id], ...patch } } });
+}
+
+export function setCustomTune(band: HueBand, patch: Partial<BandTune>) {
+  const s = getDarkTune();
+  setDarkTune({ customs: { ...s.customs, [band]: { ...NEUTRAL_BAND, ...s.customs[band], ...patch } } });
+}
+
+export function resetCustomTune(band: HueBand) {
+  const rest = { ...getDarkTune().customs };
+  delete rest[band];
+  setDarkTune({ customs: rest });
+}
+
+export function resetThemeTune(id: string) {
+  const rest = { ...getDarkTune().themes };
+  delete rest[id];
+  setDarkTune({ themes: rest });
+}
+
+/** Puts back everything the dark values panel sets: formula, per-theme values, image overlay. */
+export function resetDarkValues() {
+  const d = DEFAULT_DARK_TUNE;
+  setDarkTune({ canvasL: d.canvasL, canvasTint: d.canvasTint, mode: d.mode, navL: d.navL, navC: d.navC, customs: {}, formulaOn: d.formulaOn, formulaL: d.formulaL, themes: {}, imageDim: d.imageDim, imageDimAmount: d.imageDimAmount, imageHoverRestore: d.imageHoverRestore });
 }
 
 export function subscribeDarkTune(l: () => void): () => void {
@@ -175,14 +249,114 @@ export function navTuneActive(t: DarkTune): boolean {
  * capped, chroma scaled (overall × band). Hue is kept; chroma is pulled into
  * gamut by oklchToHex.
  */
-export function tuneDarkSurface(hex: string, t: DarkTune = getDarkTune()): string {
-  if (!navTuneActive(t) || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+export function tuneDarkSurface(hex: string, t: DarkTune = getDarkTune(), presetId?: string | null, custom = false): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  // "each": a theme takes its own values, a custom color its family's; nothing else moves it.
+  if (t.mode === "each") {
+    const band = custom ? hueBandOf(hex) : null;
+    const own = custom ? (band ? t.customs[band] : undefined) : presetId ? t.themes[presetId] : undefined;
+    if (!t.navOn || !own || (own.l === 0 && own.c === 100)) return hex;
+    const [L, C, H] = hexToOklch(hex.toLowerCase());
+    return oklchToHex(Math.max(0, Math.min(1, L + own.l / 100)), Math.max(0, C * (own.c / 100)), H);
+  }
+  if (!navTuneActive(t)) return hex;
   const [L, C, H] = hexToOklch(hex.toLowerCase());
   const band = hueBandOf(hex);
   const bt = band ? t.bands[band] : NEUTRAL_BAND;
   const l = Math.min(t.navMaxL / 100, Math.max(0, Math.min(1, L + (t.navL + bt.l) / 100)));
   const c = Math.max(0, C * (t.navC / 100) * (bt.c / 100));
   return oklchToHex(l, c, H);
+}
+
+/** Chroma the canvas takes at full tint, as a share of the sidebar's (capped): tint 50% on Mist ≈ 0.015. */
+const CANVAS_CHROMA_SHARE = 0.5;
+const CANVAS_CHROMA_MAX = 0.04;
+
+/**
+ * The dark page planes for a sidebar color (Dec 21, 2026): canvas, card, and
+ * raised surfaces keep staging's lightness steps (moved together by canvasL)
+ * and take the sidebar's hue at canvasTint. The dark top bar wears the canvas.
+ */
+export function darkPlanes(sidebarHex: string | null | undefined, t: DarkTune = getDarkTune()): DarkPlanes {
+  const [, sc, sh] = sidebarHex && /^#[0-9a-f]{6}$/i.test(sidebarHex) ? hexToOklch(sidebarHex.toLowerCase()) : [0, 0, 0];
+  const c = Math.min(CANVAS_CHROMA_MAX, sc * CANVAS_CHROMA_SHARE) * (t.canvasTint / 100);
+  const move = (hex: string) => {
+    const [l] = hexToOklch(hex);
+    return oklchToHex(Math.max(0, Math.min(1, l + t.canvasL / 100)), c, sh);
+  };
+  return { canvas: move(DEFAULT_DARK_PLANES.canvas), surface: move(DEFAULT_DARK_PLANES.surface), raised: move(DEFAULT_DARK_PLANES.raised) };
+}
+
+/** The custom color formula: one lightness, the color's hue, chroma capped. */
+export function darkFromCustom(hex: string, t: DarkTune = getDarkTune()): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const [, C, H] = hexToOklch(hex.toLowerCase());
+  const l = t.formulaL / 100;
+  return oklchToHex(l, Math.min(C, CUSTOM_CHROMA_PER_L * l), H);
+}
+
+/** Whether the custom color formula paints custom dark navs. */
+export const formulaActive = (t: DarkTune) => t.navOn && t.formulaOn;
+
+/** Every value Khoi's page sets (formula, per-theme, image dimming), as one line to paste back with importDarkValues. */
+export function exportDarkValues(t: DarkTune, rows: { id: string; hex: string }[]): string {
+  return JSON.stringify({
+    darkModeValues: 1,
+    changeAllAtOnce: t.mode === "all",
+    pageBackground: { lightnessShift: t.canvasL / 100, themeTint: t.canvasTint / 100 },
+    allColors: { lightnessShift: t.navL / 100, saturationScale: t.navC / 100 },
+    customColors: Object.fromEntries(CUSTOM_FAMILIES.map(({ band }) => { const v = t.customs[band] ?? NEUTRAL_BAND; return [band, { lightnessShift: v.l / 100, saturationScale: v.c / 100 }]; })),
+    formula: { on: t.formulaOn, lightness: t.formulaL / 100, chromaMax: `${CUSTOM_CHROMA_PER_L} × lightness`, hue: "kept" },
+    images: { dim: t.imageDim, opacity: t.imageDimAmount / 100, hoverRestores: t.imageHoverRestore },
+    themes: Object.fromEntries(
+      rows.map(({ id, hex }) => {
+        const v = t.themes[id] ?? NEUTRAL_BAND;
+        return [id, { lightnessShift: v.l / 100, chromaScale: v.c / 100, hex }];
+      }),
+    ),
+  });
+}
+
+/** Applies a line from exportDarkValues. False when it isn't one. */
+export function importDarkValues(text: string): boolean {
+  try {
+    const p = JSON.parse(text.trim());
+    if (!p || p.darkModeValues !== 1) return false;
+    const themes: Record<string, BandTune> = {};
+    for (const [id, v] of Object.entries((p.themes ?? {}) as Record<string, { lightnessShift?: number; chromaScale?: number }>))
+    {
+      const l = Math.round((v.lightnessShift ?? 0) * 100);
+      const c = Math.round((v.chromaScale ?? 1) * 100);
+      if (l !== 0 || c !== 100) themes[id] = { l, c };
+    }
+    const customs: Partial<Record<HueBand, BandTune>> = {};
+    for (const [b, v] of Object.entries((p.customColors ?? {}) as Record<string, { lightnessShift?: number; saturationScale?: number }>)) {
+      const l = Math.round((v.lightnessShift ?? 0) * 100);
+      const c = Math.round((v.saturationScale ?? 1) * 100);
+      if ((HUE_BANDS as readonly string[]).includes(b) && (l !== 0 || c !== 100)) customs[b as HueBand] = { l, c };
+    }
+    setDarkTune({
+      ...(typeof p.changeAllAtOnce === "boolean" ? { mode: p.changeAllAtOnce ? ("all" as const) : ("each" as const) } : {}),
+      ...(p.allColors ? { navL: Math.round((p.allColors.lightnessShift ?? 0) * 100), navC: Math.round((p.allColors.saturationScale ?? 1) * 100) } : {}),
+      customs,
+      ...(p.pageBackground
+        ? { canvasL: Math.round((p.pageBackground.lightnessShift ?? 0) * 100), canvasTint: Math.round((p.pageBackground.themeTint ?? DEFAULT_DARK_TUNE.canvasTint / 100) * 100) }
+        : {}),
+      formulaOn: p.formula?.on ?? DEFAULT_DARK_TUNE.formulaOn,
+      formulaL: typeof p.formula?.lightness === "number" ? Math.round(p.formula.lightness * 100) : DEFAULT_DARK_TUNE.formulaL,
+      themes,
+      ...(p.images
+        ? {
+            imageDim: p.images.dim ?? DEFAULT_DARK_TUNE.imageDim,
+            imageDimAmount: typeof p.images.opacity === "number" ? Math.round(p.images.opacity * 100) : DEFAULT_DARK_TUNE.imageDimAmount,
+            imageHoverRestore: p.images.hoverRestores ?? DEFAULT_DARK_TUNE.imageHoverRestore,
+          }
+        : {}),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The settings as a plain object, for the lab's export. */

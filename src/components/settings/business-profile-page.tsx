@@ -324,7 +324,7 @@ export function BusinessProfilePage({ account }: { account: Account }) {
             </Grid>
           </Card>
 
-          {/* Address, then Appearance under it (Dec 10, 2026). */}
+          {/* Address, then Appearance under it (Dec 10, 2026) when the proto turns it on (Dec 21, 2026). */}
           <div className="flex w-full min-w-0 flex-1 flex-col gap-[16px]">
           <Card
             title="Business Physical Address"
@@ -385,10 +385,12 @@ export function BusinessProfilePage({ account }: { account: Account }) {
  * Appearance (Dec 10, 2026): the signed-in user's own Light, Dark, or System.
  * Starts on the agency's mode from White label › Themes; saves on click, like
  * the top bar switch. Only while Themes offers color mode (proto themeMode).
+ * Hidden by default (Dec 21, 2026): shows only with proto profileAppearance,
+ * which is forced off outside /dark-mode.
  */
 function AppearanceSection() {
-  const { proto } = useBranding();
-  if (!(proto.themeMode ?? true)) return null;
+  const { proto, darkRoute } = useBranding();
+  if (!darkRoute || !(proto.themeMode ?? true) || !(proto.profileAppearance ?? false)) return null;
   return (
     <Card title="Appearance" info="Just for you. Everyone starts on the color mode your agency picked.">
       <div className="flex flex-col gap-[4px]">
