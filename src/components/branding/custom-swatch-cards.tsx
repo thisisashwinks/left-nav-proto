@@ -308,6 +308,7 @@ export function SwatchMiniPair({
   gap = 8,
   contrast = true,
   hideAuto = false,
+  bare = false,
 }: Pick<SwatchVariantProps, "sidebar" | "text" | "textAuto" | "showHex" | "disabled" | "onSidebar" | "onText"> & {
   /** One above the other (the dropdown). */ stack?: boolean;
   /** The first card's name (proto customSidebarLabel, Dec 17, 2026). */ sidebarLabel?: string;
@@ -315,6 +316,7 @@ export function SwatchMiniPair({
   gap?: number;
   /** Contrast help (proto customContrastWarn): the Use tag, and the picker's readability line. */ contrast?: boolean;
   /** No "Auto" text (inside the one Custom card, Dec 18, 2026, where the 2 colors share a theme column's width). */ hideAuto?: boolean;
+  /** No box around each color (Dec 21, 2026, inside the one Custom card): just the swatch and its name, a soft fill on hover; the swatch lines up with the card's dot. */ bare?: boolean;
 }) {
   // The right end, over the card: the "Use" fix tag when it is hard to read, then Auto or the reset ×.
   // Tall cards (40px, side by side under the inline Custom card, Dec 17, 2026): "Auto" is plain muted
@@ -333,10 +335,12 @@ export function SwatchMiniPair({
           onPick={onPick}
           disabled={disabled}
           className={cn(
-            "relative flex w-full min-w-0 items-center gap-[8px] rounded-[8px] bg-pg-surface pr-[8px] pl-[6px] text-left hover:after:shadow-[inset_0_0_0_1px_var(--pg-muted)] data-[picking]:after:shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
-            EDGE,
+            bare
+              ? "relative flex w-full min-w-0 items-center gap-[8px] rounded-[6px] pr-[8px] pl-[6px] text-left hover:bg-pg-bg data-[picking]:bg-pg-bg"
+              : "relative flex w-full min-w-0 items-center gap-[8px] rounded-[8px] bg-pg-surface pr-[8px] pl-[6px] text-left hover:after:shadow-[inset_0_0_0_1px_var(--pg-muted)] data-[picking]:after:shadow-[inset_0_0_0_1.5px_var(--pg-heading)]",
+            !bare && EDGE,
           )}
-          style={{ height, paddingLeft: twoLine ? 10 : undefined, paddingRight: twoLine ? 10 + (fix ? 64 : 0) + (reset ? 22 : 0) : 8 + (fix ? 64 : 0) + (tagAuto || reset ? 34 : 0) }}
+          style={{ height, paddingLeft: twoLine ? (bare ? 4 : 10) : undefined, paddingRight: twoLine ? (bare ? 4 : 10) + (fix ? 64 : 0) + (reset ? 22 : 0) : 8 + (fix ? 64 : 0) + (tagAuto || reset ? 34 : 0) }}
         >
           <span aria-hidden="true" className={cn("shrink-0 rounded-[5px] shadow-[inset_0_0_0_1px_rgba(16,24,40,0.14)]", height < 30 ? "size-[16px] rounded-[4px]" : "size-[20px]")} style={{ background: value }} />
           <span className="min-w-0 truncate text-[13px] leading-[18px] text-pg-heading" title={name}>{name}</span>

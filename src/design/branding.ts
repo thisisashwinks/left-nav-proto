@@ -1158,6 +1158,8 @@ export interface BrandingProto {
   /** With customBrandPicker "inline" (Dec 17, 2026): where Sidebar and Text & icons go once Custom is picked. "row" (default, Dec 17, 2026) = side by side under the Custom card; "stack" = one below the other under it, the theme rows 20% taller so all fits in 2 rows. */
   /** "card" (default, Dec 18, 2026): one Custom card that grows down over both rows, with Sidebar and Text & icons side by side inside it; the 4 columns are equal. "row"/"stack": the Custom card stays 1 row, the 2 colors sit under it. */
   customInlinePlace?: "card" | "stack" | "row";
+  /** With customInlinePlace "card": a box around Sidebar and Text & icons inside the Custom card. Off by default (Dec 21, 2026): just the swatch and its name, so the Custom card's border is the only one. */
+  customMiniBorder?: boolean;
   /** Contrast help on the custom colors (Dec 18, 2026): the Hard to read mark, the Use suggestion tags, and the picker's readability line and hints. Off by default: the sidebar color drives everything; text color is the user's call, with Auto (white/black by luminance) as the base. */
   customContrastWarn?: boolean;
   /** The Custom card's dot shows the sidebar color once one is set (Dec 17, 2026). Off by default (Dec 18, 2026): it stays a rainbow. */
@@ -1508,6 +1510,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   customSwatchStyle: "cards",
   customBrandPicker: "inline",
   customInlinePlace: "card",
+  customMiniBorder: false,
   customContrastWarn: false,
   customDotColor: false,
   customInlineDivider: false,

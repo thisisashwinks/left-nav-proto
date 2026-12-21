@@ -3924,12 +3924,13 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [drillOpen, drillUi, awayClose]);
-  const drillPair = (o: { stack?: boolean; height?: number; gap?: number; hideAuto?: boolean } = {}) => (
+  const drillPair = (o: { stack?: boolean; height?: number; gap?: number; hideAuto?: boolean; bare?: boolean } = {}) => (
     <SwatchMiniPair
       stack={o.stack ?? true}
       sidebarLabel={sidebarLabel}
       contrast={warnOn}
       hideAuto={o.hideAuto ?? false}
+      bare={o.bare ?? false}
       {...(o.height ? { height: o.height } : {})}
       {...(o.gap !== undefined ? { gap: o.gap } : {})}
       sidebar={viewStash.bg}
@@ -4023,7 +4024,7 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
           <Check size={16} aria-hidden="true" className="shrink-0 text-pg-heading" />
         </div>
         <div role="group" aria-label="Custom theme colors" className="px-[6px] pb-[6px]">
-          {drillPair({ stack: false, height: 40, gap: 6, hideAuto: true })}
+          {drillPair({ stack: false, height: 40, gap: 6, hideAuto: true, bare: !(proto.customMiniBorder ?? false) })}
         </div>
       </div>
     ) : (

@@ -4922,6 +4922,14 @@ function BrandingSection({
                     keywords={`custom colors custom theme inline stack row sidebar text icons ${kw}`}
                   />
                 ) : null}
+                {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" && (proto.customInlinePlace ?? "card") === "card" ? (
+                  <Toggle
+                    label="Boxes around Sidebar and Text & icons"
+                    checked={proto.customMiniBorder ?? false}
+                    onChange={(v: boolean) => setProto({ customMiniBorder: v })}
+                    keywords={`custom colors custom card sidebar text icons border box outline ${kw}`}
+                  />
+                ) : null}
                 {(proto.customLayout ?? "swatches") === "swatches" && (proto.themeCustom ?? "tile") === "tile" && (proto.customBrandPicker ?? "inline") === "inline" ? (
                   <Toggle
                     label="Divider before the Custom column"
