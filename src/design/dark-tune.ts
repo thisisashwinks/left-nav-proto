@@ -107,7 +107,24 @@ export interface DarkTune {
   canvasL: number;
   /** How much of the sidebar's hue tints the canvas, cards, and dark top bar, in percent. 0 = pure gray. */
   canvasTint: number;
+  /**
+   * Tags, tooltips, and coachmarks (Dec 22, 2026): looks to try on
+   * /dark-mode/values only; /dark-mode keeps its own until Ashwin approves.
+   * Tag style: a low-opacity wash of the tag's color with light text, a solid
+   * fill, or an outline.
+   */
+  tagStyle: DarkTagStyle;
+  /** The subtle tag's wash, in percent of the tag color. */
+  tagTint: number;
+  /** Tooltips: a dark gray pill a step above the cards, or near-white with dark text. */
+  tipStyle: DarkTipStyle;
+  /** Coachmarks: a neutral dark card, an inverted light card, or the sidebar theme's color. */
+  coachStyle: DarkCoachStyle;
 }
+
+export type DarkTagStyle = "subtle" | "solid" | "outline";
+export type DarkTipStyle = "raised" | "inverted";
+export type DarkCoachStyle = "neutral" | "inverted" | "theme";
 
 const NEUTRAL_BAND: BandTune = { l: 0, c: 100 };
 
@@ -129,6 +146,10 @@ export const DEFAULT_DARK_TUNE: DarkTune = {
   customs: {},
   canvasL: 0,
   canvasTint: 50,
+  tagStyle: "subtle",
+  tagTint: 15,
+  tipStyle: "raised",
+  coachStyle: "neutral",
 };
 
 /** The custom color families the panel offers (Dec 21, 2026): hues no standard theme covers. */
@@ -143,6 +164,33 @@ export const CUSTOM_FAMILIES: { band: HueBand; label: string; sample: string }[]
 export const CUSTOM_CHROMA_PER_L = 0.3;
 
 const KEY = "proto.dark-tune.v1";
+
+/**
+ * Khoi's link, /dark-mode/values (Dec 22, 2026): its own saved values and its
+ * own defaults, the set Ashwin tuned there (pasted Dec 22). /dark-mode and the
+ * main prototype keep DEFAULT_DARK_TUNE until he approves these for them too.
+ */
+const VALUES_ROUTE = "/dark-mode/values";
+const VALUES_KEY = "proto.dark-tune.values.v1";
+const VALUES_DEFAULT_LINE =
+  '{"darkModeValues":1,"changeAllAtOnce":false,"pageBackground":{"lightnessShift":0.03,"themeTint":0.5},"allColors":{"lightnessShift":0,"saturationScale":1},"formula":{"on":true,"lightness":0.31},"images":{"dim":true,"opacity":0.3,"hoverRestores":true},"themes":{"highrise":{"lightnessShift":0,"chromaScale":0.1},"mist":{"lightnessShift":-0.07,"chromaScale":0.25},"sage":{"lightnessShift":-0.13,"chromaScale":0.3},"lavender":{"lightnessShift":-0.1,"chromaScale":0.25},"slate":{"lightnessShift":-0.09,"chromaScale":0.3},"blush":{"lightnessShift":-0.1,"chromaScale":0.2}},"overlays":{"tooltips":{"style":"inverted"},"coachmarks":{"style":"inverted"}}}';
+
+let onValuesRoute = false;
+let defaults: DarkTune = DEFAULT_DARK_TUNE;
+let storeKey = KEY;
+
+/** Whether this is Khoi's link, /dark-mode/values: the tag, tooltip, and coachmark looks apply only here. */
+export function onDarkValuesRoute(): boolean {
+  load();
+  return onValuesRoute;
+}
+
+/** The defaults in force: Khoi's set on /dark-mode/values, DEFAULT_DARK_TUNE everywhere else. */
+export function darkDefaults(): DarkTune {
+  load();
+  return defaults;
+}
+
 let state: DarkTune = DEFAULT_DARK_TUNE;
 let loaded = false;
 const listeners = new Set<() => void>();
@@ -150,13 +198,19 @@ const listeners = new Set<() => void>();
 function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
+  onValuesRoute = window.location.pathname.startsWith(VALUES_ROUTE);
+  if (onValuesRoute) {
+    defaults = { ...DEFAULT_DARK_TUNE, ...parseDarkValues(VALUES_DEFAULT_LINE) };
+    storeKey = VALUES_KEY;
+  }
+  state = defaults;
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(storeKey);
     if (!raw) return;
     const p = JSON.parse(raw) as Partial<DarkTune>;
     // Dec 21, 2026: the overlay default moved 24% → 30%; a saved 24 was the old default, not a choice.
     if (p.imageDimAmount === 24) p.imageDimAmount = DEFAULT_DARK_TUNE.imageDimAmount;
-    state = { ...DEFAULT_DARK_TUNE, ...p, bands: { ...DEFAULT_DARK_TUNE.bands, ...(p.bands ?? {}) }, themes: { ...(p.themes ?? {}) }, customs: { ...(p.customs ?? {}) } };
+    state = { ...defaults, ...p, bands: { ...defaults.bands, ...(p.bands ?? {}) }, themes: { ...(p.themes ?? defaults.themes) }, customs: { ...(p.customs ?? defaults.customs) } };
   } catch {
     /* a bad value keeps the defaults */
   }
@@ -171,7 +225,7 @@ export function setDarkTune(patch: Partial<DarkTune>) {
   load();
   state = { ...state, ...patch };
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(state));
+    window.localStorage.setItem(storeKey, JSON.stringify(state));
   } catch {
     /* storage refused: the value still holds for this session */
   }
@@ -200,20 +254,24 @@ export function setCustomTune(band: HueBand, patch: Partial<BandTune>) {
 
 export function resetCustomTune(band: HueBand) {
   const rest = { ...getDarkTune().customs };
-  delete rest[band];
+  const d = darkDefaults().customs[band];
+  if (d) rest[band] = d;
+  else delete rest[band];
   setDarkTune({ customs: rest });
 }
 
 export function resetThemeTune(id: string) {
   const rest = { ...getDarkTune().themes };
-  delete rest[id];
+  const d = darkDefaults().themes[id];
+  if (d) rest[id] = d;
+  else delete rest[id];
   setDarkTune({ themes: rest });
 }
 
 /** Puts back everything the dark values panel sets: formula, per-theme values, image overlay. */
 export function resetDarkValues() {
-  const d = DEFAULT_DARK_TUNE;
-  setDarkTune({ canvasL: d.canvasL, canvasTint: d.canvasTint, mode: d.mode, navL: d.navL, navC: d.navC, customs: {}, formulaOn: d.formulaOn, formulaL: d.formulaL, themes: {}, imageDim: d.imageDim, imageDimAmount: d.imageDimAmount, imageHoverRestore: d.imageHoverRestore });
+  const d = darkDefaults();
+  setDarkTune({ canvasL: d.canvasL, canvasTint: d.canvasTint, mode: d.mode, navL: d.navL, navC: d.navC, customs: d.customs, formulaOn: d.formulaOn, formulaL: d.formulaL, themes: d.themes, imageDim: d.imageDim, imageDimAmount: d.imageDimAmount, imageHoverRestore: d.imageHoverRestore, tagStyle: d.tagStyle, tagTint: d.tagTint, tipStyle: d.tipStyle, coachStyle: d.coachStyle });
 }
 
 export function subscribeDarkTune(l: () => void): () => void {
@@ -308,6 +366,7 @@ export function exportDarkValues(t: DarkTune, rows: { id: string; hex: string }[
     customColors: Object.fromEntries(CUSTOM_FAMILIES.map(({ band }) => { const v = t.customs[band] ?? NEUTRAL_BAND; return [band, { lightnessShift: v.l / 100, saturationScale: v.c / 100 }]; })),
     formula: { on: t.formulaOn, lightness: t.formulaL / 100, chromaMax: `${CUSTOM_CHROMA_PER_L} × lightness`, hue: "kept" },
     images: { dim: t.imageDim, opacity: t.imageDimAmount / 100, hoverRestores: t.imageHoverRestore },
+    overlays: { tags: { style: t.tagStyle, tint: t.tagTint / 100 }, tooltips: { style: t.tipStyle }, coachmarks: { style: t.coachStyle } },
     themes: Object.fromEntries(
       rows.map(({ id, hex }) => {
         const v = t.themes[id] ?? NEUTRAL_BAND;
@@ -317,14 +376,13 @@ export function exportDarkValues(t: DarkTune, rows: { id: string; hex: string }[
   });
 }
 
-/** Applies a line from exportDarkValues. False when it isn't one. */
-export function importDarkValues(text: string): boolean {
+/** A line from exportDarkValues as store fields; null when it isn't one. */
+export function parseDarkValues(text: string): Partial<DarkTune> | null {
   try {
     const p = JSON.parse(text.trim());
-    if (!p || p.darkModeValues !== 1) return false;
+    if (!p || p.darkModeValues !== 1) return null;
     const themes: Record<string, BandTune> = {};
-    for (const [id, v] of Object.entries((p.themes ?? {}) as Record<string, { lightnessShift?: number; chromaScale?: number }>))
-    {
+    for (const [id, v] of Object.entries((p.themes ?? {}) as Record<string, { lightnessShift?: number; chromaScale?: number }>)) {
       const l = Math.round((v.lightnessShift ?? 0) * 100);
       const c = Math.round((v.chromaScale ?? 1) * 100);
       if (l !== 0 || c !== 100) themes[id] = { l, c };
@@ -335,7 +393,7 @@ export function importDarkValues(text: string): boolean {
       const c = Math.round((v.saturationScale ?? 1) * 100);
       if ((HUE_BANDS as readonly string[]).includes(b) && (l !== 0 || c !== 100)) customs[b as HueBand] = { l, c };
     }
-    setDarkTune({
+    return {
       ...(typeof p.changeAllAtOnce === "boolean" ? { mode: p.changeAllAtOnce ? ("all" as const) : ("each" as const) } : {}),
       ...(p.allColors ? { navL: Math.round((p.allColors.lightnessShift ?? 0) * 100), navC: Math.round((p.allColors.saturationScale ?? 1) * 100) } : {}),
       customs,
@@ -352,11 +410,35 @@ export function importDarkValues(text: string): boolean {
             imageHoverRestore: p.images.hoverRestores ?? DEFAULT_DARK_TUNE.imageHoverRestore,
           }
         : {}),
-    });
-    return true;
+      ...parseOverlays(p.overlays),
+    };
   } catch {
-    return false;
+    return null;
   }
+}
+
+const TAG_STYLES: readonly DarkTagStyle[] = ["subtle", "solid", "outline"];
+const TIP_STYLES: readonly DarkTipStyle[] = ["raised", "inverted"];
+const COACH_STYLES: readonly DarkCoachStyle[] = ["neutral", "inverted", "theme"];
+
+/** The overlays block of a copied line; only the keys it carries, so an older line leaves them as they are. */
+function parseOverlays(o: unknown): Partial<DarkTune> {
+  if (!o || typeof o !== "object") return {};
+  const v = o as { tags?: { style?: string; tint?: number }; tooltips?: { style?: string }; coachmarks?: { style?: string } };
+  const out: Partial<DarkTune> = {};
+  if (TAG_STYLES.includes(v.tags?.style as DarkTagStyle)) out.tagStyle = v.tags!.style as DarkTagStyle;
+  if (typeof v.tags?.tint === "number") out.tagTint = Math.max(5, Math.min(40, Math.round(v.tags.tint * 100)));
+  if (TIP_STYLES.includes(v.tooltips?.style as DarkTipStyle)) out.tipStyle = v.tooltips!.style as DarkTipStyle;
+  if (COACH_STYLES.includes(v.coachmarks?.style as DarkCoachStyle)) out.coachStyle = v.coachmarks!.style as DarkCoachStyle;
+  return out;
+}
+
+/** Applies a line from exportDarkValues. False when it isn't one. */
+export function importDarkValues(text: string): boolean {
+  const v = parseDarkValues(text);
+  if (!v) return false;
+  setDarkTune(v);
+  return true;
 }
 
 /** The settings as a plain object, for the lab's export. */

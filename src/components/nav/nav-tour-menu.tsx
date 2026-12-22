@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Compass, Pencil, Users, type LucideIcon } from "lucide-react";
 import { useAnchored } from "@/lib/use-anchored";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/components/theme/theme-provider";
 import {
   useRestartFlows,
   startNavTour,
@@ -30,7 +31,7 @@ export function NavTourFlowRows({ onPicked }: { onPicked: () => void }) {
   const restartFlows = useRestartFlows();
   return (
     <>
-      <p className="px-[14px] pt-[8px] pb-[4px] text-[12px] leading-[16px] font-medium text-[var(--hr-gray-500)]">
+      <p className="px-[14px] pt-[8px] pb-[4px] text-[12px] leading-[16px] font-medium text-pg-muted">
         Navigation tour
       </p>
       {restartFlows.map((flow) => {
@@ -49,7 +50,7 @@ export function NavTourFlowRows({ onPicked }: { onPicked: () => void }) {
             <Icon size={16} aria-hidden="true" className="mt-[2px] shrink-0 text-pg-muted" />
             <span className="min-w-0">
               <span className="block truncate text-[14px] leading-[20px]">{flow.label}</span>
-              <span className="block truncate text-[13px] leading-[18px] text-[var(--hr-gray-500)]">
+              <span className="block truncate text-[13px] leading-[18px] text-pg-muted">
                 {flow.hint}
               </span>
             </span>
@@ -112,6 +113,7 @@ export function NavTourMenu({
   onClose: () => void;
 }) {
   const { ref, top, left } = useAnchored(anchor, WIDTH, 8);
+  const { appTheme } = useTheme().effective;
 
   React.useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -133,7 +135,7 @@ export function NavTourMenu({
       ref={ref}
       role="menu"
       aria-label={label}
-      data-page-theme="light"
+      data-page-theme={appTheme}
       style={{ top, left, width: WIDTH }}
       className="motion-panel-in fixed z-[72] overflow-hidden rounded-[10px] bg-pg-surface py-[4px] shadow-[0_12px_32px_0_rgba(16,24,40,0.16),inset_0_0_0_1px_var(--pg-border)]"
     >

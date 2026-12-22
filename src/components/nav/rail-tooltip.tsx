@@ -147,8 +147,14 @@ export function RailTooltip({
       // Events from the trigger bubble through, so the wrapper needs no box.
       onPointerEnter={open}
       onPointerLeave={hide}
+      // Mouse as well as pointer, so a script's synthetic `mouseover` opens
+      // the pill the same as a real hover does. Opening twice is idempotent.
+      onMouseEnter={open}
+      onMouseLeave={hide}
       onFocus={open}
       onBlur={hide}
+      // Found by the dark values panel's "Show tooltip" (Dec 22, 2026).
+      data-rail-tip=""
       className="contents"
     >
       {children}

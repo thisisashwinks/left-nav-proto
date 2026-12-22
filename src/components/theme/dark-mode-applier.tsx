@@ -4,8 +4,10 @@ import * as React from "react";
 import { useBrandingOptional } from "@/components/branding/branding-provider";
 import { useLiveChrome } from "@/components/branding/branding-applier";
 import { accentFor } from "@/design/branding";
-import { stagingDarkPageCss } from "@/design/platform-theme";
+import { usePathname } from "next/navigation";
+import { hexToOklch, oklchToHex, stagingDarkPageCss } from "@/design/platform-theme";
 import { darkPlanes } from "@/design/dark-tune";
+import { darkOverlaysCss } from "./dark-overlays-css";
 import { useDarkTune } from "./use-dark-tune";
 
 /**
@@ -70,6 +72,44 @@ export function DarkModeApplier(): null {
     }
   }, [darkRoute, tune.imageDim, tune.imageDimAmount, tune.imageHoverRestore, tune.imageScope]);
 
+  /*
+   * Tags, tooltips, and coachmarks (Dec 22, 2026): only on Khoi's link,
+   * /dark-mode/values. `data-dv-tags` / `data-dv-tip` / `data-dv-coach` on
+   * <html> pick the look; the CSS (dark-overlays-css.ts) is written only here,
+   * so /dark-mode is untouched. The coachmark card reads the same store itself
+   * (nav-tour.tsx). The tooltip and coachmark grounds step up from the raised plane.
+   */
+  const pathname = usePathname();
+  const valuesRoute = darkRoute && !!pathname?.startsWith("/dark-mode/values");
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const id = "proto-dark-values-overlays";
+    let style = document.getElementById(id) as HTMLStyleElement | null;
+    if (!valuesRoute) {
+      style?.remove();
+      delete root.dataset.dvTags;
+      delete root.dataset.dvTip;
+      delete root.dataset.dvCoach;
+      for (const v of ["--dv-tag-tint", "--dv-tip-bg", "--dv-coach-bg", "--dv-coach-theme-bg"]) root.style.removeProperty(v);
+      return;
+    }
+    if (!style) {
+      style = document.createElement("style");
+      style.id = id;
+      document.head.appendChild(style);
+    }
+    style.textContent = darkOverlaysCss();
+    const [l, c, h] = hexToOklch(planes.raised);
+    const step = (d: number) => oklchToHex(Math.min(1, l + d), c, h);
+    root.dataset.dvTags = tune.tagStyle;
+    root.dataset.dvTip = tune.tipStyle;
+    root.dataset.dvCoach = tune.coachStyle;
+    root.style.setProperty("--dv-tag-tint", `${tune.tagTint}%`);
+    root.style.setProperty("--dv-tip-bg", step(0.07));
+    root.style.setProperty("--dv-coach-bg", step(0.04));
+    root.style.setProperty("--dv-coach-theme-bg", sidebarBg ?? planes.raised);
+  }, [valuesRoute, tune.tagStyle, tune.tagTint, tune.tipStyle, tune.coachStyle, planes, sidebarBg]);
+
   React.useEffect(
     () => () => {
       const root = document.documentElement;
@@ -78,6 +118,10 @@ export function DarkModeApplier(): null {
       delete root.dataset.imgDim;
       delete root.dataset.imgDimHover;
       root.style.removeProperty("--img-dim");
+      document.getElementById("proto-dark-values-overlays")?.remove();
+      delete root.dataset.dvTags;
+      delete root.dataset.dvTip;
+      delete root.dataset.dvCoach;
     },
     [],
   );

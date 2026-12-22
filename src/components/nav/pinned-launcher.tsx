@@ -10,7 +10,6 @@ import {
   EllipsisVertical,
   GripVertical,
   Keyboard,
-  Pin,
   Shapes,
   Search,
   X,
@@ -26,6 +25,7 @@ import { useScrollEdges } from "@/lib/use-scroll-edges";
 import type { CatalogueChild } from "./catalogue-types";
 import { childById, productById } from "./catalogue";
 import { isChromePlace } from "./chrome-places";
+import { isPinnable } from "./with-pin";
 import { iconForChildLabel } from "./l3-icons";
 import { FlyoutCascade } from "@/components/flyout/flyout-cascade";
 import { cascadeIdFor } from "@/components/flyout/types";
@@ -68,7 +68,7 @@ import { useDragTypes } from "@/lib/use-drag-active";
 import { usePinShortcuts } from "./pin-shortcuts";
 import { ShortcutChip } from "./shortcut-chip";
 import { ShortcutModal } from "./shortcut-modal";
-import { PIN_GLYPH, PinButton, usePinnedInk } from "./pin-button";
+import { PinButton } from "./pin-button";
 import { FLY_GLYPH, ResolvedIcon } from "./resolved-icon";
 import { matchesQuery } from "./tree-search";
 
@@ -2499,68 +2499,15 @@ function ProductRow({
         single-line variants. The row's own `pr` above is the space it stands in.
       */}
       <span className="absolute top-1/2 right-[8px] z-10 -translate-y-1/2">
-        {external ? (
-          <ExternalPinButton
-            label={label}
-            pinned={external.pinned}
-            onToggle={external.onTogglePin}
-          />
-        ) : (
-          <PinButton productId={productId} label={label} />
-        )}
+        {/*
+          PinButton for the agency's rows too: it reads the agency store for an
+          agency id (usePinTarget), so the cap, the feedback and the tooltip
+          are the same control at both scopes rather than a copy that drifts.
+        */}
+        <PinButton productId={productId} label={label} />
       </span>
 
     </div>
-  );
-}
-
-/**
- * `PinButton` for a row the catalogue does not own.
- *
- * Same geometry and same states — it has to, or the agency's pin list would
- * read as a different control from the sub-account's. Only where the truth
- * lives differs: passed in here, read from the store there.
- */
-function ExternalPinButton({
-  label,
-  pinned,
-  onToggle,
-}: {
-  label: string;
-  pinned: boolean;
-  onToggle: () => void;
-}) {
-  // The agency's own pins, drawn in whatever ink the platform's are — the mark
-  // means the same thing at both scopes, so it cannot be two colours.
-  const pinnedInk = usePinnedInk();
-  return (
-    <button
-      type="button"
-      title={pinned ? "Unpin" : "Pin"}
-      // One name in both states; `aria-pressed` says which one it is in.
-      aria-label={`Pin ${label}`}
-      aria-pressed={pinned}
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      className={cn(
-        "motion-tap flex size-[22px] shrink-0 items-center justify-center rounded-[6px]",
-        "hover:bg-nav-hover active:scale-90 motion-press",
-        pinned
-          ? cn(pinnedInk, "opacity-100")
-          : "text-nav-fg-subtle opacity-0 group-hover/row:opacity-100 hover:text-nav-fg focus-visible:opacity-100",
-      )}
-    >
-      {/* PIN_GLYPH, not a number of its own — this button is a copy of
-          PinButton for a row that owns its own toggle, and the two sitting
-          one panel apart at different sizes is the bug this constant ends. */}
-      <Pin
-        size={PIN_GLYPH}
-        fill={pinned ? "currentColor" : "none"}
-        aria-hidden="true"
-      />
-    </button>
   );
 }
 
@@ -3442,14 +3389,9 @@ function DirectoryRow({
 }) {
   const { ref: labelRef, hostRef } =
     useTruncationTitle<HTMLSpanElement>(label);
-  const pinnable =
-    pinFor !== undefined &&
-    (productById(pinFor) !== undefined ||
-      childById(pinFor) !== undefined ||
-      // The companion-app rows: nav chrome the catalogue has never heard of,
-      // and pinnable everywhere else in the nav. Without this the directory
-      // was the one surface that listed them and refused to pin them.
-      isChromePlace(pinFor));
+  // The same rule WithPin uses — catalogue, chrome rows and the agency's own
+  // places — so the agency's All products tree pins its L2s and L3s too.
+  const pinnable = pinFor !== undefined && isPinnable(pinFor);
 
   /*
    * Whether the chevron has to stand on its own.

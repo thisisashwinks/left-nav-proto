@@ -460,6 +460,21 @@
   --page-canvas-ring: var(--pg-card-border);
 }
 
+/*
+ * The accent tint, re-resolved on dark planes.
+ *
+ * --brand-soft is declared on :root (tokens.css, per accent) as a light ramp
+ * step, so it reaches a dark menu or page already resolved to near-white: a
+ * selected dropdown row or tab pill glared white on /dark-mode. Mixed from the
+ * accent into the plane's own surface instead, so it follows any accent and
+ * any dark surface. The chrome's !important values (branding.css) still win
+ * inside the nav and top bar. Dec 22.
+ */
+[data-page-theme="dark"] {
+  --brand-soft: color-mix(in srgb, var(--brand) 16%, var(--pg-surface));
+  --brand-soft-2: color-mix(in srgb, var(--brand) 26%, var(--pg-surface));
+}
+
 /* Border and Border + shadow draw the card hairline in light too. */
 [data-page-canvas][data-page-canvas-edge="border"],
 [data-page-canvas][data-page-canvas-edge="both"] {

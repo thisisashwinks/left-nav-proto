@@ -14,18 +14,31 @@ import { Check, ChevronDown, Copy, Minus, RotateCcw, SlidersHorizontal } from "l
 import { useTheme } from "@/components/theme/theme-provider";
 import {
   DEFAULT_THEME,
+  RAIL_HOVER_CUES,
+  RAIL_HOVER_CUE_LABELS,
   RAIL_HOVER_ZONES,
   RAIL_HOVER_ZONE_LABELS,
   RAIL_OPEN_ONS,
   RAIL_OPEN_ON_LABELS,
+  type RailHoverCue,
   type RailHoverZone,
   type RailOpenOn,
 } from "@/design/theme";
+import { ROUTE_THEMES } from "@/design/route-variants";
 import { cn } from "@/lib/utils";
+
+// This page's own starting point (Dec 22, 2026: Khoi's 500 ms and Darker cue).
+const START = { ...DEFAULT_THEME, ...ROUTE_THEMES["/rail-trigger"] };
 
 const MAX_MS = 10000;
 const PRESETS = [0, 500, 800, 1000, 2000, 3000, 5000];
 const DEFAULT_MS = Number(DEFAULT_THEME.railHoverDelay);
+const CUE_NOTES: Record<RailHoverCue, string> = {
+  none: "The rail looks the same until the names open.",
+  darker: "The rail darkens slightly while the pointer is on it.",
+  stroke: "A thin outline appears around the rail.",
+  dashed: "A dashed outline appears around the rail.",
+};
 
 function fmt(ms: number) {
   if (ms < 1000) return `${ms} ms`;
@@ -75,7 +88,7 @@ function Seg<T extends string>({
 
 export function RailTriggerPanel() {
   const state = useTheme();
-  const { setRailOpenOn, setRailHoverDelayMs, setRailHoverRest, setRailHoverZone } = state;
+  const { setRailOpenOn, setRailHoverDelayMs, setRailHoverRest, setRailHoverZone, setRailHoverCue } = state;
   const [min, setMin] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
 
@@ -83,6 +96,7 @@ export function RailTriggerPanel() {
   const delay = state.railHoverDelayMs ?? (Number(state.railHoverDelay) || DEFAULT_MS);
   const rest = state.railHoverRest;
   const zone = state.railHoverZone;
+  const cue = state.railHoverCue;
   const hover = openOn === "hover";
 
   // A shared link reopens the settings it was copied with.
@@ -95,22 +109,26 @@ export function RailTriggerPanel() {
     if (q.has("rest")) setRailHoverRest(q.get("rest") === "1");
     const z = q.get("zone");
     if (z && (RAIL_HOVER_ZONES as readonly string[]).includes(z)) setRailHoverZone(z as RailHoverZone);
+    const c = q.get("cue");
+    if (c && (RAIL_HOVER_CUES as readonly string[]).includes(c)) setRailHoverCue(c as RailHoverCue);
     // Once, on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reset = () => {
-    setRailOpenOn(DEFAULT_THEME.railOpenOn);
-    setRailHoverDelayMs(null);
-    setRailHoverRest(DEFAULT_THEME.railHoverRest);
-    setRailHoverZone(DEFAULT_THEME.railHoverZone);
+    setRailOpenOn(START.railOpenOn);
+    setRailHoverDelayMs(START.railHoverDelayMs);
+    setRailHoverRest(START.railHoverRest);
+    setRailHoverZone(START.railHoverZone);
+    setRailHoverCue(START.railHoverCue);
   };
 
   const copy = async () => {
-    const q = new URLSearchParams({ open: openOn, delay: String(delay), rest: rest ? "1" : "0", zone });
+    const q = new URLSearchParams({ open: openOn, delay: String(delay), rest: rest ? "1" : "0", zone, cue });
     const lines = [
       "Sub-account rail: my pick",
       `• Opens on: ${RAIL_OPEN_ON_LABELS[openOn]}`,
+      `• Hover cue: ${RAIL_HOVER_CUE_LABELS[cue]}`,
       ...(hover
         ? [
             `• Hover delay: ${fmt(delay)}`,
@@ -183,6 +201,19 @@ export function RailTriggerPanel() {
             {hover
               ? "Rest on the rail and the names open after the delay. Leaving closes it."
               : "Hover does nothing. Click the rail's empty space to open; click outside or press Esc to close."}
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-[6px]">
+          <Seg
+            label="Hover cue"
+            options={RAIL_HOVER_CUES}
+            value={cue}
+            onChange={setRailHoverCue}
+            format={(v) => RAIL_HOVER_CUE_LABELS[v]}
+          />
+          <p className="text-[13px] leading-[18px] text-[#667085]">
+            {CUE_NOTES[cue]} {cue !== "none" && (hover ? "It shows until the names open, to say the rail can be clicked too." : "It shows while the pointer is on the rail.")}
           </p>
         </div>
 

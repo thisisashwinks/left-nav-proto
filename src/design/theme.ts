@@ -3510,6 +3510,20 @@ export const RAIL_OPEN_ON_LABELS: Record<RailOpenOn, string> = {
 };
 
 /**
+ * A cue on the shut rail while the pointer is on it (Dec 22, 2026, Khoi's
+ * /rail-trigger feedback): before the names open, the strip shows it is a
+ * surface you can also click. Off on the main URL; Darker on /rail-trigger.
+ */
+export const RAIL_HOVER_CUES = ["none", "darker", "stroke", "dashed"] as const;
+export type RailHoverCue = (typeof RAIL_HOVER_CUES)[number];
+export const RAIL_HOVER_CUE_LABELS: Record<RailHoverCue, string> = {
+  none: "None",
+  darker: "Darker",
+  stroke: "Stroke",
+  dashed: "Dashed",
+};
+
+/**
  * How long a rest on the account rail waits before the names open, in ms.
  *
  * 800 by default (Ashwin, Oct 22), up from the 500 the rail shipped with:
@@ -8963,6 +8977,8 @@ export interface ThemeState {
   railHoverDelayMs: number | null;
   /** The delay only counts while the pointer is still (Dec 21, 2026). */
   railHoverRest: boolean;
+  /** The shut rail's hover cue. See RAIL_HOVER_CUES. */
+  railHoverCue: RailHoverCue;
   /** Whether the filled rail keeps its search glyph at 56px. */
   railCollapsedSearch: boolean;
   /** Whether the Manage button shares the field's row. See RAIL_TOOLS_LAYOUTS. */
@@ -9701,6 +9717,7 @@ export const DEFAULT_THEME: ThemeState = {
   railOpenOn: "hover",
   railHoverDelayMs: null,
   railHoverRest: false,
+  railHoverCue: "none",
   /*
     Off: shut, the filled rail is a column of account marks and nothing
     else. The glyph read as a twelfth account rather than as a tool — a

@@ -19,6 +19,8 @@ import type {
   NavTourRestart,
   NavTourStyle,
 } from "@/design/theme";
+import { onDarkValuesRoute, type DarkCoachStyle } from "@/design/dark-tune";
+import { useDarkTune } from "@/components/theme/use-dark-tune";
 import { announce } from "@/lib/a11y";
 import { cn } from "@/lib/utils";
 
@@ -154,6 +156,17 @@ export function useRestartFlows(): typeof NAV_TOUR_RESTART_FLOWS {
     () => ALL_TOUR_FLOWS,
   );
   return React.useMemo(() => NAV_TOUR_RESTART_FLOWS.filter((f) => allowed.includes(f.id)), [allowed]);
+}
+
+/**
+ * Shows the coachmark card on demand (Dec 22, 2026), for the dark values
+ * panel on /dark-mode/values: two real steps (the nav, then the account
+ * rail), whatever the scope and even with the tours off there, which they
+ * are. Nothing is marked seen and nothing auto-shows after it.
+ */
+export const NAV_TOUR_PREVIEW_EVENT = "nav-tour:preview";
+export function showNavTourPreview() {
+  window.dispatchEvent(new Event(NAV_TOUR_PREVIEW_EVENT));
 }
 
 /** Starts `flow` from its first step. See NAV_TOUR_START_EVENT. */
@@ -1635,6 +1648,9 @@ function stepsFor(
   });
 }
 
+/** The on-demand card's steps: ones whose targets exist at either scope. See showNavTourPreview. */
+const PREVIEW_STEPS: TourStep[] = [STEPS.welcome, STEPS["accounts-open"]];
+
 /** Opposite sides, for the flip. */
 const FLIP: Record<Side, Side> = {
   top: "bottom",
@@ -1729,6 +1745,7 @@ export function NavTour({
   onHoldRail: (hold: boolean) => void;
 }) {
   const { effective } = useTheme();
+  const darkTune = useDarkTune();
   const {
     navTourSpotlight,
     navTourTheme,
@@ -2047,8 +2064,14 @@ export function NavTour({
           transition: shown ? `opacity 180ms ${ease}` : `opacity ${FADE_OUT_MS}ms ${ease}`,
         }
       : {};
+  /*
+   * Dark values link (Dec 22, 2026): in dark mode on /dark-mode/values the
+   * card takes the panel's coachmark look instead — a neutral dark card, an
+   * inverted light one, or the sidebar theme's colour. Null everywhere else.
+   */
+  const dv: DarkCoachStyle | null = effective.appTheme === "dark" && onDarkValuesRoute() ? darkTune.coachStyle : null;
   // Chosen on the prototype controls, not read off the app's dark mode.
-  const dark = navTourTheme === "dark";
+  const dark = dv ? dv !== "inverted" : navTourTheme === "dark";
   /*
    * The watch control, built once and placed twice. See NAV_TOUR_WATCH_SPOTS.
    *
@@ -2090,10 +2113,10 @@ export function NavTour({
       Watch the tour
     </button>
   ) : null;
-  const surface = dark ? "var(--hr-gray-900)" : "#ffffff";
+  const surface =
+    dv === "neutral" ? "var(--dv-coach-bg)" : dv === "theme" ? "var(--dv-coach-theme-bg)" : dark ? "var(--hr-gray-900)" : "#ffffff";
   // See NAV_TOUR_BORDERS.
-  const edge =
-    navTourBorder === "stronger"
+  const edge = dv === "neutral" || dv === "theme" ? "rgba(255,255,255,0.12)" : dv === "inverted" ? "#eaecf0" : navTourBorder === "stronger"
       ? dark
         ? "var(--hr-gray-500)"
         : "var(--hr-gray-400)"
@@ -2411,9 +2434,19 @@ export function NavTour({
                   onClick={() => void next()}
                   className={cn(
                     "motion-tap flex h-[32px] items-center rounded-[4px] border border-[var(--hr-primary-600)] bg-[var(--hr-primary-600)] px-[10px] text-[13px] leading-[18px] font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.05)]",
+                    // Dark values link: a neutral primary, no theme colour. Literal hexes: the card is outside the page's flipped ramps.
+                    dv === "inverted"
+                      ? "border-[#101828] bg-[#101828] text-white"
+                      : dv
+                        ? "border-white bg-white text-[#101828]"
+                        : null,
                     waiting || busy
                       ? "cursor-not-allowed opacity-50"
-                      : "hover:bg-[var(--hr-primary-700)] active:scale-[0.98]",
+                      : dv === "inverted"
+                        ? "hover:bg-[#344054] active:scale-[0.98]"
+                        : dv
+                          ? "hover:bg-[#eaecf0] active:scale-[0.98]"
+                          : "hover:bg-[var(--hr-primary-700)] active:scale-[0.98]",
                   )}
                 >
                   {last ? "Done" : "Next"}
@@ -2655,6 +2688,13 @@ export function NavTours({
     if (toursClosed) markClosed();
   }, [toursClosed]);
   const [replays, setReplays] = React.useState(0);
+  // The on-demand card (showNavTourPreview): a run number, 0 when closed.
+  const [preview, setPreview] = React.useState(0);
+  React.useEffect(() => {
+    const show = () => setPreview((n) => n + 1);
+    window.addEventListener(NAV_TOUR_PREVIEW_EVENT, show);
+    return () => window.removeEventListener(NAV_TOUR_PREVIEW_EVENT, show);
+  }, []);
   const on = enabled && navTourStyle !== "card" && navTourStyle !== "off";
   const flows = navTourStyle === "flows";
 
@@ -2893,9 +2933,21 @@ export function NavTours({
     [active, navTourStyle, navTourLayouts, navTourProductsOpen, navTourSearchOpen, navTourAskAiOpen, navTourApplySteps, treeSearchPlace, navTourLength],
   );
 
-  if (!on) return null;
+  const previewCard =
+    preview > 0 ? (
+      <NavTour
+        key={`preview-${preview}`}
+        steps={PREVIEW_STEPS}
+        ctx={ctx}
+        onClose={() => setPreview(0)}
+        onLearnMore={() => setPreview(0)}
+        onHoldRail={onHoldRail}
+      />
+    ) : null;
+  if (!on) return previewCard;
   return (
     <>
+      {previewCard}
       {active && steps.length > 0 ? (
         <NavTour
           key={`${run}-${navTourStyle}-${navTourLength}-${navTourLayouts}-${navTourProductsOpen}-${navTourSearchOpen}-${navTourAskAiOpen}-${navTourApplySteps}-${treeSearchPlace}`}

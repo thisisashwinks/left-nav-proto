@@ -1833,3 +1833,37 @@
   padding-top: 0;
   padding-bottom: 0;
 }
+
+/* The shut rail's hover cue (Dec 22, 2026, Khoi's /rail-trigger feedback):
+   while the pointer is on the rail and before the names open, the strip
+   says it is a surface you can click. Drawn on ::after behind the tiles
+   (the rail is its own stacking context), so it shows on every theme,
+   branded rail colour included. Ashwin, Dec 22. */
+[data-account-rail]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+[data-account-rail][data-rail-cue] {
+  cursor: pointer;
+}
+[data-account-rail][data-rail-cue]::after {
+  opacity: 1;
+}
+[data-account-rail][data-rail-cue="darker"]::after {
+  background: color-mix(in srgb, var(--nav-fg) 9%, transparent);
+}
+[data-account-rail][data-rail-cue="stroke"]::after,
+[data-account-rail][data-rail-cue="dashed"]::after {
+  inset: 4px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--nav-fg) 24%, transparent);
+}
+[data-account-rail][data-rail-cue="dashed"]::after {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--nav-fg) 36%, transparent);
+}

@@ -197,6 +197,7 @@ import {
   useGetAppNavLabel,
 } from "@/components/flyout/get-app-flyout";
 import { useAgencyLayout } from "./agency-layout";
+import { isPinnable, WithPin } from "./with-pin";
 import { NavTemplatesMenu } from "./nav-templates-menu";
 import {
   captureArrangement,
@@ -5466,10 +5467,29 @@ export function LeftNav({
       element either way: only the handlers and the lit state change.
     */
     const bar = collapsed ? barRow(item) : null;
-    const row = (
+    /*
+     * An agency row that goes somewhere, rather than opening a panel, carries
+     * the pin itself — Prospecting, Labs, Launchpad. A bucket with a panel
+     * leaves it to the rows inside, exactly as a sub-account category does.
+     * Read-only and open only: edit mode spends the column on the kebab, and
+     * collapsed there is no column. Dec 22, 2026.
+     */
+    const agencyLeafPin =
+      agencyScope &&
+      !editing &&
+      !collapsed &&
+      !item.hasFlyout &&
+      isPinnable(item.id);
+    const navRow = (
       <NavItemRow
         key={item.id}
-        item={emptyBucket ? { ...item, hasFlyout: false } : item}
+        item={
+          emptyBucket
+            ? { ...item, hasFlyout: false }
+            : agencyLeafPin
+              ? { ...item, pinSlot: true }
+              : item
+        }
         {...(barFades(item) ? { bar: "fade" as const } : {})}
         // L1 in both scopes: a category or a bucket. The level only decides
         // whether `ends` skips the row, and this is never the middle.
@@ -5608,6 +5628,13 @@ export function LeftNav({
         // reach — Recent, Quick Actions, the favourites row, Settings.
         {...(editing && !edit && !collapsed ? { locked: true } : {})}
       />
+    );
+    const row = agencyLeafPin ? (
+      <WithPin key={item.id} productId={item.id}>
+        {navRow}
+      </WithPin>
+    ) : (
+      navRow
     );
     if (agencyIndex >= 0) {
       return (

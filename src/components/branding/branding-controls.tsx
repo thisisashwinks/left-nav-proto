@@ -1939,8 +1939,9 @@ export function AppearanceRadios({
  * on by default). Null while it's off.
  */
 export function ThemeModeRow({ value, onChange, disabled }: ThemeFieldProps) {
-  const on = useBranding().proto.themeMode ?? true;
-  if (!on) return null;
+  const { proto } = useBranding();
+  // Hidden by default (themeModeRow, Dec 22, 2026): the agency doesn't decide light or dark for everyone.
+  if (!(proto.themeMode ?? true) || !(proto.themeModeRow ?? false)) return null;
   return (
     <div className="flex flex-col gap-[4px]">
       <span className="text-[14px] leading-[20px] font-medium text-pg-text">Color mode</span>

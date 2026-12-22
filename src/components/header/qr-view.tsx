@@ -145,9 +145,11 @@ export function QrView({
           {title}
         </p>
         <div className={cn(actionsRight && "flex items-center gap-[10px]")}>
+        {/* A QR scans dark-on-light, so in dark mode the tile stays white
+            and the glyph stays ink rather than inverting with the gray ramp. */}
         <div
           data-qr-picture=""
-          className="relative overflow-hidden rounded-[12px] bg-pg p-[14px] shadow-[0_4px_12px_-2px_rgba(16,24,40,0.08)]"
+          className="relative overflow-hidden rounded-[12px] bg-pg p-[14px] [[data-page-theme=dark]_&]:bg-white shadow-[0_4px_12px_-2px_rgba(16,24,40,0.08)]"
         >
           <QrPicture
             seed={`${tab}:${title}`}
@@ -315,7 +317,7 @@ function QrPicture({ seed, size, build = false }: { seed: string; size: number; 
       height={size}
       viewBox={`0 0 ${N} ${N}`}
       shapeRendering="crispEdges"
-      className="block text-[var(--hr-gray-900)]"
+      className="block text-[var(--hr-gray-900)] [[data-page-theme=dark]_&]:text-[#101828]"
     >
       {cells.map(([x, y]) => (
         <rect

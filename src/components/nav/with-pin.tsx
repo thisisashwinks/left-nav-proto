@@ -2,6 +2,7 @@
 
 import type * as React from "react";
 import { cn } from "@/lib/utils";
+import { anyAgencyPlace } from "./agency-config";
 import { childById, productById } from "./catalogue";
 import { isChromePlace } from "./chrome-places";
 import { PinButton } from "./pin-button";
@@ -29,7 +30,11 @@ export function isPinnable(productId: string): boolean {
     productById(productId) !== undefined ||
     childById(productId) !== undefined ||
     // The nav's own rows are destinations too, and a destination can be kept.
-    isChromePlace(productId)
+    isChromePlace(productId) ||
+    // The agency's rows, which go to the agency's own pin store — see
+    // usePinTarget. They were missing here, so no agency flyout row ever drew
+    // a pin (Dec 22, 2026).
+    anyAgencyPlace(productId) !== undefined
   );
 }
 

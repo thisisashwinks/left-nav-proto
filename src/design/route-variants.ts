@@ -149,7 +149,14 @@ export const ROUTE_THEMES: Record<string, Partial<ThemeState>> = {
   // Dark mode (Dec 21, 2026): no coachmarks, no Personalize card. Ashwin.
   "/dark-mode": { navTourStyle: "off" },
   // Rail trigger (Dec 21, 2026): the main URL's look; only the rail's open options in the panel.
-  "/rail-trigger": { ...FEATURED_CARD_THEME, navFeaturedSlot: "off", navTourStyle: "off" },
+  // Dec 22: Khoi's picks as the defaults here: 500 ms, and a darker cue on hover.
+  "/rail-trigger": {
+    ...FEATURED_CARD_THEME,
+    navFeaturedSlot: "off",
+    navTourStyle: "off",
+    railHoverDelayMs: 500,
+    railHoverCue: "darker",
+  },
   "/dark-mode/nav-lab": { navTourStyle: "off" },
   "/dark-mode/tune": { navTourStyle: "off" },
   "/dark-mode/values": { navTourStyle: "off" },

@@ -29,6 +29,7 @@ import {
   type RestartableFlowId,
 } from "@/components/nav/nav-tour";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/components/theme/theme-provider";
 
 const WIDTH = 460;
 const RELATIONSHIP_NUMBER = "0-001-323";
@@ -119,6 +120,7 @@ const LINKS: readonly HelpLink[] = [
  */
 export function HelpPanel({ onClose }: { onClose: () => void }) {
   const restartFlows = useRestartFlows();
+  const { appTheme } = useTheme().effective;
   const tourRow = useNavTourRestart("helpRow");
   const tourCard = useNavTourRestart("helpCard");
   const [supportAccess, setSupportAccess] = React.useState(true);
@@ -156,9 +158,9 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
     <aside
       role="dialog"
       aria-label="Help & support"
-      data-page-theme="light"
+      data-page-theme={appTheme}
       style={{ width: WIDTH }}
-      className="help-panel-in fixed top-[8px] right-[8px] bottom-[8px] z-[80] flex max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-[12px] bg-white shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22),0_0_0_1px_var(--hr-gray-200)]"
+      className="help-panel-in fixed top-[8px] right-[8px] bottom-[8px] z-[80] flex max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-[12px] bg-pg-surface shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22),0_0_0_1px_var(--pg-border)]"
     >
       {/* The SideDrawer's arrival, from the right edge it is pinned to. */}
       <style>{`
@@ -173,19 +175,19 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
         {/* Header */}
         <div className="flex flex-col gap-[4px] px-[16px] pt-[16px] pb-[12px]">
           <div className="flex items-center gap-[8px]">
-            <h2 className="min-w-0 flex-1 text-[16px] leading-[24px] font-semibold text-[var(--hr-gray-900)]">
+            <h2 className="min-w-0 flex-1 text-[16px] leading-[24px] font-semibold text-pg-heading">
               Help &amp; support
             </h2>
             <button
               type="button"
               aria-label="Close help and support"
               onClick={onClose}
-              className="motion-tap -mr-[4px] flex size-[28px] shrink-0 items-center justify-center rounded-[6px] text-[var(--hr-gray-500)] hover:bg-[var(--hr-gray-100)] hover:text-[var(--hr-gray-700)]"
+              className="motion-tap -mr-[4px] flex size-[28px] shrink-0 items-center justify-center rounded-[6px] text-pg-muted hover:bg-pg-row-border hover:text-pg-text"
             >
               <X size={16} aria-hidden="true" />
             </button>
           </div>
-          <p className="text-[14px] leading-[20px] text-[var(--hr-gray-600)]">
+          <p className="text-[14px] leading-[20px] text-pg-text-strong">
             Whether you want to talk to us, the community, or learn on your own,
             we’ve got you covered.
           </p>
@@ -194,7 +196,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-[12px] px-[16px] pb-[16px]">
           {/* Relationship number */}
           <div className="flex items-center gap-[8px]">
-            <span className="text-[14px] leading-[20px] font-medium text-[var(--hr-gray-900)]">
+            <span className="text-[14px] leading-[20px] font-medium text-pg-heading">
               Relationship number
             </span>
             <span className="group/tip relative flex">
@@ -202,7 +204,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                 size={14}
                 tabIndex={0}
                 aria-label="Share this number when you contact support"
-                className="text-[var(--hr-gray-400)] outline-none"
+                className="text-pg-faint outline-none"
               />
               <span
                 role="tooltip"
@@ -211,7 +213,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                 Share this number when you contact support
               </span>
             </span>
-            <span className="text-[14px] leading-[20px] text-[var(--hr-gray-600)]">
+            <span className="text-[14px] leading-[20px] text-pg-text-strong">
               {RELATIONSHIP_NUMBER}
             </span>
             <button
@@ -225,7 +227,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                 "motion-tap flex h-[24px] items-center gap-[4px] rounded-[4px] px-[4px] text-[13px] leading-[18px]",
                 copied
                   ? "text-[var(--hr-success-600)]"
-                  : "text-[var(--hr-gray-500)] hover:bg-[var(--hr-gray-100)] hover:text-[var(--hr-gray-700)]",
+                  : "text-pg-muted hover:bg-pg-row-border hover:text-pg-text",
               )}
             >
               {copied ? (
@@ -240,22 +242,22 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* Support access */}
-          <div className="flex items-start gap-[12px] rounded-[8px] border border-[var(--hr-gray-200)] p-[12px]">
+          <div className="flex items-start gap-[12px] rounded-[8px] border border-pg-border p-[12px]">
             <ShieldCheck
               size={20}
               aria-hidden="true"
-              className="mt-[2px] shrink-0 text-[var(--hr-gray-600)]"
+              className="mt-[2px] shrink-0 text-pg-text-strong"
             />
             <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
-              <p className="text-[14px] leading-[20px] font-semibold text-[var(--hr-gray-900)]">
+              <p className="text-[14px] leading-[20px] font-semibold text-pg-heading">
                 Support access
               </p>
-              <p className="text-[13px] leading-[18px] text-[var(--hr-gray-600)]">
+              <p className="text-[13px] leading-[18px] text-pg-text-strong">
                 {supportAccess ? (
                   <>
                     Authorized HighLevel support specialists can access your
                     account until{" "}
-                    <strong className="font-semibold text-[var(--hr-gray-900)]">
+                    <strong className="font-semibold text-pg-heading">
                       Nov 30, 2030
                     </strong>
                     .
@@ -286,10 +288,10 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           {tourCard ? (
             <div className="flex flex-col gap-[8px] rounded-[8px] border border-[var(--hr-primary-200)] bg-[var(--hr-primary-50)] p-[12px]">
               <div className="flex flex-col gap-[2px]">
-                <p className="text-[14px] leading-[20px] font-semibold text-[var(--hr-gray-900)]">
+                <p className="text-[14px] leading-[20px] font-semibold text-pg-heading">
                   New navigation
                 </p>
-                <p className="text-[13px] leading-[18px] text-[var(--hr-gray-600)]">
+                <p className="text-[13px] leading-[18px] text-pg-text-strong">
                   Take a quick tour of the new sidebar.
                 </p>
               </div>
@@ -299,7 +301,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                     key={flow.id}
                     type="button"
                     onClick={() => tour(flow.id)}
-                    className="motion-tap h-[28px] rounded-[4px] border border-[var(--hr-gray-300)] bg-white px-[10px] text-[13px] leading-[18px] font-medium text-[var(--hr-gray-700)] shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:bg-[var(--hr-gray-50)] hover:text-[var(--hr-gray-900)]"
+                    className="motion-tap h-[28px] rounded-[4px] border border-pg-border-strong bg-pg-surface px-[10px] text-[13px] leading-[18px] font-medium text-pg-text shadow-[0_1px_2px_rgba(16,24,40,0.05)] hover:bg-pg hover:text-pg-heading"
                   >
                     {flow.label}
                   </button>
@@ -309,7 +311,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           ) : null}
         </div>
 
-        <span aria-hidden="true" className="block h-px w-full bg-[var(--hr-gray-200)]" />
+        <span aria-hidden="true" className="block h-px w-full bg-pg-border" />
 
         {/* Highly */}
         <div className="flex flex-col items-center gap-[4px] px-[16px] pt-[20px] pb-[16px] text-center">
@@ -319,13 +321,13 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           >
             <Bot size={28} strokeWidth={1.75} />
           </span>
-          <p className="text-[16px] leading-[24px] font-semibold text-[var(--hr-gray-900)]">
+          <p className="text-[16px] leading-[24px] font-semibold text-pg-heading">
             Hi, I’m Highly
           </p>
-          <p className="text-[14px] leading-[20px] text-[var(--hr-gray-600)]">
+          <p className="text-[14px] leading-[20px] text-pg-text-strong">
             Your support specialist
           </p>
-          <p className="text-[13px] leading-[18px] text-[var(--hr-gray-600)]">
+          <p className="text-[13px] leading-[18px] text-pg-text-strong">
             Use any of these buttons to get help.
           </p>
           <div className="mt-[12px] flex w-full gap-[8px]">
@@ -343,22 +345,22 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* The list */}
-        <ul className="border-t border-[var(--hr-gray-200)]">
+        <ul className="border-t border-pg-border">
           {tourRow ? (
-            <li className="flex gap-[12px] border-b border-[var(--hr-gray-200)] px-[16px] py-[12px]">
+            <li className="flex gap-[12px] border-b border-pg-border px-[16px] py-[12px]">
               <Tint icon={Compass} tint="primary" />
               <div className="flex min-w-0 flex-col gap-[2px]">
-                <p className="text-[14px] leading-[20px] font-medium text-[var(--hr-gray-900)]">
+                <p className="text-[14px] leading-[20px] font-medium text-pg-heading">
                   Take the navigation tour
                 </p>
-                <p className="text-[13px] leading-[18px] text-[var(--hr-gray-600)]">
+                <p className="text-[13px] leading-[18px] text-pg-text-strong">
                   A short walkthrough of the new sidebar.
                 </p>
                 <p className="flex flex-wrap items-center gap-x-[6px] text-[13px] leading-[18px]">
                   {restartFlows.map((flow, i) => (
                     <React.Fragment key={flow.id}>
                       {i > 0 ? (
-                        <span aria-hidden="true" className="text-[var(--hr-gray-400)]">
+                        <span aria-hidden="true" className="text-pg-faint">
                           ·
                         </span>
                       ) : null}
@@ -375,24 +377,24 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
               </div>
             </li>
           ) : null}
-          <li className="border-b border-[var(--hr-gray-200)] bg-[var(--hr-gray-50)]">
+          <li className="border-b border-pg-border bg-pg">
             <a
               href="#"
               onClick={(e) => {
                 e.preventDefault();
                 say("Premium support isn’t in this prototype.");
               }}
-              className="flex gap-[12px] px-[16px] py-[12px] hover:bg-[var(--hr-gray-100)]"
+              className="flex gap-[12px] px-[16px] py-[12px] hover:bg-pg-row-border"
             >
               <Tint icon={Crown} tint="warning" />
               <span className="flex min-w-0 flex-col gap-[2px]">
-                <span className="flex items-center gap-[8px] text-[14px] leading-[20px] font-medium text-[var(--hr-gray-900)]">
+                <span className="flex items-center gap-[8px] text-[14px] leading-[20px] font-medium text-pg-heading">
                   Premium support
                   <span className="rounded-full bg-[var(--hr-warning-100)] px-[8px] py-[1px] text-[12px] leading-[16px] font-medium text-[var(--hr-warning-700)]">
                     Upgrade
                   </span>
                 </span>
-                <span className="text-[13px] leading-[18px] text-[var(--hr-gray-600)]">
+                <span className="text-[13px] leading-[18px] text-pg-text-strong">
                   Get priority troubleshooting, expert guidance, and direct
                   access to our technical team via Slack.
                 </span>
@@ -402,7 +404,7 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
           {LINKS.map((link) => (
             <li
               key={link.id}
-              className="border-b border-[var(--hr-gray-200)] last:border-b-0"
+              className="border-b border-pg-border last:border-b-0"
             >
               <a
                 href="#"
@@ -410,21 +412,21 @@ export function HelpPanel({ onClose }: { onClose: () => void }) {
                   e.preventDefault();
                   nowhere();
                 }}
-                className="flex gap-[12px] px-[16px] py-[12px] hover:bg-[var(--hr-gray-50)]"
+                className="flex gap-[12px] px-[16px] py-[12px] hover:bg-pg"
               >
                 <Tint icon={link.icon} tint={link.tint} />
                 <span className="flex min-w-0 flex-col gap-[2px]">
-                  <span className="flex items-center gap-[6px] text-[14px] leading-[20px] font-medium text-[var(--hr-gray-900)]">
+                  <span className="flex items-center gap-[6px] text-[14px] leading-[20px] font-medium text-pg-heading">
                     {link.title}
                     {link.external ? (
                       <ExternalLink
                         size={14}
                         aria-label="Opens in a new tab"
-                        className="shrink-0 text-[var(--hr-gray-400)]"
+                        className="shrink-0 text-pg-faint"
                       />
                     ) : null}
                   </span>
-                  <span className="text-[13px] leading-[18px] text-[var(--hr-gray-600)]">
+                  <span className="text-[13px] leading-[18px] text-pg-text-strong">
                     {link.body}
                   </span>
                 </span>
@@ -487,7 +489,7 @@ function Switch({
       onClick={() => onChange(!checked)}
       className={cn(
         "motion-tap relative mt-[2px] inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full transition-colors",
-        checked ? "bg-[var(--hr-primary-600)]" : "bg-[var(--hr-gray-200)]",
+        checked ? "bg-[var(--hr-primary-600)]" : "bg-pg-border",
       )}
     >
       <span

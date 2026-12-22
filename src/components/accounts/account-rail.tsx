@@ -1768,6 +1768,8 @@ export function AccountRail({
   const restRef = React.useRef(triggerTheme.railHoverRest);
   restRef.current = triggerTheme.railHoverRest;
   const openPendingRef = React.useRef(false);
+  // Pointer on the shut rail, for the hover cue (Dec 22, 2026).
+  const [railPointerIn, setRailPointerIn] = React.useState(false);
   const lastMoveRef = React.useRef<{ x: number; y: number } | null>(null);
   const setHover = React.useCallback(
     (next: boolean) => {
@@ -3568,8 +3570,12 @@ export function AccountRail({
           Gating the whole handler on the zone left that unknown under
           `tiles`, where it would have read as "outside" forever.
         */
+        {...(railPointerIn && !expanded && !locked && triggerTheme.railHoverCue !== "none"
+          ? { "data-rail-cue": triggerTheme.railHoverCue }
+          : {})}
         onPointerEnter={() => {
           pointerInRef.current = true;
+          setRailPointerIn(true);
           if (
             effective.railHover === "expand" &&
             effective.railHoverZone === "column"
@@ -3579,6 +3585,7 @@ export function AccountRail({
         }}
         onPointerLeave={() => {
           pointerInRef.current = false;
+          setRailPointerIn(false);
           pressedRef.current = false;
           setHover(false);
         }}

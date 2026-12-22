@@ -732,3 +732,19 @@ export function agencyConfigFor(o: AgencyProposedOptions = {}): AgencyConfig {
   configCache.set(key, config);
   return config;
 }
+
+/**
+ * Any place an agency tree can hold, whichever proposed switches are on.
+ *
+ * For the pin: `PinButton` and `WithPin` are handed a bare id by every surface
+ * that lists places, and need to know whether it is the agency's — and so goes
+ * to the agency pin store — without each caller threading the live config
+ * through. The shipped index plus the one proposal that adds rows (Custom
+ * apps) is every id any variant can draw; the defaults move only re-files ids
+ * that already exist.
+ */
+export function anyAgencyPlace(id: string): AgencyPlace | undefined {
+  return (
+    agencyPlaces[id] ?? agencyConfigFor({ customApps: true }).places[id]
+  );
+}

@@ -24,7 +24,7 @@ import { childById, productById } from "./catalogue";
 import { glyphFor, type NavLayoutState } from "./grouping";
 import { ComposedIcon } from "./composed-icon";
 import { useNavLayout } from "./nav-layout-provider";
-import { PIN_GLYPH, usePinCapHint, usePinnedInk } from "./pin-button";
+import { PIN_GLYPH, PinTip, usePinnedInk } from "./pin-button";
 import { usePinFeedback, usePinLanded } from "./pin-feedback";
 import { RailTooltip } from "./rail-tooltip";
 import {
@@ -1032,6 +1032,9 @@ export function AgencyMergedRecentsBlock({
   onSwitchAccount: (id: string) => void;
 }) {
   const agency = useAgencyLayout();
+  // The platform's cap, at agency scope too — see usePinTarget.
+  const { pinLimit } = useNavLayout();
+  const agencyFull = agency.pinned.length >= pinLimit;
   const { mergedRowDetail, mergedPinOrder, mergedAgencyRecents } =
     useTheme().effective;
 
@@ -1061,9 +1064,10 @@ export function AgencyMergedRecentsBlock({
         detail: trail,
         pinned,
         onTogglePin: () => agency.togglePin(id),
+        ...(!pinned && agencyFull ? { pinBlocked: true } : {}),
       };
     },
-    [agency, mergedRowDetail],
+    [agency, agencyFull, mergedRowDetail],
   );
 
   const pins = React.useMemo(
@@ -1207,7 +1211,7 @@ function MergedItemRow({
 }) {
   const Icon = row.icon;
   const pinnedInk = usePinnedInk();
-  const capHint = usePinCapHint();
+  const { pinLimit } = useNavLayout();
   const { announce } = usePinFeedback();
   const shortcuts = usePinShortcuts();
   // Empty for every treatment that does not animate the destination.
@@ -1394,13 +1398,17 @@ function MergedItemRow({
       {/* The pin column leaves with the labels; its space stays. */}
       <span {...fadeProps(collapsed)} className="flex shrink-0 items-center">
       {row.onTogglePin ? (
-        <MaybeCapHint blocked={row.pinBlocked ?? false}>
+        <PinTip
+          pinned={row.pinned}
+          blocked={row.pinBlocked ?? false}
+          limit={pinLimit}
+        >
           <button
             type="button"
+            data-pin-tip=""
             // Live, not disabled — the hover is where the refusal explains
             // itself. See PinButton for the whole of that reasoning.
             aria-disabled={row.pinBlocked ?? false}
-            title={row.pinned ? "Unpin" : row.pinBlocked ? capHint : "Pin"}
             // One name in both states; `aria-pressed` says which one it is in.
             aria-label={`Pin ${row.label}`}
             aria-pressed={row.pinned}
@@ -1471,7 +1479,7 @@ function MergedItemRow({
               aria-hidden="true"
             />
           </button>
-        </MaybeCapHint>
+        </PinTip>
       ) : (
         // A row nobody can pin still gives up the column, so every label in the
         // list truncates at the same place.
@@ -1559,31 +1567,6 @@ export function CollapsedViewAll({ onOpen }: { onOpen: () => void }) {
       >
         <ViewAllGlyph kind={railViewAll} />
       </button>
-    </RailTooltip>
-  );
-}
-
-/**
- * The refusal's explanation, and only when there is one to give.
- *
- * Wrapping every pin would put a tooltip on a control whose glyph already says
- * what it does; wrapping only the blocked ones means the pill appears exactly
- * where the click would have failed.
- */
-function MaybeCapHint({
-  blocked,
-  children,
-}: {
-  blocked: boolean;
-  children: React.ReactNode;
-}) {
-  const capHint = usePinCapHint();
-  if (!blocked) return <>{children}</>;
-  // Below, not beside: a pill to the right of a pin at the nav's own right edge
-  // lands off the surface it belongs to.
-  return (
-    <RailTooltip label={capHint} placement="below">
-      {children}
     </RailTooltip>
   );
 }

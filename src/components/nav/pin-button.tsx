@@ -4,6 +4,8 @@ import * as React from "react";
 import { Pin } from "lucide-react";
 import { useTheme } from "@/components/theme/theme-provider";
 import { cn } from "@/lib/utils";
+import { anyAgencyPlace } from "./agency-config";
+import { useAgencyLayout } from "./agency-layout";
 import { PIN_LIMIT, useNavLayout } from "./nav-layout-provider";
 import { usePinFeedback } from "./pin-feedback";
 import { RailTooltip } from "./rail-tooltip";
@@ -70,6 +72,84 @@ export function usePinnedInk(): string {
  */
 export const PIN_GLYPH = 12;
 
+/**
+ * Which pin store an id belongs to, and what pinning it would do.
+ *
+ * The agency keeps its own pins (agency-layout.tsx) over its own tree, and its
+ * ids are never catalogue ids — so the id alone says which store answers. One
+ * hook so every pin control in the nav reads the same rule, rather than each
+ * surface deciding for itself and the agency's flyouts being the ones that
+ * forgot (Dec 22, 2026: no pin on any agency row).
+ *
+ * The cap is the platform's live `pinLimit` at both scopes. The agency store
+ * has none of its own, and a pin list that could grow without bound at one
+ * scope and refused at five at the other would be two rules for one gesture.
+ */
+export function usePinTarget(productId: string): {
+  pinned: boolean;
+  blocked: boolean;
+  limit: number;
+  label: string;
+  toggle: () => void;
+} {
+  const layout = useNavLayout();
+  const agency = useAgencyLayout();
+  const place = anyAgencyPlace(productId);
+  if (place) {
+    const pinned = agency.isPinned(productId);
+    return {
+      pinned,
+      blocked: !pinned && agency.pinned.length >= layout.pinLimit,
+      limit: layout.pinLimit,
+      label: agency.labelFor(productId, place.label),
+      toggle: () => agency.togglePin(productId),
+    };
+  }
+  const pinned = layout.isPinned(productId);
+  return {
+    pinned,
+    // Full, and this row is not one of the five: the pin is shown refusing
+    // rather than shown working and doing nothing.
+    blocked: !pinned && layout.pinsFull,
+    limit: layout.pinLimit,
+    label: layout.productLabelFor(productId),
+    toggle: () => layout.togglePin(productId),
+  };
+}
+
+/**
+ * The pin's tooltip: "Pin", "Unpin", or why it will not.
+ *
+ * A styled pill rather than the native `title` it used to be (Dec 22, 2026) —
+ * the browser's tooltip arrives a second late, in the OS's type, and was the
+ * one label in the nav that did not look like the rest. To the right of the
+ * pin, which puts it beside the row rather than over the row underneath.
+ *
+ * `data-pin-tip` on the wrapper's trigger is how a script finds "a pin's
+ * tooltip" without knowing which surface drew the pin; the RailTooltip span
+ * around it carries `data-rail-tip` as every rail tooltip does.
+ */
+export function PinTip({
+  pinned,
+  blocked,
+  limit,
+  children,
+}: {
+  pinned: boolean;
+  blocked: boolean;
+  limit: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <RailTooltip
+      label={pinned ? "Unpin" : blocked ? pinCapHint(limit) : "Pin"}
+      placement="right"
+    >
+      {children}
+    </RailTooltip>
+  );
+}
+
 export function PinButton({
   productId,
   label,
@@ -89,18 +169,16 @@ export function PinButton({
    */
   size?: number;
 }) {
-  const { isPinned, togglePin, pinsFull, pinLimit, productLabelFor } =
-    useNavLayout();
+  const target = usePinTarget(productId);
   const { announce } = usePinFeedback();
-  const pinned = isPinned(productId);
+  const { pinned, blocked } = target;
   const pinnedInk = usePinnedInk();
-  // Full, and this row is not one of the five: the pin is shown refusing rather
-  // than shown working and doing nothing.
-  const blocked = !pinned && pinsFull;
 
-  const button = (
+  return (
+    <PinTip pinned={pinned} blocked={blocked} limit={target.limit}>
     <button
       type="button"
+      data-pin-tip=""
       /*
        * `aria-disabled`, not `disabled`.
        *
@@ -109,9 +187,8 @@ export function PinButton({
        * announces itself as unavailable, and refuses in its own handler.
        */
       aria-disabled={blocked}
-      title={pinned ? "Unpin" : blocked ? pinCapHint(pinLimit) : "Pin"}
       // One name in both states; `aria-pressed` says which one it is in.
-      aria-label={`Pin ${label ?? productLabelFor(productId)}`}
+      aria-label={`Pin ${label ?? target.label}`}
       aria-pressed={pinned}
       onClick={(e) => {
         // The row itself navigates; pinning must not also trigger that.
@@ -121,7 +198,7 @@ export function PinButton({
         // still where it was — pinning can reorder the list under it, and
         // unpinning takes the row out from under it entirely.
         announce(productId, e.currentTarget, pinned ? "unpin" : "pin");
-        togglePin(productId);
+        target.toggle();
       }}
       className={cn(
         "motion-tap flex size-[22px] shrink-0 items-center justify-center rounded-[6px]",
@@ -142,15 +219,6 @@ export function PinButton({
         aria-hidden="true"
       />
     </button>
-  );
-
-  // Only when it would refuse. A tooltip on every pin would explain a control
-  // whose glyph and whose title already say what it does.
-  return blocked ? (
-    <RailTooltip label={pinCapHint(pinLimit)} placement="below">
-      {button}
-    </RailTooltip>
-  ) : (
-    button
+    </PinTip>
   );
 }

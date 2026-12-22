@@ -1398,6 +1398,8 @@ export interface BrandingProto {
   modeSwitchStyle?: "toggle" | "menu";
   /** What the agency's top bar switch changes: the agency user's own view ("me", default), or the agency's mode for everyone, after a confirm. */
   agencyModeSwitch?: "me" | "everyone";
+  /** The Color mode row (Light, Dark, System) above the theme grid in Themes (Dec 22, 2026). Off by default: the agency doesn't pick everyone's mode, users do from the top bar. Needs themeMode. */
+  themeModeRow?: boolean;
   /** The Appearance card (Light, Dark, System) in the sub-account's Business profile (Dec 21, 2026). Off by default: the card does not render. Needs themeMode. */
   profileAppearance?: boolean;
   /** Where the primary color reaches (Dec 10, 2026): canvas buttons and selected states too ("app", default), or the chrome only. */
@@ -1609,6 +1611,7 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   modeSwitchIn: "both",
   modeSwitchStyle: "menu",
   agencyModeSwitch: "me",
+  themeModeRow: false,
   profileAppearance: false,
   fontScope: "chrome",
   saveTarget: "agency",

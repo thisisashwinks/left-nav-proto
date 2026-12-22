@@ -4,6 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Apple, Monitor, Star, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTheme } from "@/components/theme/theme-provider";
 
 /**
  * Get the app — one modal, two apps.
@@ -75,6 +76,7 @@ export function GetAppModal({
   kind: AppKind;
   onClose: () => void;
 }) {
+  const { appTheme } = useTheme().effective;
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -89,7 +91,7 @@ export function GetAppModal({
 
   return createPortal(
     <div
-      data-page-theme="light"
+      data-page-theme={appTheme}
       className="fixed inset-0 z-[80] flex items-center justify-center p-[16px]"
     >
       <button

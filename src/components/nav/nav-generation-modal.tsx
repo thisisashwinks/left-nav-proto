@@ -50,7 +50,7 @@ const OPTIONS: Record<NavGeneration, Option> = {
 };
 
 export function NavGenerationModal({ onClose }: { onClose: () => void }) {
-  const { navGeneration, setNavGeneration } = useTheme();
+  const { navGeneration, setNavGeneration, effective: { appTheme } } = useTheme();
   /*
    * Staged, not live.
    *
@@ -78,7 +78,7 @@ export function NavGenerationModal({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div
-      data-page-theme="light"
+      data-page-theme={appTheme}
       className="fixed inset-0 z-[80] flex items-center justify-center p-[16px]"
     >
       <button

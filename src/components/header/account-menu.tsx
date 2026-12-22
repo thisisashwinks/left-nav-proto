@@ -99,7 +99,7 @@ export function AccountMenu({
    * fades out under "fade"; `cameBack` lets the menu slide in from the left
    * after Back under "slide". See QR_TRANSITIONS. Ashwin, Nov 9.
    */
-  const { qrTransition, qrPlacement } = useTheme().effective;
+  const { qrTransition, qrPlacement, appTheme } = useTheme().effective;
   const [leaving, setLeaving] = React.useState(false);
   const [cameBack, setCameBack] = React.useState(false);
   /*
@@ -247,7 +247,7 @@ export function AccountMenu({
           role="dialog"
           aria-modal="true"
           aria-label="QR code"
-          data-page-theme="light"
+          data-page-theme={appTheme}
           className="motion-panel-in relative w-[400px] max-w-full overflow-hidden rounded-[12px] bg-pg-surface shadow-[0_20px_24px_-4px_rgba(16,24,40,0.08),0_8px_8px_-4px_rgba(16,24,40,0.03),inset_0_0_0_1px_var(--pg-card-border)]"
         >
           <QrView
@@ -268,7 +268,7 @@ export function AccountMenu({
       ref={ref}
       role="menu"
       aria-label="Account"
-      data-page-theme="light"
+      data-page-theme={appTheme}
       style={{ top, left, width: WIDTH }}
       className="motion-panel-in fixed z-[72] overflow-hidden rounded-[10px] bg-pg-surface py-[4px] shadow-[0_12px_32px_0_rgba(16,24,40,0.16),inset_0_0_0_1px_var(--pg-border)]"
     >
@@ -465,12 +465,13 @@ const TourSubmenu = React.forwardRef<
     onPicked: () => void;
   }
 >(function TourSubmenu({ at: pos, onPicked }, ref) {
+  const { appTheme } = useTheme().effective;
   return (
     <div
       ref={ref}
       role="menu"
       aria-label="Navigation tour"
-      data-page-theme="light"
+      data-page-theme={appTheme}
       style={{ top: pos.top, left: pos.left, width: TOUR_WIDTH }}
       className="motion-panel-in fixed z-[72] overflow-hidden rounded-[10px] bg-pg-surface py-[4px] shadow-[0_12px_32px_0_rgba(16,24,40,0.16),inset_0_0_0_1px_var(--pg-border)]"
     >
@@ -509,6 +510,7 @@ const LoginAsPicker = React.forwardRef<
     onPick: (user: ImpersonationUser) => void;
   }
 >(function LoginAsPicker({ menu, current, onPick }, ref) {
+  const { appTheme } = useTheme().effective;
   const [query, setQuery] = React.useState("");
   const [pos, setPos] = React.useState<{ top: number; left: number; max: number } | null>(null);
   React.useLayoutEffect(() => {
@@ -540,7 +542,7 @@ const LoginAsPicker = React.forwardRef<
       ref={ref}
       role="dialog"
       aria-label="Log in as"
-      data-page-theme="light"
+      data-page-theme={appTheme}
       style={{ top: pos.top, left: pos.left, width: PICKER_WIDTH, maxHeight: pos.max }}
       className="motion-panel-in fixed z-[72] flex flex-col overflow-hidden rounded-[10px] bg-pg-surface shadow-[0_12px_32px_0_rgba(16,24,40,0.16),inset_0_0_0_1px_var(--pg-border)]"
     >

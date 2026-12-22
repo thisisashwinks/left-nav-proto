@@ -6213,18 +6213,29 @@ function BrandingSection({
       {darkRoute ? (
         <>
       <Toggle
-        label="Color mode in Themes"
+        label="Dark mode"
         checked={proto.themeMode ?? true}
         onChange={(v: boolean) => setProto({ themeMode: v })}
         keywords={`color mode light dark system appearance themes canvas white label ${kw}`}
       />
       <Note>
         {(proto.themeMode ?? true)
-          ? "Light, Dark, and System above the theme grid. Dark paints the rail, sidebar, and top bar in the theme's dark colors, and the canvas goes dark with them."
-          : "Every theme is light, and Themes has no color mode."}
+          ? "Themes have dark colors: dark paints the rail, sidebar, and top bar in the theme's dark colors, and the canvas goes dark with them."
+          : "Every theme is light, with no way to switch modes."}
       </Note>
       {(proto.themeMode ?? true) ? (
         <>
+          <Toggle
+            label="Color mode row in Themes"
+            checked={proto.themeModeRow ?? false}
+            onChange={(v: boolean) => setProto({ themeModeRow: v })}
+            keywords={`color mode row light dark system themes agency everyone hide show ${kw}`}
+          />
+          <Note>
+            {(proto.themeModeRow ?? false)
+              ? "Light, Dark, and System show above the theme grid, so the agency picks a mode for everyone."
+              : "Hidden. The agency doesn't decide light or dark for everyone; each user picks from the top bar."}
+          </Note>
           <Segmented
             label="Top bar light/dark switch"
             options={["both", "agency", "sub", "none"] as const}

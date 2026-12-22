@@ -598,6 +598,8 @@ export function BrandAssetRow({
 }
 
 const DARK_TILE = "#1d2939";
+/** The empty tile's "Upload" ink: primary-600 in light; a lighter step on a dark plane, where 600 misses 4.5:1. */
+const UPLOAD_INK = "text-[var(--hr-primary-600)] [[data-page-theme=dark]_&]:text-[var(--hr-primary-400)]";
 
 /** A short fingerprint of a logo's data URL: which light logo a made dark version came from. */
 function hashSrc(src: string): string {
@@ -679,6 +681,13 @@ function UploadTile({
   const what = `${showSlot ? (dark ? "dark " : "light ") : ""}${assetLabel.toLowerCase()}`;
   const surface = dark ? DARK_TILE : "#ffffff";
   /*
+   * An EMPTY light-slot tile is a drop zone, not a logo preview, so it wears
+   * the page's own surface: white in light (unchanged), the dark surface on a
+   * dark plane, with a dark hover. A filled light tile stays #fff — it shows
+   * the logo on the ground it is drawn for. Dec 22.
+   */
+  const idle = !src && !dark && !over;
+  /*
    * Sized to what the sidebar draws (Nov 26, 2026): the full logo's box
    * (Logo width × 28) or the 32px icon, plus 16px padding all round — so
    * the tile is the slot, not a full-width banner.
@@ -719,8 +728,9 @@ function UploadTile({
                 : "border border-dashed border-pg-border-strong"
               : "shadow-[inset_0_0_0_1px_rgba(16,24,40,0.08)]",
             over && "outline-2 outline-offset-0 outline-[var(--hr-primary-600)]",
+            idle && "bg-pg-surface [[data-page-theme=dark]_&]:hover:bg-pg-row-border",
           )}
-          style={{ ...(boxed && !src ? { width: BOXED_W } : { width: boxW, ...(wide && spec && !src && !below ? { minHeight: boxH } : { height: boxH }) }), background: over ? (dark ? "#26324a" : "var(--hr-primary-25,#f5f8ff)") : surface }}
+          style={{ ...(boxed && !src ? { width: BOXED_W } : { width: boxW, ...(wide && spec && !src && !below ? { minHeight: boxH } : { height: boxH }) }), ...(idle ? null : { background: over ? (dark ? "#26324a" : "var(--hr-primary-25,#f5f8ff)") : surface }) }}
         >
           {busy ? (
             <span role="status" className="flex items-center gap-[6px] text-[12px] leading-[16px] font-medium text-white/80">
@@ -746,13 +756,13 @@ function UploadTile({
             )
           ) : (
             <>
-              <UploadCloud size={16} aria-hidden="true" className={cn("shrink-0", dark ? "text-white/80" : "text-[var(--hr-primary-600)]")} />
+              <UploadCloud size={16} aria-hidden="true" className={cn("shrink-0", dark ? "text-white/80" : UPLOAD_INK)} />
               {wide || boxed ? (
-                <span className={cn("text-[13px] leading-[18px] font-semibold whitespace-nowrap", dark ? "text-white" : "text-[var(--hr-primary-600)]")}>
+                <span className={cn("text-[13px] leading-[18px] font-semibold whitespace-nowrap", dark ? "text-white" : UPLOAD_INK)}>
                   Click to upload
                 </span>
               ) : below ? (
-                <span className={cn("text-[12px] leading-[16px] font-semibold", dark ? "text-white" : "text-[var(--hr-primary-600)]")}>Upload</span>
+                <span className={cn("text-[12px] leading-[16px] font-semibold", dark ? "text-white" : UPLOAD_INK)}>Upload</span>
               ) : null}
               {(wide || boxed) && spec && !below ? (
                 <span className={cn("basis-full text-[12px] leading-[16px] font-normal", boxed && "whitespace-nowrap", dark ? "text-white/70" : "text-pg-muted")}>{spec}</span>

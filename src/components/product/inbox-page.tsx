@@ -411,7 +411,10 @@ function PrototypeInbox() {
     );
   };
   const { effective } = useTheme();
-  const product = effective.inboxPalette === "product";
+  // The product palette is light-only (see PRODUCT_PALETTE), so on a dark
+  // plane it steps aside for the platform's dark tokens rather than painting a
+  // white inbox into a dark app. Dec 22.
+  const product = effective.inboxPalette === "product" && effective.appTheme !== "dark";
 
   return (
     /*

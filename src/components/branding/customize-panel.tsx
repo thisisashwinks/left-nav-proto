@@ -73,6 +73,7 @@ import {
 import { useAnchored } from "@/lib/use-anchored";
 import { askThemeScope, keepThemeFor, useThemeScopeAsk, type ThemeScope } from "@/components/branding/theme-scope";
 import { cn } from "@/lib/utils";
+import { registerNavigationGuard, resolvePendingNavigation } from "@/components/shell/navigation-guard";
 
 const PANEL_WIDTH = 320;
 /** Wide enough for 3 theme columns, so it stays short (Nov 19). */
@@ -672,7 +673,23 @@ export function BrandingThemeSection({
     }
     door.write(t);
   };
-  const [leaving, setLeaving] = React.useState<(() => void) | null>(null);
+  /*
+   * Leaving with an unsaved theme (Dec 22, 2026): one prompt for every way out —
+   * a Company setup tab (requestLeave) or anything the shell guards (a nav row,
+   * a page, an account switch). `go` carries on; `stay` drops the move.
+   */
+  const [leaving, setLeaving] = React.useState<{ go: () => void; stay: () => void } | null>(null);
+  /** The move held while Save changes runs the normal Apply flow. */
+  const afterApply = React.useRef<{ go: () => void; stay: () => void } | null>(null);
+  const finishLeave = (saved: boolean) => {
+    const held = afterApply.current;
+    afterApply.current = null;
+    if (!held) return;
+    // After the save renders, so the unmount sees nothing unsaved and does not
+    // put the old theme back.
+    if (saved) setTimeout(held.go, 0);
+    else held.stay();
+  };
 
   const latest = React.useRef(door);
   React.useEffect(() => {
@@ -697,11 +714,18 @@ export function BrandingThemeSection({
   React.useEffect(() => {
     leaveGuard = (go) => {
       if (!latest.current.changed) return false;
-      setLeaving(() => go);
+      setLeaving({ go, stay: () => {} });
       return true;
     };
+    const unguard = registerNavigationGuard({
+      // Re-selecting Company setup itself is not leaving.
+      isBlocking: (target) => latest.current.changed && target !== "agency-company",
+      onBlocked: () =>
+        setLeaving({ go: () => resolvePendingNavigation(true), stay: () => resolvePendingNavigation(false) }),
+    });
     return () => {
       leaveGuard = null;
+      unguard();
     };
   }, []);
   React.useEffect(
@@ -721,6 +745,7 @@ export function BrandingThemeSection({
     setShowDefault(false);
     stash.current = null;
     door.save("Theme applied successfully.");
+    finishLeave(true);
   };
 
   const cancelTheme = () => {
@@ -751,10 +776,11 @@ export function BrandingThemeSection({
         // "All or selected" is itself the confirmation (Nov 24).
         if (scopeAsk) {
           void askThemeScope().then((r) => {
-            if (!r) return;
+            if (!r) return finishLeave(false);
             setShowDefault(false);
             stash.current = null;
             door.saveScoped(r, r === "all" ? "Theme applied successfully." : undefined);
+            finishLeave(true);
           });
         } else if (proto.applyConfirm) setConfirming(true);
         else apply();
@@ -786,7 +812,7 @@ export function BrandingThemeSection({
             <ThemeModeRow {...field} />
             {/* "Themes" over the grid once Color mode sits above it (Dec 10, 2026). */}
             {/* Not when the picker heads its own grid (Custom tile + themeHeadings): it read "Themes" twice (Dec 21, 2026). */}
-            {(proto.themeMode ?? true) && !((proto.themeCustom ?? "tile") === "tile" && (proto.themeHeadings ?? true)) ? (
+            {(proto.themeMode ?? true) && (proto.themeModeRow ?? false) && !((proto.themeCustom ?? "tile") === "tile" && (proto.themeHeadings ?? true)) ? (
               <div className="flex flex-col gap-[4px]">
                 <span className="text-[14px] leading-[20px] font-medium text-pg-text">Themes</span>
                 <ThemePicker {...field} columns={4} />
@@ -904,12 +930,18 @@ export function BrandingThemeSection({
         <Modal
           title="Apply to all sub-accounts?"
           width={440}
-          onClose={() => setConfirming(false)}
+          onClose={() => {
+            setConfirming(false);
+            finishLeave(false);
+          }}
           footer={
             <>
               <button
                 type="button"
-                onClick={() => setConfirming(false)}
+                onClick={() => {
+                  setConfirming(false);
+                  finishLeave(false);
+                }}
                 className="motion-tap h-[36px] rounded-[8px] px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg active:scale-[0.98]"
               >
                 Cancel
@@ -935,20 +967,24 @@ export function BrandingThemeSection({
 
       {leaving ? (
         <Modal
-          title="Apply your theme?"
+          title="Save theme changes?"
           width={440}
-          onClose={() => setLeaving(null)}
+          onClose={() => {
+            const held = leaving;
+            setLeaving(null);
+            held.stay();
+          }}
           footer={
             <>
               <button
                 type="button"
                 onClick={() => {
-                  const go = leaving;
+                  const held = leaving;
                   setLeaving(null);
                   setShowDefault(false);
                   stash.current = null;
                   door.revert();
-                  go();
+                  held.go();
                 }}
                 className="motion-tap h-[36px] rounded-[8px] px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg active:scale-[0.98]"
               >
@@ -958,24 +994,24 @@ export function BrandingThemeSection({
                 type="button"
                 autoFocus
                 onClick={() => {
-                  const go = leaving;
+                  const held = leaving;
                   setLeaving(null);
-                  setShowDefault(false);
-                  stash.current = null;
-                  door.saveScoped("all", "Theme applied successfully.");
-                  // After the save renders, so the unmount sees nothing unsaved
-                  // and does not put the old theme back.
-                  setTimeout(go, 0);
+                  // The same road as Apply: the plan wall, the scope ask, or
+                  // "Apply to all sub-accounts?". Leaving waits for its answer.
+                  if (!applyTheme) return held.stay();
+                  afterApply.current = held;
+                  applyTheme();
+                  if (planLocked) finishLeave(false);
                 }}
                 className="motion-tap h-[36px] rounded-[8px] bg-brand px-[14px] text-[14px] font-medium text-white hover:brightness-95 active:scale-[0.98]"
               >
-                Apply to all
+                Save changes
               </button>
             </>
           }
         >
           <p className="text-[14px] leading-[20px] text-pg-text">
-            You haven&apos;t applied your theme. If you leave, your preview switches back to the theme you have now.
+            You picked a new theme but haven&apos;t saved it. If you discard, your preview goes back to the theme you have now.
           </p>
         </Modal>
       ) : null}
