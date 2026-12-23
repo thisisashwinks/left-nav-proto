@@ -3514,6 +3514,32 @@ export const RAIL_OPEN_ON_LABELS: Record<RailOpenOn, string> = {
  * /rail-trigger feedback): before the names open, the strip shows it is a
  * surface you can also click. Off on the main URL; Darker on /rail-trigger.
  */
+/**
+ * What fades in the sidebar's Search while the rail's dash shows its search
+ * icon (Dec 23, 2026), so 2 search icons never compete. Faded, not hidden.
+ *  contents  The magnifier and the "Search" text only; the box and ⌘K stay.
+ *  field     The whole Search field.
+ */
+/**
+ * What the pointer has to be on for the dash to turn into search (Dec 23,
+ * 2026): anywhere on the shut rail (default), or the dash itself.
+ */
+export const RAIL_DASH_TRIGGERS = ["rail", "dash"] as const;
+export type RailDashTrigger = (typeof RAIL_DASH_TRIGGERS)[number];
+export const RAIL_DASH_TRIGGER_LABELS: Record<RailDashTrigger, string> = {
+  rail: "Anywhere on the rail",
+  dash: "On the dash",
+};
+
+// "none" (Dec 23, later): the sidebar Search stays exactly as it is.
+export const RAIL_DASH_FADES = ["contents", "field", "none"] as const;
+export type RailDashFade = (typeof RAIL_DASH_FADES)[number];
+export const RAIL_DASH_FADE_LABELS: Record<RailDashFade, string> = {
+  contents: "Icon and text",
+  field: "Whole field",
+  none: "No change",
+};
+
 export const RAIL_HOVER_CUES = ["none", "darker", "stroke", "dashed"] as const;
 export type RailHoverCue = (typeof RAIL_HOVER_CUES)[number];
 export const RAIL_HOVER_CUE_LABELS: Record<RailHoverCue, string> = {
@@ -8979,6 +9005,16 @@ export interface ThemeState {
   railHoverRest: boolean;
   /** The shut rail's hover cue. See RAIL_HOVER_CUES. */
   railHoverCue: RailHoverCue;
+  /** Clicking the active account's tile opens the rail (Dec 23, 2026). */
+  railActiveClickOpens: boolean;
+  /** The shut rail's dash turns into a search icon on hover (Dec 23, 2026). */
+  railDashSearch: boolean;
+  /** What of the sidebar Search fades meanwhile. See RAIL_DASH_FADES. */
+  railDashFade: RailDashFade;
+  /** Where hovering turns the dash into search. See RAIL_DASH_TRIGGERS. */
+  railDashTrigger: RailDashTrigger;
+  /** ⌘K lists matching sub-accounts to switch to (Dec 23, 2026). */
+  cmdkSubAccounts: boolean;
   /** Whether the filled rail keeps its search glyph at 56px. */
   railCollapsedSearch: boolean;
   /** Whether the Manage button shares the field's row. See RAIL_TOOLS_LAYOUTS. */
@@ -9713,11 +9749,18 @@ export const DEFAULT_THEME: ThemeState = {
   railArrangement: "agencyHeadsPinned",
   manageAgencyRow: "hidden",
   railHoverZone: "column",
-  railHoverDelay: "800",
+  // 500 ms by default (Dec 23, 2026), Khoi's pick from /rail-trigger.
+  railHoverDelay: "500",
   railOpenOn: "hover",
   railHoverDelayMs: null,
   railHoverRest: false,
   railHoverCue: "none",
+  // Sub-account rail discoverability call (Dec 23, 2026): all 3 on. Ashwin.
+  railActiveClickOpens: true,
+  railDashSearch: true,
+  railDashFade: "contents",
+  railDashTrigger: "rail",
+  cmdkSubAccounts: true,
   /*
     Off: shut, the filled rail is a column of account marks and nothing
     else. The glyph read as a twelfth account rather than as a tool — a

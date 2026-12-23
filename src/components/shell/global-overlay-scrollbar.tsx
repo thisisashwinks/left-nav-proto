@@ -20,6 +20,13 @@ const INSET = 4;
 const WIDTH = 6;
 const MIN_THUMB = 28;
 
+/**
+ * Clears the thumb now and keeps it asleep for `detail` ms (Dec 23, 2026).
+ * The account rail sends it as it closes: the thumb is placed at the open
+ * rail's edge and would otherwise hang there after the rail has gone.
+ */
+export const OVERLAY_SCROLLBAR_MUTE = "overlay-scrollbar-mute";
+
 function scrollableY(el: Element): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
   if (el.scrollHeight <= el.clientHeight + 1) return false;
@@ -42,6 +49,7 @@ export function GlobalOverlayScrollbar({ enabled }: { enabled: boolean }) {
   const target = React.useRef<HTMLElement | null>(null);
   const hide = React.useRef<number | undefined>(undefined);
   const frame = React.useRef<number | undefined>(undefined);
+  const mutedUntil = React.useRef(0);
 
   React.useEffect(() => {
     const root = document.documentElement;
@@ -70,7 +78,7 @@ export function GlobalOverlayScrollbar({ enabled }: { enabled: boolean }) {
       setThumb({ left: r.right - RIGHT - WIDTH, top, height: h, color });
     };
     const wake = (el: HTMLElement | null) => {
-      if (!el) return;
+      if (!el || performance.now() < mutedUntil.current) return;
       target.current = el;
       if (frame.current === undefined) frame.current = requestAnimationFrame(draw);
       window.clearTimeout(hide.current);
@@ -86,7 +94,14 @@ export function GlobalOverlayScrollbar({ enabled }: { enabled: boolean }) {
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("pointermove", onMove, { passive: true });
+    const onMute = (e: Event) => {
+      mutedUntil.current = performance.now() + (Number((e as CustomEvent).detail) || 1000);
+      window.clearTimeout(hide.current);
+      setThumb(null);
+    };
+    window.addEventListener(OVERLAY_SCROLLBAR_MUTE, onMute);
     return () => {
+      window.removeEventListener(OVERLAY_SCROLLBAR_MUTE, onMute);
       document.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("pointermove", onMove);
       window.clearTimeout(hide.current);

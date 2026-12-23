@@ -10,6 +10,7 @@ import {
   exportDarkValues,
   importDarkValues,
   resetCustomTune,
+  CUSTOM_DARK_TUNE,
   resetDarkValues,
   resetThemeTune,
   setCustomTune,
@@ -269,8 +270,8 @@ function DarkValuesPanelBody() {
                     key={f.band}
                     label={f.label}
                     hex={darkOf(customTheme(f.sample))}
-                    v={tune.customs[f.band] ?? NEUTRAL}
-                    def={D.customs[f.band] ?? NEUTRAL}
+                    v={tune.customs[f.band] ?? CUSTOM_DARK_TUNE}
+                    def={D.customs[f.band] ?? CUSTOM_DARK_TUNE}
                     onL={(x) => setCustomTune(f.band, { l: x })}
                     onC={(x) => setCustomTune(f.band, { c: x })}
                     onReset={() => resetCustomTune(f.band)}

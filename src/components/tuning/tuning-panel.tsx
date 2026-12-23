@@ -233,6 +233,12 @@ import {
   RAIL_TILE_ALIGN_LABELS,
   type RailTileAlign,
   RAIL_HOVERS,
+  RAIL_DASH_FADES,
+  RAIL_DASH_TRIGGERS,
+  RAIL_DASH_TRIGGER_LABELS,
+  type RailDashTrigger,
+  RAIL_DASH_FADE_LABELS,
+  type RailDashFade,
   RAIL_HOVER_LABELS,
   type RailHover,
   RAIL_HOVER_DELAYS,
@@ -1226,6 +1232,16 @@ function NavStructureSection({
     setRailHoverZone,
     railHoverDelay,
     setRailHoverDelay,
+    railActiveClickOpens,
+    setRailActiveClickOpens,
+    railDashSearch,
+    setRailDashSearch,
+    railDashFade,
+    setRailDashFade,
+    railDashTrigger,
+    setRailDashTrigger,
+    cmdkSubAccounts,
+    setCmdkSubAccounts,
     setManageAgencyRow,
     manageAgencyRow,
     railHoverZone,
@@ -2375,6 +2391,71 @@ function NavStructureSection({
             {railHover !== "expand"
               ? "Waiting on the control above \u2014 nothing opens while the rail stays collapsed."
               : "How long the pointer has to rest before the names open. Shorter answers sooner and opens more often by accident on the way past; longer guards that, and makes everyone who meant it wait every time. Leaving the rail still closes after 250 ms."}
+          </Note>
+
+          {/* Sub-account rail discoverability call (Dec 23, 2026). Also on /rail-trigger. */}
+          <Toggle
+            label="Active account click opens the rail"
+            keywords="rail active account tile click open expand discover"
+            checked={railActiveClickOpens}
+            onChange={setRailActiveClickOpens}
+          />
+          <Note>
+            {railActiveClickOpens
+              ? "Clicking the account you are in opens the rail. Leaving it closes it again."
+              : "Clicking the account you are in does nothing, as today."}
+          </Note>
+          <Toggle
+            label="Rail dash turns into search on hover"
+            keywords="rail dash divider search icon morph hover discover"
+            checked={railDashSearch}
+            onChange={setRailDashSearch}
+          />
+          <Note>
+            {railDashSearch
+              ? "Hovering the dash under the agency shows a search icon; clicking it opens the rail with the search field focused. The sidebar's Search fades meanwhile (see below)."
+              : "The dash stays a plain divider."}
+          </Note>
+          <Segmented
+            label="Search icon shows on hover of"
+            keywords="rail dash search icon hover trigger anywhere rail line"
+            options={RAIL_DASH_TRIGGERS}
+            value={railDashTrigger}
+            onChange={(v: RailDashTrigger) => setRailDashTrigger(v)}
+            format={(v) => RAIL_DASH_TRIGGER_LABELS[v]}
+            disabled={!railDashSearch}
+          />
+          <Note>
+            {railDashTrigger === "rail"
+              ? "The dash turns into search as soon as the pointer is anywhere on the collapsed rail."
+              : "Only hovering the dash itself turns it into search."}
+          </Note>
+          <Segmented
+            label="Sidebar Search fades"
+            keywords="rail dash search fade opacity sidebar global search icon text field"
+            options={RAIL_DASH_FADES}
+            value={railDashFade}
+            onChange={(v: RailDashFade) => setRailDashFade(v)}
+            format={(v) => RAIL_DASH_FADE_LABELS[v]}
+            disabled={!railDashSearch}
+          />
+          <Note>
+            {railDashFade === "none"
+              ? "The sidebar Search stays exactly as it is while the dash shows search."
+              : railDashFade === "contents"
+              ? "While the dash shows search, the magnifier and the word Search in the sidebar field disappear. The box and ⌘K stay as they are."
+              : "While the dash shows search, the whole sidebar Search field fades. It keeps its place."}
+          </Note>
+          <Toggle
+            label="⌘K lists sub-accounts"
+            keywords="search command k cmd sub-account switch accounts results"
+            checked={cmdkSubAccounts}
+            onChange={setCmdkSubAccounts}
+          />
+          <Note>
+            {cmdkSubAccounts
+              ? "Typing a name in search shows matching sub-accounts on top, at agency and sub-account level. Enter switches to it."
+              : "Search finds pages, records, and actions only."}
           </Note>
 
           <Segmented
@@ -6225,17 +6306,46 @@ function BrandingSection({
       </Note>
       {(proto.themeMode ?? true) ? (
         <>
-          <Toggle
-            label="Color mode row in Themes"
-            checked={proto.themeModeRow ?? false}
-            onChange={(v: boolean) => setProto({ themeModeRow: v })}
-            keywords={`color mode row light dark system themes agency everyone hide show ${kw}`}
+          <Segmented
+            label="Color mode in agency Themes"
+            options={["separate", "shared", "off"] as const}
+            value={proto.themeModeLayout ?? "separate"}
+            onChange={(v: "separate" | "shared" | "off") => setProto({ themeModeLayout: v })}
+            format={(v) => (v === "separate" ? "Own section" : v === "shared" ? "With theme" : "Hidden")}
+            keywords={`color mode row light dark system themes agency everyone hide show separate save ${kw}`}
           />
           <Note>
-            {(proto.themeModeRow ?? false)
-              ? "Light, Dark, and System show above the theme grid, so the agency picks a mode for everyone."
+            {(proto.themeModeLayout ?? "separate") === "separate"
+              ? "Color mode is its own section above Themes, with its own save. Saving or undoing the theme leaves the mode alone. Agency only; sub-account settings have nothing."
+              : (proto.themeModeLayout ?? "separate") === "shared"
+              ? "Light, Dark, and System sit above the theme grid and save with the theme."
               : "Hidden. The agency doesn't decide light or dark for everyone; each user picks from the top bar."}
           </Note>
+          {(proto.themeModeLayout ?? "separate") === "separate" ? (
+            <>
+              <Segmented
+                label="Mode section heading"
+                options={["color-mode", "appearance"] as const}
+                value={proto.modeLabel ?? "color-mode"}
+                onChange={(v: "color-mode" | "appearance") => setProto({ modeLabel: v })}
+                format={(v) => (v === "color-mode" ? "Color mode" : "Appearance")}
+                keywords={`color mode appearance heading title label accordion ${kw}`}
+              />
+              <Segmented
+                label="Mode section save"
+                options={["footer", "auto"] as const}
+                value={proto.modeSave ?? "footer"}
+                onChange={(v: "footer" | "auto") => setProto({ modeSave: v })}
+                format={(v) => (v === "footer" ? "Save and cancel" : "Saves on pick")}
+                keywords={`color mode appearance footer save cancel auto autosave confirm leave ${kw}`}
+              />
+              <Note>
+                {(proto.modeSave ?? "footer") === "footer"
+                  ? "A pick previews until Save. Leaving with it unsaved asks first, offering to save that mode."
+                  : "No footer. A pick saves right away, and leaving never asks."}
+              </Note>
+            </>
+          ) : null}
           <Segmented
             label="Top bar light/dark switch"
             options={["both", "agency", "sub", "none"] as const}
@@ -6244,6 +6354,21 @@ function BrandingSection({
             format={(v) => (v === "both" ? "Both" : v === "agency" ? "Agency only" : v === "sub" ? "Sub-accounts only" : "Hidden")}
             keywords={`top bar header light dark mode switch toggle icon agency sub-account user color ${kw}`}
           />
+          <Segmented
+            label="Light/dark switch placement"
+            options={["topbar", "avatar", "both"] as const}
+            value={proto.modeSwitchPlace ?? "topbar"}
+            onChange={(v: "topbar" | "avatar" | "both") => setProto({ modeSwitchPlace: v })}
+            format={(v) => (v === "topbar" ? "Top bar" : v === "avatar" ? "Avatar menu" : "Both")}
+            keywords={`light dark mode switch placement top bar avatar account menu dropdown appearance ${kw}`}
+          />
+          <Note>
+            {(proto.modeSwitchPlace ?? "topbar") === "topbar"
+              ? "The switch sits in the top bar, right of Ask AI."
+              : (proto.modeSwitchPlace ?? "topbar") === "avatar"
+              ? "The top bar button is hidden. The avatar menu has an Appearance row with Light, Dark, and System icons. Agency users can click the label to open Color mode in White label; sub-account users can't."
+              : "Both: the top bar switch and the avatar menu's Appearance row, always in sync."}
+          </Note>
           <Segmented
             label="Switch shows"
             options={["toggle", "menu"] as const}
@@ -7752,6 +7877,17 @@ function DarkModeSection({ open, onToggle }: { open: boolean; onToggle: () => vo
         onChange={(v) => setDarkTune({ navOn: v })}
         keywords={`sidebar rail top bar saturation chroma lightness ${kw}`}
       />
+      <Toggle
+        label="Per-theme nav values"
+        checked={t.mode === "each"}
+        onChange={(v) => setDarkTune({ mode: v ? "each" : "all" })}
+        keywords={`theme mist sage lavender slate blush each own ${kw}`}
+      />
+      <Note>
+        {t.mode === "each"
+          ? "On: each theme's sidebar takes its own lightness and saturation, the same set as /dark-mode/values. The overall and per-hue sliders below are ignored."
+          : "Off: the overall and per-hue sliders below move every theme together."}
+      </Note>
       <ThemeRange
         label="Nav lightness (overall)"
         value={t.navL}

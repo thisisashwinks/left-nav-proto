@@ -128,6 +128,30 @@ export type DarkCoachStyle = "neutral" | "inverted" | "theme";
 
 const NEUTRAL_BAND: BandTune = { l: 0, c: 100 };
 
+/**
+ * Per-theme dark sidebars (Dec 23, 2026), shared by /dark-mode and
+ * /dark-mode/values. The principle: the left side darker with some color, the
+ * page on the right more neutral. Each sidebar lands near OKLCH L 0.18–0.19,
+ * under the content panels (L ~0.21) and over the canvas (L ~0.17), with
+ * chroma around 0.035–0.045 on the colored themes.
+ */
+export const THEME_DARK_TUNE: Record<string, BandTune> = {
+  highrise: { l: -4, c: 100 },
+  mist: { l: -11, c: 65 },
+  sage: { l: -15, c: 60 },
+  lavender: { l: -12, c: 50 },
+  slate: { l: -11, c: 60 },
+  blush: { l: -12, c: 50 },
+};
+
+/**
+ * Custom colors in dark mode (Dec 23, 2026): every custom color, whatever its
+ * hue, saturation, or lightness, lands at the formula's lightness moved down
+ * 11 points (OKLCH L ~0.20), next to the standard themes. A hue family with a
+ * value of its own on the panel takes that one instead.
+ */
+export const CUSTOM_DARK_TUNE: BandTune = { l: -11, c: 100 };
+
 export const DEFAULT_DARK_TUNE: DarkTune = {
   engine: "staging",
   navOn: true,
@@ -141,11 +165,11 @@ export const DEFAULT_DARK_TUNE: DarkTune = {
   imageScope: "all",
   formulaOn: true,
   formulaL: 31,
-  themes: {},
-  mode: "all",
-  customs: {},
-  canvasL: 0,
-  canvasTint: 50,
+  themes: THEME_DARK_TUNE,
+  mode: "each",
+  customs: { yellow: { ...CUSTOM_DARK_TUNE }, orange: { ...CUSTOM_DARK_TUNE }, teal: { ...CUSTOM_DARK_TUNE }, pink: { ...CUSTOM_DARK_TUNE } },
+  canvasL: -1,
+  canvasTint: 25,
   tagStyle: "subtle",
   tagTint: 15,
   tipStyle: "raised",
@@ -173,7 +197,7 @@ const KEY = "proto.dark-tune.v1";
 const VALUES_ROUTE = "/dark-mode/values";
 const VALUES_KEY = "proto.dark-tune.values.v1";
 const VALUES_DEFAULT_LINE =
-  '{"darkModeValues":1,"changeAllAtOnce":false,"pageBackground":{"lightnessShift":0.03,"themeTint":0.5},"allColors":{"lightnessShift":0,"saturationScale":1},"formula":{"on":true,"lightness":0.31},"images":{"dim":true,"opacity":0.3,"hoverRestores":true},"themes":{"highrise":{"lightnessShift":0,"chromaScale":0.1},"mist":{"lightnessShift":-0.07,"chromaScale":0.25},"sage":{"lightnessShift":-0.13,"chromaScale":0.3},"lavender":{"lightnessShift":-0.1,"chromaScale":0.25},"slate":{"lightnessShift":-0.09,"chromaScale":0.3},"blush":{"lightnessShift":-0.1,"chromaScale":0.2}},"overlays":{"tooltips":{"style":"inverted"},"coachmarks":{"style":"inverted"}}}';
+  '{"darkModeValues":1,"changeAllAtOnce":false,"pageBackground":{"lightnessShift":-0.01,"themeTint":0.25},"allColors":{"lightnessShift":0,"saturationScale":1},"formula":{"on":true,"lightness":0.31},"images":{"dim":true,"opacity":0.3,"hoverRestores":true},"themes":{"highrise":{"lightnessShift":-0.04,"chromaScale":1},"mist":{"lightnessShift":-0.11,"chromaScale":0.65},"sage":{"lightnessShift":-0.15,"chromaScale":0.6},"lavender":{"lightnessShift":-0.12,"chromaScale":0.5},"slate":{"lightnessShift":-0.11,"chromaScale":0.6},"blush":{"lightnessShift":-0.12,"chromaScale":0.5}},"customColors":{"yellow":{"lightnessShift":-0.11,"saturationScale":1},"orange":{"lightnessShift":-0.11,"saturationScale":1},"teal":{"lightnessShift":-0.11,"saturationScale":1},"pink":{"lightnessShift":-0.11,"saturationScale":1}},"overlays":{"tooltips":{"style":"inverted"},"coachmarks":{"style":"inverted"}}}';
 
 let onValuesRoute = false;
 let defaults: DarkTune = DEFAULT_DARK_TUNE;
@@ -239,7 +263,7 @@ export function setBand(band: HueBand, patch: Partial<BandTune>) {
 
 export function resetDarkNav() {
   const d = DEFAULT_DARK_TUNE;
-  setDarkTune({ navOn: d.navOn, navL: d.navL, navC: d.navC, navMaxL: d.navMaxL, bands: d.bands });
+  setDarkTune({ navOn: d.navOn, navL: d.navL, navC: d.navC, navMaxL: d.navMaxL, bands: d.bands, mode: d.mode, themes: d.themes });
 }
 
 export function setThemeTune(id: string, patch: Partial<BandTune>) {
@@ -312,10 +336,13 @@ export function tuneDarkSurface(hex: string, t: DarkTune = getDarkTune(), preset
   // "each": a theme takes its own values, a custom color its family's; nothing else moves it.
   if (t.mode === "each") {
     const band = custom ? hueBandOf(hex) : null;
-    const own = custom ? (band ? t.customs[band] : undefined) : presetId ? t.themes[presetId] : undefined;
+    const own = custom ? ((band ? t.customs[band] : undefined) ?? CUSTOM_DARK_TUNE) : presetId ? t.themes[presetId] : undefined;
     if (!t.navOn || !own || (own.l === 0 && own.c === 100)) return hex;
     const [L, C, H] = hexToOklch(hex.toLowerCase());
-    return oklchToHex(Math.max(0, Math.min(1, L + own.l / 100)), Math.max(0, C * (own.c / 100)), H);
+    const l = Math.max(0, Math.min(1, L + own.l / 100));
+    // A custom color's chroma stays under the formula's ceiling at its new lightness (Dec 23, 2026).
+    const c = Math.max(0, C * (own.c / 100));
+    return oklchToHex(l, custom ? Math.min(c, CUSTOM_CHROMA_PER_L * l) : c, H);
   }
   if (!navTuneActive(t)) return hex;
   const [L, C, H] = hexToOklch(hex.toLowerCase());
@@ -363,7 +390,7 @@ export function exportDarkValues(t: DarkTune, rows: { id: string; hex: string }[
     changeAllAtOnce: t.mode === "all",
     pageBackground: { lightnessShift: t.canvasL / 100, themeTint: t.canvasTint / 100 },
     allColors: { lightnessShift: t.navL / 100, saturationScale: t.navC / 100 },
-    customColors: Object.fromEntries(CUSTOM_FAMILIES.map(({ band }) => { const v = t.customs[band] ?? NEUTRAL_BAND; return [band, { lightnessShift: v.l / 100, saturationScale: v.c / 100 }]; })),
+    customColors: Object.fromEntries(CUSTOM_FAMILIES.map(({ band }) => { const v = t.customs[band] ?? CUSTOM_DARK_TUNE; return [band, { lightnessShift: v.l / 100, saturationScale: v.c / 100 }]; })),
     formula: { on: t.formulaOn, lightness: t.formulaL / 100, chromaMax: `${CUSTOM_CHROMA_PER_L} × lightness`, hue: "kept" },
     images: { dim: t.imageDim, opacity: t.imageDimAmount / 100, hoverRestores: t.imageHoverRestore },
     overlays: { tags: { style: t.tagStyle, tint: t.tagTint / 100 }, tooltips: { style: t.tipStyle }, coachmarks: { style: t.coachStyle } },
@@ -391,7 +418,8 @@ export function parseDarkValues(text: string): Partial<DarkTune> | null {
     for (const [b, v] of Object.entries((p.customColors ?? {}) as Record<string, { lightnessShift?: number; saturationScale?: number }>)) {
       const l = Math.round((v.lightnessShift ?? 0) * 100);
       const c = Math.round((v.saturationScale ?? 1) * 100);
-      if ((HUE_BANDS as readonly string[]).includes(b) && (l !== 0 || c !== 100)) customs[b as HueBand] = { l, c };
+      // Kept even at 0 / 100: a family left out falls back to CUSTOM_DARK_TUNE, not to no change.
+      if ((HUE_BANDS as readonly string[]).includes(b)) customs[b as HueBand] = { l, c };
     }
     return {
       ...(typeof p.changeAllAtOnce === "boolean" ? { mode: p.changeAllAtOnce ? ("all" as const) : ("each" as const) } : {}),

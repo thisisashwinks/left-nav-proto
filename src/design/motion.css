@@ -1867,3 +1867,21 @@
   border-style: dashed;
   border-color: color-mix(in srgb, var(--nav-fg) 36%, transparent);
 }
+
+/* While the rail's dash shows its search icon (Dec 23, 2026), the sidebar's
+   Search fades: its icon and text, or the whole field (RAIL_DASH_FADES). */
+[data-nav-search-field] {
+  transition: opacity 150ms var(--ease-out);
+}
+[data-nav-search-fade] {
+  transition: opacity 150ms var(--ease-out);
+}
+/* See RAIL_DASH_FADES. The whole field fades to 0.3 (Dec 23, 2026); the
+   icon and text alone go fully to 0, leaving the box and ⌘K (Dec 23, later). */
+:root[data-rail-dash-hover="field"] [data-nav-search-field] {
+  opacity: 0.3;
+}
+:root[data-rail-dash-hover="contents"] [data-nav-search-field] [data-nav-search-fade] {
+  opacity: 0;
+}
+

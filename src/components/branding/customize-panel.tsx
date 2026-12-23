@@ -30,11 +30,13 @@ import { useNavProfiles } from "@/components/nav/nav-profiles";
 import { PlanWall } from "@/components/nav/plan-wall";
 import { AGENCY_PLAN_NAMES } from "@/design/plans";
 import { useBranding } from "@/components/branding/branding-provider";
+import { useSystemDark, useUserMode } from "@/components/branding/branding-applier";
 import {
   ContrastWarnings,
   FontField,
   ThemeEditor,
   ThemeModeRow,
+  AppearanceRadios,
   ThemePicker,
   ExtendedThemeFields,
   AdvancedThemeFields,
@@ -67,6 +69,9 @@ import {
   isDefaultTheme,
   resolveTheme,
   withAgencyTheme,
+  APPEARANCE_LABELS,
+  resolveAppearance,
+  type Appearance,
   type BrandingState,
   type BrandingTheme,
 } from "@/design/branding";
@@ -164,10 +169,15 @@ export function useThemeDoor(scope: BrandingScope) {
     [agencyWide, accountId, writeState, setOverride, setAgencyTheme],
   );
 
+  // Color mode saved on its own (themeModeLayout "separate", Dec 23, 2026): undoing the theme keeps the mode.
+  const keepMode = (b.proto.themeMode ?? true) && (b.proto.themeModeLayout ?? "separate") === "separate";
   const revert = React.useCallback(() => {
-    writeState((s) => restoreSnapshot(s, snap));
+    writeState((s) => {
+      const r = restoreSnapshot(s, snap);
+      return keepMode ? { ...r, agency: { ...r.agency, theme: { ...r.agency.theme, appearance: s.agency.theme.appearance } } } : r;
+    });
     setTouched(false);
-  }, [writeState, snap]);
+  }, [writeState, snap, keepMode]);
 
   const linked = accountId ? templates.linkedFor(accountId) : null;
   const layout = linked && linked.id !== DEFAULT_TEMPLATE_ID && !linked.immutable ? linked : null;
@@ -640,7 +650,7 @@ export function BrandingThemeSection({
    * and Advanced sections. `node(true)` draws one without its own title.
    */
   frame?: (
-    part: "theme" | "advanced",
+    part: "theme" | "advanced" | "mode",
     node: (bare: boolean, hideFooter?: boolean) => React.ReactNode,
     save?: React.ReactNode,
   ) => React.ReactNode;
@@ -697,6 +707,50 @@ export function BrandingThemeSection({
   });
   const field = { value: door.value, onChange: editField, disabled };
   /*
+   * Color mode, or Appearance, as its own accordion (Dec 23, 2026; proto
+   * themeModeLayout "separate", agency only). It is the signed-in user's own
+   * mode, the same one the top bar switch sets, so the two stay in sync and
+   * another admin keeps theirs. With a footer (proto modeSave "footer", the
+   * default) a pick only previews until Save; Cancel or Discard drops it, and
+   * nothing else on the page (picking or undoing a theme) flips it back. With
+   * no footer ("auto") a pick saves at once and leaving never asks.
+   */
+  const modeOn = (proto.themeMode ?? true) && (proto.themeModeLayout ?? "separate") === "separate";
+  const modeAuto = (proto.modeSave ?? "footer") === "auto";
+  const modeLabel = (proto.modeLabel ?? "color-mode") === "appearance" ? "Appearance" : "Color mode";
+  const user = useUserMode();
+  const systemDark = useSystemDark();
+  const { setPreviewMode } = useBranding();
+  const modeTemplates = useNavTemplates();
+  const [modeDraft, setModeDraft] = React.useState<Appearance | null>(null);
+  const modeValue: Appearance = modeDraft ?? user.choice ?? user.agency;
+  const modeDirty = modeOn && !modeAuto && modeDraft !== null && modeDraft !== (user.choice ?? user.agency);
+  const pickMode = (a: Appearance) => {
+    if (modeAuto) {
+      user.set(a);
+      return;
+    }
+    setModeDraft(a);
+    setPreviewMode(resolveAppearance(a, systemDark));
+  };
+  const saveMode = (quiet = false) => {
+    if (modeDraft === null) return;
+    user.set(modeDraft);
+    setModeDraft(null);
+    setPreviewMode(null);
+    if (!quiet) modeTemplates.notify(`${modeLabel} saved.`);
+  };
+  const cancelMode = () => {
+    setModeDraft(null);
+    setPreviewMode(null);
+  };
+  const modeLatest = React.useRef(modeDirty);
+  React.useEffect(() => {
+    modeLatest.current = modeDirty;
+  });
+  // Leaving the page with an unsaved pick drops the preview.
+  React.useEffect(() => () => setPreviewMode(null), [setPreviewMode]);
+  /*
    * Reset colors (Dec 11, 2026): bottom left of Advanced's footer, always
    * there, active once any Advanced color is set. It goes back to the theme
    * that was picked before (Default if none), keeping font and size.
@@ -713,13 +767,13 @@ export function BrandingThemeSection({
   };
   React.useEffect(() => {
     leaveGuard = (go) => {
-      if (!latest.current.changed) return false;
+      if (!latest.current.changed && !modeLatest.current) return false;
       setLeaving({ go, stay: () => {} });
       return true;
     };
     const unguard = registerNavigationGuard({
       // Re-selecting Company setup itself is not leaving.
-      isBlocking: (target) => latest.current.changed && target !== "agency-company",
+      isBlocking: (target) => (latest.current.changed || modeLatest.current) && target !== "agency-company",
       onBlocked: () =>
         setLeaving({ go: () => resolvePendingNavigation(true), stay: () => resolvePendingNavigation(false) }),
     });
@@ -812,7 +866,7 @@ export function BrandingThemeSection({
             <ThemeModeRow {...field} />
             {/* "Themes" over the grid once Color mode sits above it (Dec 10, 2026). */}
             {/* Not when the picker heads its own grid (Custom tile + themeHeadings): it read "Themes" twice (Dec 21, 2026). */}
-            {(proto.themeMode ?? true) && (proto.themeModeRow ?? false) && !((proto.themeCustom ?? "tile") === "tile" && (proto.themeHeadings ?? true)) ? (
+            {(proto.themeMode ?? true) && (proto.themeModeLayout ?? "separate") === "shared" && !((proto.themeCustom ?? "tile") === "tile" && (proto.themeHeadings ?? true)) ? (
               <div className="flex flex-col gap-[4px]">
                 <span className="text-[14px] leading-[20px] font-medium text-pg-text">Themes</span>
                 <ThemePicker {...field} columns={4} />
@@ -897,6 +951,35 @@ export function BrandingThemeSection({
           </AdvancedOpenProvider>
         </PageSection>
   );
+  const modeSave = modeAuto ? undefined : (
+    <HeaderSave dirty={modeDirty} onCancel={cancelMode} onSave={disabled ? undefined : () => saveMode()} label="Save changes" />
+  );
+  const modeNode = (bare: boolean, hideFooter = false) => (
+    <PageSection
+      bare={bare}
+      hideFooter={hideFooter || modeAuto}
+      title={modeLabel}
+      sub="Light, dark, or system. Just for you; other admins keep their own."
+      dirty={modeDirty}
+      onCancel={cancelMode}
+      onSave={disabled || modeAuto ? undefined : () => saveMode()}
+    >
+      <div className="max-w-[360px]">
+        <AppearanceRadios value={modeValue} onChange={pickMode} disabled={disabled} />
+      </div>
+    </PageSection>
+  );
+  // What the leave prompt offers to save: the theme, the mode, or both.
+  const leaveTheme = door.changed;
+  const leaveMode = modeDirty;
+  const leaveTitle = leaveTheme && leaveMode ? "Save your changes?" : leaveMode ? `Save ${modeLabel.toLowerCase()}?` : "Save theme changes?";
+  const leaveCta = leaveTheme && leaveMode ? "Save changes" : leaveMode ? `Save ${APPEARANCE_LABELS[modeValue].toLowerCase()} mode` : "Save theme";
+  const leaveBody =
+    leaveTheme && leaveMode
+      ? "You picked a new theme and a new mode but haven't saved them. If you discard, both go back to what you have now."
+      : leaveMode
+      ? `You picked ${APPEARANCE_LABELS[modeValue].toLowerCase()} mode but haven't saved it. If you discard, it goes back to the mode you have now.`
+      : "You picked a new theme but haven't saved it. If you discard, your preview goes back to the theme you have now.";
   return (
     <div
       id={BRANDING_SECTION_ID}
@@ -907,6 +990,7 @@ export function BrandingThemeSection({
       )}
       {canEdit ? null : <ViewOnlyNote />}
 
+      {modeOn ? (frame ? frame("mode", modeNode, modeSave) : modeNode(false)) : null}
       {frame ? frame("theme", themeNode, themeSave) : themeNode(false)}
       {/*
        * Advanced, as its own section under Theme, folded by default
@@ -967,7 +1051,7 @@ export function BrandingThemeSection({
 
       {leaving ? (
         <Modal
-          title="Save theme changes?"
+          title={leaveTitle}
           width={440}
           onClose={() => {
             const held = leaving;
@@ -983,7 +1067,8 @@ export function BrandingThemeSection({
                   setLeaving(null);
                   setShowDefault(false);
                   stash.current = null;
-                  door.revert();
+                  if (door.changed) door.revert();
+                  cancelMode();
                   held.go();
                 }}
                 className="motion-tap h-[36px] rounded-[8px] px-[14px] text-[14px] font-medium text-pg-text shadow-[inset_0_0_0_1px_var(--pg-border)] hover:bg-pg active:scale-[0.98]"
@@ -996,6 +1081,9 @@ export function BrandingThemeSection({
                 onClick={() => {
                   const held = leaving;
                   setLeaving(null);
+                  // The mode saves at once; the theme goes on below.
+                  if (modeDirty) saveMode(true);
+                  if (!door.changed) return held.go();
                   // The same road as Apply: the plan wall, the scope ask, or
                   // "Apply to all sub-accounts?". Leaving waits for its answer.
                   if (!applyTheme) return held.stay();
@@ -1005,14 +1093,12 @@ export function BrandingThemeSection({
                 }}
                 className="motion-tap h-[36px] rounded-[8px] bg-brand px-[14px] text-[14px] font-medium text-white hover:brightness-95 active:scale-[0.98]"
               >
-                Save changes
+                {leaveCta}
               </button>
             </>
           }
         >
-          <p className="text-[14px] leading-[20px] text-pg-text">
-            You picked a new theme but haven&apos;t saved it. If you discard, your preview goes back to the theme you have now.
-          </p>
+          <p className="text-[14px] leading-[20px] text-pg-text">{leaveBody}</p>
         </Modal>
       ) : null}
     </div>

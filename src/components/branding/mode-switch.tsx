@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun, SunMoon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { agency as AGENCY_ACCOUNT, accounts as ALL_ACCOUNTS } from "@/components/accounts/accounts-data";
 import { Modal } from "@/components/page/modal";
@@ -17,6 +17,7 @@ import { useBranding } from "./branding-provider";
 import { AppearanceRadios } from "./branding-controls";
 import { useSystemDark, useUserMode } from "./branding-applier";
 import { useTheme } from "@/components/theme/theme-provider";
+import { useImpersonation } from "@/components/shell/impersonation";
 
 /*
  * Light and dark for each user (Dec 10, 2026).
@@ -34,26 +35,66 @@ const BUTTON = cn(
   "motion-tap motion-press text-hdr-fg-muted hover:scale-110 hover:bg-hdr-chip hover:text-hdr-fg active:scale-95",
 );
 
+/*
+ * The agency's "for everyone" confirm (proto agencyModeSwitch "everyone"),
+ * shared by every placement of the switch. The modal lives with the top bar
+ * button, which stays mounted even when only the avatar menu shows the switch,
+ * so a pick from the menu survives the menu closing.
+ */
+let askingMode: Appearance | null = null;
+const askingListeners = new Set<() => void>();
+function setAskingMode(a: Appearance | null) {
+  askingMode = a;
+  askingListeners.forEach((l) => l());
+}
+function useAskingMode(): Appearance | null {
+  return React.useSyncExternalStore(
+    (l) => {
+      askingListeners.add(l);
+      return () => askingListeners.delete(l);
+    },
+    () => askingMode,
+    () => null,
+  );
+}
+
+/**
+ * The light/dark switch's state for one placement (Dec 23, 2026): whether it
+ * shows there, the current mode, and the pick every placement shares, so the
+ * top bar and the avatar menu's Appearance row always agree.
+ * proto modeSwitchIn says which accounts; modeSwitchPlace which placements.
+ */
+export function useModeSwitch(place: "topbar" | "avatar") {
+  const { proto } = useBranding();
+  const user = useUserMode();
+  const isAgency = user.key === AGENCY_ACCOUNT.id;
+  const where = proto.modeSwitchIn ?? "both";
+  const placement = proto.modeSwitchPlace ?? "topbar";
+  const forAccount =
+    (proto.themeMode ?? true) && (where === "both" || (where === "agency" ? isAgency : where === "sub" ? !isAgency : false));
+  const shown = forAccount && (placement === "both" || placement === place);
+  const current: Appearance = user.choice ?? user.agency;
+  // Agency, proto agencyModeSwitch "everyone": the switch sets the agency's mode for all, after a confirm.
+  const forEveryone = isAgency && proto.agencyModeSwitch === "everyone";
+  const pick = (a: Appearance) => {
+    if (forEveryone) setAskingMode(a);
+    else user.set(a);
+  };
+  return { shown, forAccount, isAgency, current, pick, forEveryone };
+}
+
 /** Top bar switch, right of Ask AI. Proto modeSwitchIn says where; modeSwitchStyle how. */
 export function ModeSwitchHeaderButton() {
   const { proto, saved, setAgencyTheme } = useBranding();
   const user = useUserMode();
   const systemDark = useSystemDark();
-  const [asking, setAsking] = React.useState<Appearance | null>(null);
-  const isAgency = user.key === AGENCY_ACCOUNT.id;
-  const where = proto.modeSwitchIn ?? "both";
-  const shown =
-    (proto.themeMode ?? true) && (where === "both" || (where === "agency" ? isAgency : where === "sub" ? !isAgency : false));
-  if (!shown) return null;
+  const asking = useAskingMode();
+  const { shown, forAccount, current, pick } = useModeSwitch("topbar");
+  // Hidden from the top bar, the confirm still has to be here for the avatar menu's picks.
+  if (!forAccount) return null;
 
-  const current: Appearance = user.choice ?? user.agency;
   const dark = resolveAppearance(current, systemDark) === "dark";
-  // Agency, proto agencyModeSwitch "everyone": the switch sets the agency's mode for all, after a confirm.
-  const forEveryone = isAgency && proto.agencyModeSwitch === "everyone";
-  const pick = (a: Appearance) => {
-    if (forEveryone) setAsking(a);
-    else user.set(a);
-  };
+  const setAsking = setAskingMode;
   const apply = () => {
     if (!asking) return;
     setAgencyTheme({ ...saved.agency.theme, appearance: asking });
@@ -79,7 +120,7 @@ export function ModeSwitchHeaderButton() {
 
   return (
     <>
-      {button}
+      {shown ? button : null}
       {asking ? (
         <Modal
           title="Apply to all sub-accounts?"
@@ -165,6 +206,99 @@ function ModeMenu({ value, onPick }: { value: Appearance; onPick: (a: Appearance
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Theme's Color mode accordion (white-label-ideal-tab); agency-company-page falls back to the Theme section. */
+const COLOR_MODE_ANCHOR = "wl-mode";
+
+/**
+ * The avatar menu's Appearance row (Dec 23, 2026; proto modeSwitchPlace
+ * "avatar" or "both"). The label on the left, Light, Dark, and System on the
+ * right, sharing the top bar's pick so the two always agree.
+ *
+ * The label is a way in for agency users only: it opens Company setup ›
+ * White label at Color mode, through openCompany without `direct`, so an
+ * agency admin inside a sub-account is asked to switch to the agency first.
+ * For plain sub-account users (layout role "user") the label is plain text.
+ */
+export function AppearanceMenuRow({ onClose }: { onClose: () => void }) {
+  const { openCompany } = useBranding();
+  const { shown, current, pick, forEveryone } = useModeSwitch("avatar");
+  /*
+   * An agency user, wherever they are standing (the rail lets them into any
+   * sub-account); not a plain sub-account user, who has no agency to go to.
+   * The same test "Log in as" uses.
+   */
+  const isAgency = useImpersonation().canLogInAs;
+  if (!shown) return null;
+
+  const label = (
+    <>
+      <SunMoon size={16} aria-hidden="true" className="shrink-0 text-pg-muted" />
+      <span className="min-w-0 truncate">Appearance</span>
+    </>
+  );
+
+  return (
+    <div
+      className={cn(
+        "flex w-full items-center gap-[8px] py-[5px] pr-[10px] pl-[14px] text-[13.5px] leading-[18px] text-pg-text",
+        isAgency && "has-[[data-appearance-label]:hover]:bg-pg has-[[data-appearance-label]:hover]:text-pg-heading",
+      )}
+    >
+      {isAgency ? (
+        <button
+          type="button"
+          role="menuitem"
+          data-appearance-label=""
+          title="Open color mode settings"
+          onClick={() => {
+            onClose();
+            openCompany("White label", COLOR_MODE_ANCHOR);
+          }}
+          className="motion-tap flex min-w-0 flex-1 items-center gap-[10px] self-stretch text-left"
+        >
+          {label}
+        </button>
+      ) : (
+        <span className="flex min-w-0 flex-1 cursor-default items-center gap-[10px]">{label}</span>
+      )}
+      <span
+        role="radiogroup"
+        aria-label="Color mode"
+        className="flex shrink-0 items-center gap-[2px] rounded-full bg-pg p-[2px] shadow-[inset_0_0_0_1px_var(--pg-border)]"
+      >
+        {APPEARANCES.map((a) => {
+          const I = ICONS[a];
+          const on = a === current;
+          return (
+            <button
+              key={a}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={APPEARANCE_LABELS[a]}
+              title={APPEARANCE_LABELS[a]}
+              onClick={(e) => {
+                e.stopPropagation();
+                pick(a);
+                // The confirm lives with the top bar; let it have the page.
+                if (forEveryone) onClose();
+              }}
+              className={cn(
+                "motion-tap grid size-[24px] place-items-center rounded-full",
+                on
+                  ? "bg-pg-surface text-pg-heading shadow-[0_1px_2px_0_rgba(16,24,40,0.12),inset_0_0_0_1px_var(--pg-border)]"
+                  : "text-pg-muted hover:text-pg-heading",
+              )}
+            >
+              <I size={14} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </span>
+    </div>
   );
 }
 

@@ -4,13 +4,20 @@ import * as React from "react";
 import { useNavLayout } from "@/components/nav/nav-layout-provider";
 import { labelForProduct } from "@/components/nav/grouping";
 import { announce } from "@/lib/a11y";
+import { useTheme } from "@/components/theme/theme-provider";
 import {
+  accountResults,
   flattenGroups,
   searchResults,
   targetOf,
   type SearchGroup,
   type SearchResult,
 } from "./search-data";
+
+export interface AccountSwitch {
+  accounts: readonly { id: string; name: string; meta?: string }[];
+  onSwitch: (id: string) => void;
+}
 
 interface UseSearch {
   query: string;
@@ -39,7 +46,10 @@ export function useSearch(
    * without one; every surface in the shell passes it.
    */
   onNavigate?: (id: string) => void,
+  /** Sub-accounts ⌘K can switch to (Dec 23, 2026). */
+  accountSwitch?: AccountSwitch,
 ): UseSearch {
+  const subAccountsOn = useTheme().effective.cmdkSubAccounts;
   const [query, setQueryRaw] = React.useState("");
   const [activeIndex, setActiveIndex] = React.useState(0);
   // Whether the query has been edited since open — gates the announcement.
@@ -63,10 +73,15 @@ export function useSearch(
     (id: string, fallback: string) => labelForProduct(state, id) || fallback,
     [state],
   );
-  const groups = React.useMemo(
-    () => searchResults(query, enabled, labelFor),
-    [query, enabled, labelFor],
-  );
+  const groups = React.useMemo(() => {
+    const base = searchResults(query, enabled, labelFor);
+    const acct =
+      subAccountsOn && accountSwitch
+        ? accountResults(query, accountSwitch.accounts)
+        : null;
+    // On top: a name typed into search is most often the account itself.
+    return acct ? [acct, ...base] : base;
+  }, [query, enabled, labelFor, subAccountsOn, accountSwitch]);
   const flat = React.useMemo(() => flattenGroups(groups), [groups]);
 
   // Typing re-ranks, so the highlight goes back to the top hit.
@@ -100,11 +115,16 @@ export function useSearch(
    */
   const pick = React.useCallback(
     (r: SearchResult) => {
+      if (r.kind === "account") {
+        accountSwitch?.onSwitch(r.id.slice("acct:".length));
+        onClose();
+        return;
+      }
       const target = targetOf(r, enabled);
       if (target) onNavigate?.(target);
       onClose();
     },
-    [enabled, onNavigate, onClose],
+    [enabled, onNavigate, onClose, accountSwitch],
   );
 
   const onKeyDown = React.useCallback(

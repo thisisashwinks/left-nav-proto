@@ -115,6 +115,9 @@ function WhiteLabelIdealBody({
    * menu that scrolls to each one (proto wlSections, wlNav).
    */
   const wlProto = useBrandingOptional()?.proto;
+  // The separate Color mode / Appearance accordion (Dec 23, 2026), drawn by the branding section.
+  const modeShown = (wlProto?.themeMode ?? true) && (wlProto?.themeModeLayout ?? "separate") === "separate";
+  const modeTitle = (wlProto?.modeLabel ?? "color-mode") === "appearance" ? "Appearance" : "Color mode";
   const sectionsMode = wlProto?.wlSections ?? "open";
   const collapse = sectionsMode === "fold";
   const acc = sectionsMode === "accordion";
@@ -431,10 +434,12 @@ function WhiteLabelIdealBody({
             <AccordionSection
               key={`${part}-acc`}
               id={`wl-${part}`}
-              title={part === "theme" ? (compact ? "Themes" : grouped ? "Theming" : "Theme") : "Advanced"}
-              {...(grouped ? { titleExtra: newNavMark } : {})}
+              title={part === "mode" ? modeTitle : part === "theme" ? (compact ? "Themes" : grouped ? "Theming" : "Theme") : "Advanced"}
+              {...(grouped && part !== "mode" ? { titleExtra: newNavMark } : {})}
               sub={
-                (part === "theme"
+                part === "mode"
+                  ? "Light, dark, or system. Just for you; other admins keep their own."
+                  : (part === "theme"
                   ? grouped
                     ? "Sidebar colors for the new navigation, on every sub-account."
                     : "Sidebar colors for every sub-account."
@@ -443,7 +448,7 @@ function WhiteLabelIdealBody({
                     : "Font, gradient, font size, corners, and item colors.") +
                 (grouped && soonNote ? (part === "theme" ? " Platform-wide theming is coming soon." : " Platform-wide options are coming soon.") : "")
               }
-              defaultOpen={part === "theme" || tabs}
+              defaultOpen={part === "theme" || part === "mode" || tabs}
               {...(saveTop && save ? { save } : {})}
             >
               {node(true, saveTop)}
@@ -939,6 +944,7 @@ function WhiteLabelIdealBody({
             ? []
             : [
                 ...(logosTop ? [] : [{ id: "wl-brand", label: "Logos" }]),
+                ...(newNavFull && themeSlot && modeShown ? [{ id: "wl-mode", label: modeTitle }] : []),
                 ...(newNavFull && themeSlot ? [{ id: "wl-theme", label: "Themes" }] : []),
                 ...(!newNavFull
                   ? []
@@ -1674,7 +1680,7 @@ function SaveBar({
 }
 
 type ThemeFrame = (
-  part: "theme" | "advanced",
+  part: "theme" | "advanced" | "mode",
   node: (bare: boolean, hideFooter?: boolean) => React.ReactNode,
   save?: React.ReactNode,
 ) => React.ReactNode;

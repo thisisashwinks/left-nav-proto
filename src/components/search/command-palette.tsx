@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { productById } from "@/components/nav/catalogue";
 import { WithPin } from "@/components/nav/with-pin";
 import { Kbd } from "./kbd";
-import { trapTab, useSearch } from "./use-search";
+import { trapTab, useSearch, type AccountSwitch } from "./use-search";
 
 /**
  * The ⌘K command bar from "Search 3 · Command bar (⌘K)" in left-nav.pen.
@@ -24,7 +24,10 @@ export function CommandPalette({
   onClose,
   onNavigate,
   onAskAi,
+  accountSwitch,
 }: {
+  /** Sub-accounts ⌘K can switch to (Dec 23, 2026). */
+  accountSwitch?: AccountSwitch;
   theme: SurfaceTheme;
   onClose: () => void;
   /** Where a chosen result lands — the nav's own row selection. */
@@ -32,7 +35,7 @@ export function CommandPalette({
   /** Hands the typed query to the Ask AI window — search's escape hatch. */
   onAskAi: (query: string) => void;
 }) {
-  const s = useSearch(onClose, onNavigate);
+  const s = useSearch(onClose, onNavigate, accountSwitch);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
   // Mounted on open, unmounted on close: hand focus back to the opener.
@@ -165,7 +168,7 @@ export function CommandPalette({
                       <>
                         <span className="flex-1" />
                         <span className="shrink-0 text-[12px] leading-[normal] whitespace-nowrap text-sr-muted">
-                          Jump to
+                          {r.kind === "account" ? "Switch to" : "Jump to"}
                         </span>
                         <Kbd>↵</Kbd>
                       </>

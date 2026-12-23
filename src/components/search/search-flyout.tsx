@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { productById } from "@/components/nav/catalogue";
 import { WithPin } from "@/components/nav/with-pin";
 import { Kbd } from "./kbd";
-import { useSearch } from "./use-search";
+import { useSearch, type AccountSwitch } from "./use-search";
 
 /**
  * The in-nav search panel from "Search 4 · Nav flyout panel" in left-nav.pen.
@@ -23,14 +23,17 @@ export function SearchFlyout({
   theme,
   onClose,
   onNavigate,
+  accountSwitch,
 }: {
+  /** Sub-accounts ⌘K can switch to (Dec 23, 2026). */
+  accountSwitch?: AccountSwitch;
   offsetLeft: number;
   theme: SurfaceTheme;
   onClose: () => void;
   /** Where a chosen result lands — the nav's own row selection. */
   onNavigate: (id: string) => void;
 }) {
-  const s = useSearch(onClose, onNavigate);
+  const s = useSearch(onClose, onNavigate, accountSwitch);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const listId = React.useId();
   useReturnFocusOnUnmount();

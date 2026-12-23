@@ -84,6 +84,7 @@ import {
   type CustomLook,
   CUSTOM_LOOKS,
   customLook,
+  lightFromDarkPick,
   type ThemeSet,
 } from "@/design/branding";
 
@@ -1940,8 +1941,8 @@ export function AppearanceRadios({
  */
 export function ThemeModeRow({ value, onChange, disabled }: ThemeFieldProps) {
   const { proto } = useBranding();
-  // Hidden by default (themeModeRow, Dec 22, 2026): the agency doesn't decide light or dark for everyone.
-  if (!(proto.themeMode ?? true) || !(proto.themeModeRow ?? false)) return null;
+  // Only when mode is saved with the theme (themeModeLayout "shared", Dec 23, 2026); "separate" is its own section.
+  if (!(proto.themeMode ?? true) || (proto.themeModeLayout ?? "separate") !== "shared") return null;
   return (
     <div className="flex flex-col gap-[4px]">
       <span className="text-[14px] leading-[20px] font-medium text-pg-text">Color mode</span>
@@ -3618,7 +3619,15 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
       : { bg: customLook(logoMain, "soft").bg, brand: logoMain }
     : null;
   const current: CustomColors = { bg: shown.sidebar, brand: value.brand, ...(layout !== "fields" ? { base: shown.sidebar, soft: shown.sidebar, look: "soft" as const } : {}) };
-  const stash: CustomColors = value.custom ?? fromLogo ?? current;
+  const savedStash: CustomColors = value.custom ?? fromLogo ?? current;
+  // One mode at a time (Dec 23, 2026): custom colors are picked in light or in
+  // dark, and the other mode follows. Viewed in the other mode, the fields
+  // show that mode's colors as painted, so an edit there starts from them and
+  // makes this mode the one picked by hand.
+  const otherMode = !!value.custom && isCustom && (value.custom.authored ?? "light") !== mode;
+  const stash: CustomColors = otherMode
+    ? (() => { const c: CustomColors = { ...savedStash, bg: derived.sidebar.bg, base: derived.sidebar.bg }; delete c.look; delete c.soft; delete c.text; delete c.icon; delete c.accent; return c; })()
+    : savedStash;
   // A logo's color is only a recommendation (Dec 15, 2026): until Custom is
   // picked, the column shows the theme in use, not the logo's colors. The
   // Custom tile still carries the logo color; picking Custom applies it.
@@ -3671,9 +3680,10 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
   // The one color field's label (proto customColorLabel, Dec 14, 2026): "Theme color" by default.
   const mainLabel = { bg: "Background color", brand: "Brand color", theme: "Theme color", base: "Base color" }[proto.customColorLabel ?? "theme"];
   const lookAccent = (c: CustomColors) => (layout !== "fields" && c.look ? looksFor(c)[c.look].accent : null);
-  const build = (c: CustomColors): BrandingTheme => {
+  const build = (c: CustomColors, md: Mode = mode): BrandingTheme => {
     const base = value.fine ?? {};
-    const m: Partial<Record<FineKey, string>> = { ...base[mode], sidebar: c.bg, rail: c.bg, ...(matched ? { topbar: c.bg } : {}) };
+    const sameMode = (value.custom?.authored ?? "light") === md;
+    const m: Partial<Record<FineKey, string>> = { ...(sameMode ? base[md] : {}), sidebar: c.bg, rail: c.bg, ...(matched ? { topbar: c.bg } : {}) };
     // Accent (Dec 14, 2026): set by hand, else the look's, else nudged off the background only if it would vanish.
     const auto = lookAccent(c);
     if (c.accent && accentField) m.accent = c.accent;
@@ -3685,14 +3695,22 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     // Dec 14, 2026: the brand only follows a background edit. Opening Custom
     // (or editing text/icon) keeps the current selected color; a white
     // background used as the brand had turned it red.
-    return { ...value, presetId: null, brand: c.brand ?? value.brand, fine: { ...base, [mode]: m }, extras, custom: c };
+    // The other mode follows (Dec 23, 2026), same hue: picked in light, dark
+    // takes the custom formula (nothing set by hand there); picked in dark,
+    // light takes the dark color's Soft look and its accent becomes the brand.
+    if (md === "dark") {
+      const soft = lightFromDarkPick(c.bg);
+      const light: Partial<Record<FineKey, string>> = { sidebar: soft.bg, rail: soft.bg, ...(matched ? { topbar: soft.bg } : {}), accent: soft.accent };
+      return { ...value, presetId: null, brand: soft.accent, fine: { light, dark: m }, extras, custom: { ...c, authored: "dark" } };
+    }
+    return { ...value, presetId: null, brand: c.brand ?? value.brand, fine: { light: m }, extras, custom: { ...c, authored: "light" } };
   };
   // Picking Custom (Dec 15, 2026): nothing on screen changes until a color is
   // actually changed. Only a stash with edits of its own (sidebar, text, icon,
   // accent, or a logo pick) is built into the theme; an untouched one keeps
   // the theme in use (Default stays Default: same selected row and accent).
-  const stashEdited = !!(stash.bgSet || stash.text || stash.icon || stash.accent || stash.picked);
-  const openCustom = (): BrandingTheme => (stashEdited ? build(stash) : { ...value, presetId: null, custom: stash });
+  const stashEdited = !!(savedStash.bgSet || savedStash.text || savedStash.icon || savedStash.accent || savedStash.picked);
+  const openCustom = (): BrandingTheme => (stashEdited ? build(savedStash, savedStash.authored ?? "light") : { ...value, presetId: null, custom: savedStash });
   const commit = (next: CustomColors) => {
     for (const k of ["text", "icon", "accent"] as const) if (next[k] === undefined) delete next[k];
     onChange(build(next));
@@ -4233,7 +4251,8 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
     const split = column || (reserve && !swatchOnly && !inline);
     // Column headings (Dec 14, 2026, proto themeHeadings): the same height on both sides keeps the rows level.
     const heads = proto.themeHeadings ?? true;
-    const head = (text: string, id: string) => (heads ? <h3 id={id} className="mb-[8px] text-[14px] leading-[20px] font-medium text-pg-heading">{text}</h3> : null);
+    // With the Custom column beside the themes, an empty row keeps both sides level under its heading.
+    const headSpace = heads && split && !inline ? <div aria-hidden="true" className="mb-[8px] h-[20px]" /> : null;
     return (
       <div className="flex flex-col gap-[16px]">
         {/* Side by side only when this block is wide enough (800px; a container query, Dec 15, 2026), else the column drops below the themes. */}
@@ -4243,10 +4262,11 @@ function ThemesWithCustom({ value, onChange, disabled, look }: ThemeFieldProps &
           <div className="flex flex-col">
             {gradientHead ? (
               <div className="mb-[8px] flex min-h-[20px] items-center justify-between gap-[12px]">
-                {heads ? <h3 id={`${uid}-themes`} className="text-[14px] leading-[20px] font-medium text-pg-heading">Themes</h3> : <span />}
+                {/* No "Themes" label (Dec 23, 2026): the section or accordion header already names it. */}
+                <span />
                 <div className="-my-[4px]">{gradientHead}</div>
               </div>
-            ) : head("Themes", `${uid}-themes`)}
+            ) : headSpace}
             {inline ? (
               // 4 columns: the 6 themes fill the first 3, Custom heads the 4th. Wider by default:
               // 1.2x stacked, 1.6x side by side (20% narrower than before, Dec 17, 2026).

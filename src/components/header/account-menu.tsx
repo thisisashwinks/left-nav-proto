@@ -35,6 +35,7 @@ import { BADGE_TONE } from "@/components/flyout/types";
 import { useNavTourRestart } from "@/components/nav/nav-tour";
 import { NavTourFlowRows } from "@/components/nav/nav-tour-menu";
 import { useCustomizeEntry } from "@/components/branding/branding-entry";
+import { AppearanceMenuRow } from "@/components/branding/mode-switch";
 import type { FlyoutBadge } from "@/components/flyout/types";
 
 const WIDTH = 268;
@@ -373,6 +374,9 @@ export function AccountMenu({
           }}
         />
       ) : null}
+
+      {/* Light, dark, and system, when proto modeSwitchPlace puts the switch here (Dec 23, 2026). */}
+      <AppearanceMenuRow onClose={onClose} />
 
       {tourRow ? (
         <Row

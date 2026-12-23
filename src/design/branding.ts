@@ -71,6 +71,8 @@ export interface SurfaceChoice {
 }
 
 /** Color mode (Nov 19). "system" follows the device. */
+export type ThemeModeLayout = "separate" | "shared" | "off";
+
 export type Appearance = "light" | "dark" | "system";
 export const APPEARANCES: readonly Appearance[] = ["light", "dark", "system"];
 export const APPEARANCE_LABELS: Record<Appearance, string> = {
@@ -137,6 +139,18 @@ export interface CustomColors {
   accent?: string;
   /** A color was picked here (or came from the logo): only then are Soft and Bold offered. */
   picked?: boolean;
+  /**
+   * The mode these colors were picked in (Dec 23, 2026); unset = light. One
+   * mode is set by hand, the other follows: picked in light, dark mode takes
+   * the custom formula (CUSTOM_DARK_TUNE); picked in dark, light mode takes
+   * the Soft look of the dark color, as pale as the standard themes.
+   */
+  authored?: Mode;
+}
+
+/** Light mode colors for a custom color picked in dark mode (Dec 23, 2026): its Soft look. */
+export function lightFromDarkPick(dark: string): { bg: string; accent: string } {
+  return customLook(dark, "soft");
 }
 
 /** The looks a custom color offers. Light only for now; "deep" joins with dark mode. */
@@ -1398,8 +1412,26 @@ export interface BrandingProto {
   modeSwitchStyle?: "toggle" | "menu";
   /** What the agency's top bar switch changes: the agency user's own view ("me", default), or the agency's mode for everyone, after a confirm. */
   agencyModeSwitch?: "me" | "everyone";
-  /** The Color mode row (Light, Dark, System) above the theme grid in Themes (Dec 22, 2026). Off by default: the agency doesn't pick everyone's mode, users do from the top bar. Needs themeMode. */
-  themeModeRow?: boolean;
+  /**
+   * Where the light/dark switch sits (Dec 23, 2026): the top bar ("topbar", default),
+   * an Appearance row in the avatar menu ("avatar"; the top bar button is hidden), or
+   * "both". modeSwitchIn still says which accounts get it; needs themeMode.
+   */
+  modeSwitchPlace?: "topbar" | "avatar" | "both";
+  /**
+   * Color mode (Light, Dark, System) in the agency's Themes (Dec 23, 2026; agency only, never in
+   * sub-account settings). "separate" (default): its own section with its own save, beside Themes,
+   * so mode and theme are saved apart. "shared": a row above the theme grid, saved with the theme.
+   * "off": no color mode; users pick from the top bar. Needs themeMode.
+   */
+  themeModeLayout?: ThemeModeLayout;
+  /** The separate mode accordion's heading (Dec 23, 2026): "Color mode" (default) or "Appearance". */
+  modeLabel?: "color-mode" | "appearance";
+  /**
+   * The separate mode accordion's footer (Dec 23, 2026): "footer" (default), Cancel and Save, a pick
+   * previews until saved and leaving unsaved asks; "auto", no footer, a pick saves at once, no prompt.
+   */
+  modeSave?: "footer" | "auto";
   /** The Appearance card (Light, Dark, System) in the sub-account's Business profile (Dec 21, 2026). Off by default: the card does not render. Needs themeMode. */
   profileAppearance?: boolean;
   /** Where the primary color reaches (Dec 10, 2026): canvas buttons and selected states too ("app", default), or the chrome only. */
@@ -1611,7 +1643,10 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   modeSwitchIn: "both",
   modeSwitchStyle: "menu",
   agencyModeSwitch: "me",
-  themeModeRow: false,
+  modeSwitchPlace: "topbar",
+  themeModeLayout: "separate",
+  modeLabel: "color-mode",
+  modeSave: "footer",
   profileAppearance: false,
   fontScope: "chrome",
   saveTarget: "agency",
@@ -1933,8 +1968,12 @@ export function deriveChrome(
   const custom = !!tune && !theme.presetId && !isDefaultTheme(theme);
   const fromFormula = custom && formulaActive(tune);
   const customPick = theme.custom?.bg ?? theme.fine?.light?.sidebar ?? theme.brand;
+  // Dec 23, 2026: the dark color keeps the hue and strength of the color that
+  // was picked (custom.base), not the pale light sidebar made from it, so a
+  // yellow reads as a dark yellow and not as near-black.
+  const picked = theme.custom?.base && isHex(theme.custom.base) && (theme.custom.authored ?? "light") === "light" ? theme.custom.base : undefined;
   const bgOf = (k: ChromeSurface) =>
-    fromFormula ? darkFromCustom(isHex(theme.fine?.light?.[k]) ? theme.fine!.light![k]! : customPick, tune) : surfaceBg(choiceFor(theme, k), theme.brand, mode, opts.darkStrength);
+    fromFormula ? darkFromCustom(picked ?? (isHex(theme.fine?.light?.[k]) ? theme.fine!.light![k]! : customPick), tune) : surfaceBg(choiceFor(theme, k), theme.brand, mode, opts.darkStrength);
 
   let sidebarBg: string, topbarBg: string, railBg: string;
   if (theme.together) {
@@ -1958,10 +1997,11 @@ export function deriveChrome(
   // hover, or selected color is derived from it, so those follow the new ground.
   // Then the dark values (Dec 21, 2026): every color together ("all"), or each
   // theme and custom color family on its own ("each").
+  // A custom color picked by hand in dark mode (Dec 23, 2026) is painted as picked.
   if (tune) {
-    sidebarBg = tuneDarkSurface(sidebarBg, tune, theme.presetId, custom);
-    railBg = tuneDarkSurface(railBg, tune, theme.presetId, custom);
-    topbarBg = tuneDarkSurface(topbarBg, tune, theme.presetId, custom);
+    if (!(custom && pick("sidebar"))) sidebarBg = tuneDarkSurface(sidebarBg, tune, theme.presetId, custom);
+    if (!(custom && (pick("rail") ?? pick("sidebar")))) railBg = tuneDarkSurface(railBg, tune, theme.presetId, custom);
+    if (!(custom && (pick("topbar") ?? (theme.together ? pick("sidebar") : undefined)))) topbarBg = tuneDarkSurface(topbarBg, tune, theme.presetId, custom);
   }
 
   // Dec 8, 2026: the top bar keeps the platform's color unless proto topbarFixed is off.

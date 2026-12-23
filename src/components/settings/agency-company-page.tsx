@@ -146,7 +146,11 @@ function scrollToAnchor(anchorId: string) {
   scrollToSection(
     () =>
       (anchorId === "branding-theme-section" ? document.getElementById("wl-theme") : null) ??
-      document.getElementById(anchorId),
+      document.getElementById(anchorId) ??
+      // The avatar menu's Appearance (Dec 23, 2026): Color mode, else the Theme section.
+      (anchorId === "wl-mode"
+        ? (document.getElementById("wl-theme") ?? document.getElementById("branding-theme-section"))
+        : null),
     "wl-open-section",
   );
 }

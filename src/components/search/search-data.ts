@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  Building2,
   Calendar,
   ChartLine,
   CreditCard,
@@ -29,7 +30,7 @@ import type { CatalogueChild, CatalogueEntry } from "@/components/nav/catalogue-
  *   record   a specific thing    ("Results")
  *   action   something to do     ("Actions")
  */
-export type SearchResultKind = "product" | "record" | "action";
+export type SearchResultKind = "product" | "record" | "action" | "account";
 
 export interface SearchResult {
   id: string;
@@ -63,7 +64,37 @@ const GROUP_LABELS: Record<SearchResultKind, string> = {
   product: "Navigate to",
   record: "Results",
   action: "Actions",
+  // ⌘K sub-account switching (Dec 23, 2026). See accountResults.
+  account: "Switch to sub-account",
 };
+
+/**
+ * Sub-accounts whose name matches, as ⌘K results (Dec 23, 2026, rail
+ * discoverability call): the rail was easy to miss, so search, the one
+ * entry everybody uses, also switches accounts. Ids are `acct:<id>`; the
+ * palette hands them to the session rather than the nav. Ashwin, Dec 23.
+ */
+export const ACCOUNT_HIT_CAP = 5;
+export function accountResults(
+  query: string,
+  accounts: readonly { id: string; name: string; meta?: string }[],
+): SearchGroup | null {
+  const q = query.trim().toLowerCase();
+  if (!q) return null;
+  const results: SearchResult[] = accounts
+    .filter((a) => a.name.toLowerCase().includes(q))
+    .slice(0, ACCOUNT_HIT_CAP)
+    .map((a) => ({
+      id: `acct:${a.id}`,
+      kind: "account",
+      title: a.name,
+      meta: a.meta ? `Sub-account · ${a.meta}` : "Sub-account",
+      icon: Building2,
+    }));
+  return results.length
+    ? { id: "account", label: GROUP_LABELS.account, results }
+    : null;
+}
 
 /**
  * Stand-in index. Broad enough that the demo query from the design ("ema")

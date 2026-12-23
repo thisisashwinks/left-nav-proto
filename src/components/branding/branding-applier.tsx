@@ -724,7 +724,9 @@ export function BrandingApplier(): null {
   // Color mode in Themes (Dec 10, 2026) takes the canvas with it: light stays white, dark goes dark.
   // A user's own choice takes the canvas too, even on the platform's default theme.
   const userChoice = useUserMode().choice;
-  useAppModeReach(userChoice || (chrome && (proto.modeScope === "app" || (proto.themeMode ?? true))) ? mode : null);
+  // An unsaved pick in the Color mode section previews the whole page, the default theme included (Dec 23, 2026).
+  const previewing = useBranding().previewMode;
+  useAppModeReach(previewing || userChoice || (chrome && (proto.modeScope === "app" || (proto.themeMode ?? true))) ? mode : null);
 
   useTabTitle(assets.tabTitle?.trim() || undefined);
   useFavicon(assets.favicon || undefined);

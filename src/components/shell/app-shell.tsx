@@ -1012,6 +1012,19 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
    * one account rather than one holding the agency's whole book.
    */
   const accounts = useAccounts({ scopeToMember: layout.role === "user" });
+  /*
+   * Sub-accounts ⌘K can switch to (Dec 23, 2026). At sub-account scope the
+   * one you are in is left out; at agency scope every one shows.
+   */
+  const searchAccounts = React.useMemo(
+    () => ({
+      accounts: accounts.accounts.filter(
+        (a) => accounts.scope === "agency" || a.id !== accounts.current.id,
+      ),
+      onSwitch: accounts.switchTo,
+    }),
+    [accounts.accounts, accounts.scope, accounts.current.id, accounts.switchTo],
+  );
   /** Which step of Create sub-account the Accounts page is on, if any. */
   const [createFlow, setCreateFlow] = React.useState<CreateFlow | null>(null);
   /** Which create dialog is open, over whatever page is showing. */
@@ -5501,6 +5514,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
       {searchOpen ? (
         searchMode === "spotlight" ? (
           <CommandPalette
+            accountSwitch={searchAccounts}
             theme={searchTheme}
             onClose={() => setSearchOpen(false)}
             onNavigate={(id) => selectNavRow(id, { open: true })}
@@ -5513,6 +5527,7 @@ function AppShellInner({ children }: { children?: React.ReactNode }) {
           />
         ) : (
           <SearchFlyout
+            accountSwitch={searchAccounts}
             offsetLeft={leftOffset}
             theme={searchTheme}
             onClose={() => setSearchOpen(false)}

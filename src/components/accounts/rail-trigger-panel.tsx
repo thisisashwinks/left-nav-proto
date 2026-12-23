@@ -14,12 +14,18 @@ import { Check, ChevronDown, Copy, Minus, RotateCcw, SlidersHorizontal } from "l
 import { useTheme } from "@/components/theme/theme-provider";
 import {
   DEFAULT_THEME,
+  RAIL_DASH_FADES,
+  RAIL_DASH_TRIGGERS,
+  RAIL_DASH_TRIGGER_LABELS,
+  RAIL_DASH_FADE_LABELS,
   RAIL_HOVER_CUES,
   RAIL_HOVER_CUE_LABELS,
   RAIL_HOVER_ZONES,
   RAIL_HOVER_ZONE_LABELS,
   RAIL_OPEN_ONS,
   RAIL_OPEN_ON_LABELS,
+  type RailDashFade,
+  type RailDashTrigger,
   type RailHoverCue,
   type RailHoverZone,
   type RailOpenOn,
@@ -86,9 +92,48 @@ function Seg<T extends string>({
   );
 }
 
+function Tick({
+  label,
+  hint,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label className={cn("flex items-start gap-[10px]", disabled && "opacity-50")}>
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-[2px] size-[16px] shrink-0 accent-[#155eef]"
+      />
+      <span className="flex flex-col">
+        <span className="text-[14px] leading-[20px] font-medium">{label}</span>
+        <span className="text-[13px] leading-[18px] text-[#667085]">{hint}</span>
+      </span>
+    </label>
+  );
+}
+
+const onOff = (v: boolean) => (v ? "On" : "Off");
+
 export function RailTriggerPanel() {
   const state = useTheme();
   const { setRailOpenOn, setRailHoverDelayMs, setRailHoverRest, setRailHoverZone, setRailHoverCue } = state;
+  const { setRailActiveClickOpens, setRailDashSearch, setCmdkSubAccounts } = state;
+  const activeClick = state.railActiveClickOpens;
+  const dashSearch = state.railDashSearch;
+  const dashFade = state.railDashFade;
+  const { setRailDashFade, setRailDashTrigger } = state;
+  const dashTrigger = state.railDashTrigger;
+  const cmdk = state.cmdkSubAccounts;
   const [min, setMin] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
 
@@ -111,6 +156,13 @@ export function RailTriggerPanel() {
     if (z && (RAIL_HOVER_ZONES as readonly string[]).includes(z)) setRailHoverZone(z as RailHoverZone);
     const c = q.get("cue");
     if (c && (RAIL_HOVER_CUES as readonly string[]).includes(c)) setRailHoverCue(c as RailHoverCue);
+    if (q.has("active")) setRailActiveClickOpens(q.get("active") === "1");
+    if (q.has("dash")) setRailDashSearch(q.get("dash") === "1");
+    const dt = q.get("dashon");
+    if (dt && (RAIL_DASH_TRIGGERS as readonly string[]).includes(dt)) setRailDashTrigger(dt as RailDashTrigger);
+    const f = q.get("fade");
+    if (f && (RAIL_DASH_FADES as readonly string[]).includes(f)) setRailDashFade(f as RailDashFade);
+    if (q.has("cmdk")) setCmdkSubAccounts(q.get("cmdk") === "1");
     // Once, on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -121,12 +173,37 @@ export function RailTriggerPanel() {
     setRailHoverRest(START.railHoverRest);
     setRailHoverZone(START.railHoverZone);
     setRailHoverCue(START.railHoverCue);
+    setRailActiveClickOpens(START.railActiveClickOpens);
+    setRailDashSearch(START.railDashSearch);
+    setRailDashFade(START.railDashFade);
+    setRailDashTrigger(START.railDashTrigger);
+    setCmdkSubAccounts(START.cmdkSubAccounts);
   };
 
   const copy = async () => {
-    const q = new URLSearchParams({ open: openOn, delay: String(delay), rest: rest ? "1" : "0", zone, cue });
+    const q = new URLSearchParams({
+      open: openOn,
+      delay: String(delay),
+      rest: rest ? "1" : "0",
+      zone,
+      cue,
+      active: activeClick ? "1" : "0",
+      dash: dashSearch ? "1" : "0",
+      fade: dashFade,
+      dashon: dashTrigger,
+      cmdk: cmdk ? "1" : "0",
+    });
     const lines = [
       "Sub-account rail: my pick",
+      `• Active account click opens the rail: ${onOff(activeClick)}`,
+      `• Dash turns into search on hover: ${onOff(dashSearch)}`,
+      ...(dashSearch
+        ? [
+            `• Search icon shows on hover of: ${RAIL_DASH_TRIGGER_LABELS[dashTrigger]}`,
+            `• Sidebar Search fades: ${RAIL_DASH_FADE_LABELS[dashFade]}`,
+          ]
+        : []),
+      `• ⌘K lists sub-accounts: ${onOff(cmdk)}`,
       `• Opens on: ${RAIL_OPEN_ON_LABELS[openOn]}`,
       `• Hover cue: ${RAIL_HOVER_CUE_LABELS[cue]}`,
       ...(hover
@@ -162,12 +239,12 @@ export function RailTriggerPanel() {
     <section
       data-rail-trigger-panel=""
       aria-label="Prototype controls"
-      className="fixed right-[24px] bottom-[20px] z-[9500] flex w-[400px] flex-col overflow-hidden rounded-[12px] bg-white text-[#101828] shadow-[0_20px_24px_-4px_rgba(16,24,40,0.12),0_8px_8px_-4px_rgba(16,24,40,0.04),0_0_0_1px_#e4e7ec]"
+      className="fixed right-[24px] bottom-[20px] z-[9500] flex max-h-[calc(100dvh-40px)] w-[400px] flex-col overflow-hidden rounded-[12px] bg-white text-[#101828] shadow-[0_20px_24px_-4px_rgba(16,24,40,0.12),0_8px_8px_-4px_rgba(16,24,40,0.04),0_0_0_1px_#e4e7ec]"
     >
       <header className="flex items-center gap-[6px] border-b border-[#e4e7ec] px-[16px] pt-[12px] pb-[10px]">
         <div className="min-w-0 flex-1">
           <h2 className="text-[16px] leading-[22px] font-semibold">Prototype controls</h2>
-          <p className="text-[13px] leading-[18px] text-[#667085]">How the sub-account rail opens</p>
+          <p className="text-[13px] leading-[18px] text-[#667085]">How people find and open the sub-account rail</p>
         </div>
         <button
           type="button"
@@ -188,7 +265,46 @@ export function RailTriggerPanel() {
         </button>
       </header>
 
-      <div className="flex flex-col gap-[16px] p-[16px]">
+      <div className="flex min-h-0 flex-1 flex-col gap-[16px] overflow-y-auto p-[16px]">
+        {/* Rail discoverability call (Dec 23, 2026). All on by default. */}
+        <Tick
+          label="Active account click opens the rail"
+          hint="Click the account you're in to open the rail. Leaving it closes it."
+          checked={activeClick}
+          onChange={setRailActiveClickOpens}
+        />
+        <Tick
+          label="Dash turns into search on hover"
+          hint="The dash under the agency shows a search icon. Click it to open the rail with search focused."
+          checked={dashSearch}
+          onChange={setRailDashSearch}
+        />
+        <div className="flex flex-col gap-[12px] pl-[26px]">
+          <Seg
+            label="Search icon shows on hover of"
+            options={RAIL_DASH_TRIGGERS}
+            value={dashTrigger}
+            onChange={setRailDashTrigger}
+            format={(v) => RAIL_DASH_TRIGGER_LABELS[v]}
+            disabled={!dashSearch}
+          />
+          <Seg
+            label="Sidebar Search fades"
+            options={RAIL_DASH_FADES}
+            value={dashFade}
+            onChange={setRailDashFade}
+            format={(v) => RAIL_DASH_FADE_LABELS[v]}
+            disabled={!dashSearch}
+          />
+        </div>
+        <Tick
+          label="⌘K lists sub-accounts"
+          hint="Type a name in search to switch to that sub-account, at agency or sub-account level."
+          checked={cmdk}
+          onChange={setCmdkSubAccounts}
+        />
+        <div className="h-px shrink-0 bg-[#e4e7ec]" />
+
         <div className="flex flex-col gap-[6px]">
           <Seg
             label="Opens on"
@@ -253,21 +369,13 @@ export function RailTriggerPanel() {
           </div>
         </div>
 
-        <label className={cn("flex items-start gap-[10px]", !hover && "opacity-50")}>
-          <input
-            type="checkbox"
-            checked={rest}
-            disabled={!hover}
-            onChange={(e) => setRailHoverRest(e.target.checked)}
-            className="mt-[2px] size-[16px] accent-[#155eef]"
-          />
-          <span className="flex flex-col">
-            <span className="text-[14px] leading-[20px] font-medium">Pointer must rest</span>
-            <span className="text-[13px] leading-[18px] text-[#667085]">
-              The delay starts over whenever the pointer moves, so passing across the rail never opens it.
-            </span>
-          </span>
-        </label>
+        <Tick
+          label="Pointer must rest"
+          hint="The delay starts over whenever the pointer moves, so passing across the rail never opens it."
+          checked={rest}
+          onChange={setRailHoverRest}
+          disabled={!hover}
+        />
 
         <Seg
           label="What opens it"

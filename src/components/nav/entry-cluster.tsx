@@ -1553,6 +1553,8 @@ export function EntryPill({
         {edit ? <EditNavButton {...edit} /> : null}
         <button
           type="button"
+          // Faded while the rail's dash shows search (Dec 23, 2026). See motion.css.
+          data-nav-search-field=""
           title="Search"
           onClick={onSearch}
           className={cn(
@@ -1573,12 +1575,14 @@ export function EntryPill({
           <Search
             size={16}
             aria-hidden="true"
+            data-nav-search-fade=""
             className={cn(
               "shrink-0",
               header ? "text-hdr-fg-muted" : "text-nav-fg-subtle",
             )}
           />
           <span
+            data-nav-search-fade=""
             className={cn(
               "min-w-0 flex-1 truncate text-left text-[13px] leading-[normal]",
               header ? "text-hdr-fg-muted" : "text-nav-fg-subtle",

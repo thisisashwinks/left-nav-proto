@@ -18,6 +18,7 @@ import {
 } from "@/design/branding";
 import { useModeFor } from "@/components/branding/branding-applier";
 import * as React from "react";
+import { OVERLAY_SCROLLBAR_MUTE } from "@/components/shell/global-overlay-scrollbar";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -480,6 +481,59 @@ function RailRule({ align, nudge }: { align: RailRuleAlign; nudge: number }) {
         data-rail-rule=""
         className="h-px w-full rounded-full bg-[var(--hr-gray-300)]"
       />
+    </div>
+  );
+}
+
+/**
+ * The shut rail's dash, turning into a search icon on hover (Dec 23, 2026,
+ * rail discoverability call). The dash is where the rail's search field sits
+ * once open, so the icon says what is there. While it shows, the sidebar's
+ * own Search field goes to opacity 0 (`data-rail-dash-hover` on <html>, see
+ * motion.css) so 2 search icons never compete. Same icon size (15) and
+ * colour (nav-fg-subtle) as the open rail's field (Dec 23, later). Clicking it
+ * opens the rail with the field focused (AccountRail's pointer-down).
+ * Ashwin, Dec 23.
+ */
+/** Whether the pointer is on the shut rail, for the dash's `rail` trigger. */
+const RailPointerContext = React.createContext(false);
+
+function DashSearch({ align, nudge }: { align: RailRuleAlign; nudge: number }) {
+  const [dashHover, setHover] = React.useState(false);
+  const { railDashFade: fade, railDashTrigger } = useTheme().effective;
+  const onRail = React.useContext(RailPointerContext);
+  // Dec 23, 2026: anywhere on the rail by default, or the dash alone.
+  const hover = railDashTrigger === "rail" ? onRail || dashHover : dashHover;
+  React.useEffect(() => {
+    const root = document.documentElement;
+    if (hover) root.setAttribute("data-rail-dash-hover", fade);
+    else root.removeAttribute("data-rail-dash-hover");
+    return () => root.removeAttribute("data-rail-dash-hover");
+  }, [hover, fade]);
+  return (
+    <div
+      className="relative w-full"
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+    >
+      <div
+        className="transition-opacity duration-150"
+        style={{ opacity: hover ? 0 : 1 }}
+      >
+        <RailRule align={align} nudge={nudge} />
+      </div>
+      <button
+        type="button"
+        data-rail-dash-search=""
+        aria-label="Find or create an account"
+        tabIndex={-1}
+        className={cn(
+          "absolute inset-x-0 top-0 mx-auto flex size-[32px] items-center justify-center rounded-[8px] text-nav-fg-subtle transition-[opacity,transform] duration-150",
+          hover ? "scale-100 opacity-100" : "pointer-events-none scale-75 opacity-0",
+        )}
+      >
+        <Search size={15} aria-hidden="true" />
+      </button>
     </div>
   );
 }
@@ -970,6 +1024,8 @@ function RailTools({
    * ROW is here" rather than "here is a search box". See
    * RAIL_SEARCH_GLYPHS. Ashwin, Oct 16.
    */
+  // Dec 23, 2026: the dash turns into a search icon on hover. See DashSearch.
+  const dashSearch = useTheme().effective.railDashSearch;
   const ShutGlyph =
     searchGlyph === "scan"
       ? ScanSearch
@@ -1005,7 +1061,11 @@ function RailTools({
         `ruleAlign` can pin it to the canvas's top edge or the Launchpad
         card's middle instead of centring it. See RailRule.
       */
-      <RailRule align={ruleAlign ?? "slot"} nudge={ruleNudge ?? 0} />
+      dashSearch ? (
+        <DashSearch align={ruleAlign ?? "slot"} nudge={ruleNudge ?? 0} />
+      ) : (
+        <RailRule align={ruleAlign ?? "slot"} nudge={ruleNudge ?? 0} />
+      )
     ) : (
       <RailTooltip label="Find or create an account">
         <button
@@ -1807,7 +1867,22 @@ export function AccountRail({
     },
     [onExpandedChange, locked, expandDelay],
   );
-  // Click only: a click outside the rail or Esc closes it (Dec 21, 2026).
+  /*
+   * No scrollbar while the rail closes (Dec 23, 2026). The overlay thumb
+   * (GlobalOverlayScrollbar) is placed once at the open rail's right edge and
+   * fades after ~1.2s, so the shut sidebar looked like it had a scrollbar.
+   * The close clears it and keeps it from waking until the close is done.
+   * Ashwin, Dec 23.
+   */
+  const wasExpanded = React.useRef(expanded);
+  React.useEffect(() => {
+    const was = wasExpanded.current;
+    wasExpanded.current = expanded;
+    if (was && !expanded) {
+      window.dispatchEvent(new CustomEvent(OVERLAY_SCROLLBAR_MUTE, { detail: 1000 }));
+    }
+  }, [expanded]);
+
   React.useEffect(() => {
     if (!clickOnly || !expanded) return;
     const onDown = (e: PointerEvent) => {
@@ -3527,6 +3602,7 @@ export function AccountRail({
         />
       ) : null}
 
+      <RailPointerContext.Provider value={railPointerIn && !expanded && !locked}>
       <nav
         data-nav-theme={theme}
         aria-label="Accounts"
@@ -3595,7 +3671,31 @@ export function AccountRail({
             clearTimeout(hoverTimer.current);
             hoverTimer.current = null;
           }
-          const onControl = (e.target as Element).closest(
+          const hit = e.target as Element;
+          /*
+           * Dec 23, 2026 (rail discoverability call): the active account's
+           * tile and the dash's search icon both open the rail. The active
+           * tile has nothing else to do (you are already there); the search
+           * icon also focuses the field. Leaving closes it as a hover would.
+           */
+          const activeTile =
+            triggerTheme.railActiveClickOpens &&
+            hit.closest('button[aria-current="true"]');
+          const dashSearch = hit.closest("[data-rail-dash-search]");
+          if ((activeTile || dashSearch) && !locked) {
+            onExpandedChange(true);
+            if (dashSearch) {
+              window.setTimeout(() => {
+                document
+                  .querySelector<HTMLInputElement>(
+                    '[data-account-rail] input[type="search"]',
+                  )
+                  ?.focus();
+              }, 80);
+            }
+            return;
+          }
+          const onControl = hit.closest(
             'button, a, input, [role="button"]',
           );
           if (onControl) {
@@ -5835,6 +5935,7 @@ export function AccountRail({
           />
         ) : null}
       </nav>
+      </RailPointerContext.Provider>
 
       {/*
         The run itself, over the strip that chose its targets.

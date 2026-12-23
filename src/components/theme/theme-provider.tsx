@@ -136,6 +136,8 @@ import type {
   RailHoverDelay,
   RailOpenOn,
   RailHoverCue,
+  RailDashFade,
+  RailDashTrigger,
   ManageAgencyRow,
   AgencyBarDismissal,
   RailToolsCta,
@@ -297,6 +299,11 @@ export type AccountTheme = Partial<
     | "railHoverDelayMs"
     | "railHoverRest"
     | "railHoverCue"
+    | "railActiveClickOpens"
+    | "railDashSearch"
+    | "railDashFade"
+    | "railDashTrigger"
+    | "cmdkSubAccounts"
     | "flyoutTrigger"
     | "l3Disclosure"
     | "l2ClickAction"
@@ -429,6 +436,11 @@ interface ThemeContextValue extends ThemeState {
   setRailHoverDelayMs: (v: number | null) => void;
   setRailHoverRest: (v: boolean) => void;
   setRailHoverCue: (v: RailHoverCue) => void;
+  setRailActiveClickOpens: (v: boolean) => void;
+  setRailDashSearch: (v: boolean) => void;
+  setRailDashFade: (v: RailDashFade) => void;
+  setRailDashTrigger: (v: RailDashTrigger) => void;
+  setCmdkSubAccounts: (v: boolean) => void;
   setRailCollapsedSearch: (on: boolean) => void;
   setCreateAccountShut: (on: boolean) => void;
   setRailPinMotion: (v: RailPinMotion) => void;
@@ -1025,6 +1037,16 @@ export function ThemeProvider({
         setState((s) => ({ ...s, railHoverRest })),
       setRailHoverCue: (railHoverCue) =>
         setState((s) => ({ ...s, railHoverCue })),
+      setRailActiveClickOpens: (railActiveClickOpens) =>
+        setState((s) => ({ ...s, railActiveClickOpens })),
+      setRailDashSearch: (railDashSearch) =>
+        setState((s) => ({ ...s, railDashSearch })),
+      setRailDashFade: (railDashFade) =>
+        setState((s) => ({ ...s, railDashFade })),
+      setRailDashTrigger: (railDashTrigger) =>
+        setState((s) => ({ ...s, railDashTrigger })),
+      setCmdkSubAccounts: (cmdkSubAccounts) =>
+        setState((s) => ({ ...s, cmdkSubAccounts })),
       setRailCollapsedSearch: (railCollapsedSearch) =>
         setState((s) => ({ ...s, railCollapsedSearch })),
       setCreateAccountShut: (createAccountShut) =>
