@@ -28,6 +28,7 @@
  * Pure module: no React, no DOM. `design/` imports nothing back.
  */
 
+import { hexToOklch, oklchToHex } from "./platform-theme";
 import { darkFromCustom, darkPlanes, formulaActive, getDarkTune, tuneDarkSurface, type DarkTune } from "./dark-tune";
 
 /* ---------------------------------------------------------------------- */
@@ -2045,7 +2046,9 @@ export function deriveChrome(
   }
   const gray = opts.grayGradient ?? false;
   // Gray starts a step off white (gray-50), so the white selected row still reads at the top.
-  const g = theme.gradient ? windowGradient(gray ? "#F9FAFB" : sidebarBg, accent, !gray && (opts.accentGradient ?? false), gray) : null;
+  // Dec 23, 2026: in dark the gray look starts from the dark sidebar; the
+  // light gray-50 start had painted a light wash behind white nav text.
+  const g = theme.gradient ? windowGradient(gray && mode === "light" ? "#F9FAFB" : sidebarBg, accent, !gray && (opts.accentGradient ?? false), gray) : null;
   return { mode, accent, rail, sidebar, topbar, issues, gradient: g?.y ?? null, gradientX: g?.x ?? null, ...(gray ? { grayLook: true } : {}) };
 }
 
@@ -2072,6 +2075,10 @@ export function deriveChrome(
  * sidebar brightens only up to L45; a light one stays at L84 or above), so
  * text, hover, and selected keep their contrast.
  */
+/** Dark window gradient (Dec 23, 2026): how far the bottom drops in OKLCH lightness, and the floor. */
+export const DARK_GRADIENT_DROP = 0.08;
+export const DARK_GRADIENT_FLOOR = 0.07;
+
 export function windowGradient(bg: string, accent: string, accentEnd = false, gray = false): { y: string; x: string } {
   /*
    * Dec 14, 2026 (proto accentReach "all"): the far end is a shade of the
@@ -2112,6 +2119,23 @@ export function windowGradient(bg: string, accent: string, accentEnd = false, gr
   const [h0, s0, l] = toHsl(bg);
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
   const light = isLightSurface(bg);
+  /*
+   * Dark sidebars (Dec 23, 2026): the tuned dark navs sit near OKLCH L 0.18,
+   * where the HSL step below barely moved (and Sage even went lighter). The
+   * bottom now drops a clear 2 shades in OKLCH, hue kept (+6°), never lighter.
+   */
+  if (!light) {
+    const [L, C, H] = hexToOklch(bg.toLowerCase());
+    const greyDark = C < 0.02;
+    const [, ac, ahue] = hexToOklch(accent.toLowerCase());
+    const endH = (greyDark && !gray ? ahue : H) + 6;
+    const endC = gray ? 0 : greyDark ? Math.min(0.03, ac * 0.25) : C * 1.1;
+    const deepDark = oklchToHex(Math.max(DARK_GRADIENT_FLOOR, L - DARK_GRADIENT_DROP), endC, ((endH % 360) + 360) % 360);
+    return {
+      y: `linear-gradient(to bottom, ${bg} 0%, ${deepDark} 100%)`,
+      x: `linear-gradient(to right, ${bg} 0%, ${deepDark} 100%)`,
+    };
+  }
   const [ah, as] = toHsl(accent);
   const grey = s0 < 10;
   const hue = (grey ? ah : h0) + 6;
