@@ -1160,6 +1160,15 @@ export interface BrandingProto {
   inkRule?: InkRule;
   /** Inactive rail avatars on a sidebar with white text (Dec 14, 2026): a white gradient with gray-700 initials (default on), or the gray wash. */
   railAvatarFlip?: boolean;
+  /**
+   * Inactive sub-account avatars on the rail in dark mode (Dec 23, 2026):
+   * "deep" (default) = a dark tile a few steps above the rail, in the theme's
+   * hue (gray on a neutral rail), with light gray initials; "white" = the
+   * white flip (railAvatarFlip). Every preset and custom color.
+   */
+  railAvatarDark?: "deep" | "white";
+  /** Light mode (Dec 23, 2026): inactive sub-account avatars on the rail are a gray tinted with the theme color, not plain grayscale (default on). */
+  railAvatarLightTint?: boolean;
   /** "Themes" and "Custom theme" headings over the two columns of the Custom tile layout (Dec 14, 2026), on by default. */
   themeHeadings?: boolean;
   /** Custom theme layout (Dec 14, 2026): "looks" = a color card with Soft and Bold, then Text & icons and Accent (default); "fields" = Background, Text, and Icon rows (the earlier layout). */
@@ -1541,6 +1550,8 @@ export const DEFAULT_BRANDING_PROTO: BrandingProto = {
   navSelected: "white",
   inkRule: "white3",
   railAvatarFlip: true,
+  railAvatarDark: "deep",
+  railAvatarLightTint: true,
   themeHeadings: true,
   customLayout: "swatches",
   customHex: false,

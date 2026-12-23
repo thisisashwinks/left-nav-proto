@@ -31,6 +31,7 @@ import {
   grainAmountDefault,
 } from "@/design/branding";
 import { useBranding, useBrandingOptional } from "./branding-provider";
+import { hexToOklch, oklchToHex } from "@/design/platform-theme";
 import { useDarkTune } from "@/components/theme/use-dark-tune";
 
 /**
@@ -545,6 +546,7 @@ export function BrandingApplier(): null {
       delete root.dataset.brandingTopbar;
       delete root.dataset.accentReach;
       delete root.dataset.railAvatarFlip;
+      delete root.dataset.railAvatarTone;
       delete root.dataset.askBorder;
       delete root.dataset.railAvatarTint;
     };
@@ -581,8 +583,25 @@ export function BrandingApplier(): null {
     root.dataset.accentReach = proto.accentReach ?? "all";
     // Dec 14, 2026 (proto railAvatarFlip): a rail with white ink turns its
     // inactive avatars into white tiles with gray-700 initials (branding.css).
-    if ((proto.railAvatarFlip ?? true) && chrome.rail.fg.toLowerCase() === "#ffffff") root.dataset.railAvatarFlip = "on";
-    else delete root.dataset.railAvatarFlip;
+    // Dec 23, 2026 (proto railAvatarDark "deep", default): in dark mode the
+    // inactive avatars stay dark tiles in the rail's hue instead of flipping white.
+    // Light mode (proto railAvatarLightTint, default on): the gray tiles take a
+    // tint of the theme color, on light rails only (a dark rail keeps the white flip).
+    const grayTiles = (proto.railAvatarTint ?? "gray") !== "accent";
+    const deepAvatars = mode === "dark" && (proto.railAvatarDark ?? "deep") === "deep" && grayTiles;
+    const lightTint = mode === "light" && (proto.railAvatarLightTint ?? true) && grayTiles && !chrome.grayLook && isLightSurface(chrome.rail.bg);
+    if (deepAvatars || lightTint) {
+      const { from, to, ink } = deepAvatars ? deepAvatar(chrome.rail.bg) : tintedAvatar(chrome.rail.bg, chrome.accent);
+      root.style.setProperty("--brd-avd-from", from);
+      root.style.setProperty("--brd-avd-to", to);
+      root.style.setProperty("--brd-avd-ink", ink);
+      root.dataset.railAvatarTone = "on";
+      delete root.dataset.railAvatarFlip;
+    } else {
+      delete root.dataset.railAvatarTone;
+      if ((proto.railAvatarFlip ?? true) && chrome.rail.fg.toLowerCase() === "#ffffff") root.dataset.railAvatarFlip = "on";
+      else delete root.dataset.railAvatarFlip;
+    }
     // Dec 14, 2026 (proto askAiBorder): Ask AI's ring takes the top bar's icon color.
     root.dataset.askBorder = proto.askAiBorder ?? "gray";
     // Dec 14, 2026 (proto railAvatarTint "accent", default): sub-account avatars
@@ -619,7 +638,7 @@ export function BrandingApplier(): null {
     if (font && font.id !== "inter") root.dataset.brandingFont = proto.fontScope;
     else delete root.dataset.brandingFont;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- theme moves with chrome
-  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.gradientGrainStyle, proto.gradientCanvasLine, proto.navHover, proto.railSelected]);
+  }, [chrome, mode, font, proto.fontScope, proto.topbarFixed, proto.primaryReach, proto.accentReach, proto.railAvatarFlip, proto.railAvatarDark, proto.railAvatarLightTint, proto.askAiBorder, proto.railAvatarTint, proto.railAvatarTintFlip, proto.railAvatarInk, proto.gradientGrain, proto.gradientGrainAmount, proto.gradientGrainStyle, proto.gradientCanvasLine, proto.navHover, proto.railSelected]);
 
   /*
    * Extended theme (Nov 24, 2026): row font size, text color, icon color, and
@@ -731,6 +750,40 @@ export function BrandingApplier(): null {
   useTabTitle(assets.tabTitle?.trim() || undefined);
   useFavicon(assets.favicon || undefined);
   return null;
+}
+
+/**
+ * Dark rail avatars (Dec 23, 2026, proto railAvatarDark "deep"): a tile a few
+ * OKLCH steps above the rail, in its hue with a little of its color (gray on a
+ * neutral rail), a short gradient downward, and light gray initials tinted the
+ * same way. Works off the painted rail, so presets and custom colors alike.
+ */
+function deepAvatar(rail: string): { from: string; to: string; ink: string } {
+  const [l, c, h] = hexToOklch(rail.toLowerCase());
+  const tint = Math.min(0.03, c * 0.6);
+  return {
+    from: oklchToHex(Math.min(0.42, l + 0.13), tint, h),
+    to: oklchToHex(Math.min(0.38, l + 0.1), tint, h),
+    ink: oklchToHex(0.86, Math.min(0.015, c * 0.3), h),
+  };
+}
+
+/**
+ * Light rail avatars (Dec 23, 2026, proto railAvatarLightTint): the gray tile
+ * with a tint of the theme. Hue from the rail when it has color, else from the
+ * accent (white and near-white rails); initials a deep gray of the same hue.
+ */
+function tintedAvatar(rail: string, accent: string): { from: string; to: string; ink: string } {
+  const [, rc, rh] = hexToOklch(rail.toLowerCase());
+  const [, ac, ah] = hexToOklch(accent.toLowerCase());
+  const h = rc >= 0.008 ? rh : ah;
+  const base = rc >= 0.008 ? rc : ac;
+  const tint = Math.min(0.025, Math.max(0.012, base * 0.5));
+  return {
+    from: oklchToHex(0.93, tint, h),
+    to: oklchToHex(0.87, tint * 1.2, h),
+    ink: oklchToHex(0.42, Math.min(0.05, tint * 2), h),
+  };
 }
 
 /**

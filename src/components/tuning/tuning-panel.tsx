@@ -6346,6 +6346,25 @@ function BrandingSection({
               </Note>
             </>
           ) : null}
+          <Toggle
+            label="Tint light-mode avatars with the theme"
+            checked={proto.railAvatarLightTint ?? true}
+            onChange={(v: boolean) => setProto({ railAvatarLightTint: v })}
+            keywords={`rail avatar sub-account initials light mode gray tint theme color ${kw}`}
+          />
+          <Segmented
+            label="Sub-account avatars in dark mode"
+            options={["deep", "white"] as const}
+            value={proto.railAvatarDark ?? "deep"}
+            onChange={(v: "deep" | "white") => setProto({ railAvatarDark: v })}
+            format={(v) => (v === "deep" ? "Dark tint of theme" : "Flip to white")}
+            keywords={`rail avatar sub-account initials dark mode white flip gray tint theme deep ${kw}`}
+          />
+          <Note>
+            {(proto.railAvatarDark ?? "deep") === "deep"
+              ? "Dark tiles a few steps above the rail, in the theme's hue (gray on a neutral rail), with light gray initials. Every theme and custom color."
+              : "Inactive avatars flip to white tiles with gray initials, as in light mode on a dark sidebar."}
+          </Note>
           <Segmented
             label="Top bar light/dark switch"
             options={["both", "agency", "sub", "none"] as const}

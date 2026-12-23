@@ -797,6 +797,28 @@
 }
 
 /*
+ * Toned rail avatars (Dec 23, 2026). Light mode (proto railAvatarLightTint,
+ * default on): the gray tiles take a tint of the theme color. Dark mode (proto
+ * railAvatarDark "deep", default): in
+ * dark mode the inactive initials tiles stay dark: a tile a few steps above
+ * the rail in the theme's hue, with light gray initials (--brd-avd-* set by
+ * BrandingApplier), instead of flipping white. Hover brings back the
+ * account's own color. Glyph and uploaded marks are left alone.
+ */
+:root[data-branding="on"][data-rail-avatar-tone="on"] [data-rail-mark][data-rail-dim] {
+  filter: none !important;
+}
+:root[data-branding="on"][data-rail-avatar-tone="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) stop:first-child {
+  stop-color: var(--brd-avd-from);
+}
+:root[data-branding="on"][data-rail-avatar-tone="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) stop:last-child {
+  stop-color: var(--brd-avd-to);
+}
+:root[data-branding="on"][data-rail-avatar-tone="on"] .group\/rail-row:not(:hover) [data-rail-mark][data-rail-dim] svg:has(text) text {
+  fill: var(--brd-avd-ink);
+}
+
+/*
  * Ask AI border (Dec 14, 2026, proto askAiBorder). On a themed top bar the
  * Ask AI pill's ring (and the top bar search field's, which shares the token)
  * takes the top bar's icon color, so it changes with the theme the way the

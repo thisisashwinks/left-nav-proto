@@ -145,6 +145,8 @@ function withoutDarkMode(p: BrandingProto): BrandingProto {
     ...p,
     themeMode: false,
     modeSwitchIn: "none",
+    // Dec 23, 2026: theme-tinted light avatars are tried on /dark-mode first.
+    railAvatarLightTint: false,
     profileAppearance: false,
     darkWordmark: false,
     darkIcon: false,
